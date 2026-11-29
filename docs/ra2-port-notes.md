@@ -1325,3 +1325,6 @@ Pointer-width sweep (-Wpointer-to-int-cast, -Wint-to-pointer-cast, -Wvoid-pointe
 the changed units, warnings on new lines only: none. All 24 RA2 won replays pass at their ticks; nothing re-recorded.
 Configure note: the played checks need -DRB_DATA_DIR (or RA2_DATA_DIR) as well as -DRA2_NATIVE_YR_DATA_DIR; without it
 every ra2-native-campaign-won-* and the one-game checks skip and report "Passed".
+
+## Re-pin to the rewritten history (2026-11-29)
+redalert2-decomp's history was rewritten once (manifests/original_target.json dropped; trees identical). The vendored files are unchanged; PINs now name the same commits on the new history: ra2-rebuild fb75cb398f -> 8860b573d7, ra2-decomp/tibsun 716c230e88 -> b80aa1e7f1 (redalert2-decomp manifests/commit_map.csv).
