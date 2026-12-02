@@ -59,7 +59,7 @@ BinkHandle::BinkHandle(char const * name)
 	Finished = false;
 	FileHandle = INVALID_HANDLE_VALUE;
 	Playing = true;
-	FUN_00432750(name);
+	Open(name);
 }
 
 // FUNCTION: GAMEMD 0x004326C0
@@ -72,7 +72,7 @@ BinkHandle::BinkHandle(char const * name, Surface * surface)
 	FileHandle = INVALID_HANDLE_VALUE;
 	Playing = true;
 	Finished = false;
-	FUN_00432750(name);
+	Open(name);
 }
 
 // FUNCTION: GAMEMD 0x00432700
@@ -93,9 +93,9 @@ BinkHandle::~BinkHandle(void)
 }
 
 // FUNCTION: GAMEMD 0x00432750
-bool BinkHandle::FUN_00432750(char const * name)
+bool BinkHandle::Open(char const * name)
 {
-	FUN_00432A60();
+	Close();
 	StartFrame = 0;
 	if (FUN_00407000()) {
 		BinkSetSoundSystem(BinkOpenDirectSound, FUN_0040A7A0());
@@ -142,7 +142,7 @@ bool BinkHandle::FUN_00432750(char const * name)
 }
 
 // FUNCTION: GAMEMD 0x00432A60
-void BinkHandle::FUN_00432A60(void)
+void BinkHandle::Close(void)
 {
 	if (Subtitles != NULL) {
 		delete Subtitles;

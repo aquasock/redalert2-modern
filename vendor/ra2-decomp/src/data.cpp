@@ -9,6 +9,7 @@
 #include "data.h"
 #include "abuffer.h"
 #include "ccfile.h"
+#include "filesystem.h"
 #include "wstring.h"
 #include "zbuffer.h"
 #include <new.h>
@@ -31,11 +32,7 @@ extern Texture3D * DAT_008A0E04;
 extern Texture3D * DAT_008A0E08;
 extern Texture3D * DAT_008A0E0C;
 
-struct FileSystem {
-	static void const * LoadFile(char const * name, bool flag);
-	static void * LoadWholeFileEx(char const * name, bool & allocated);
-};
-void * __fastcall FUN_004A3970(Wstring const & name, bool * loaded);
+void * __fastcall Load_Cached_Or_Allocated_File_Wstring(Wstring const & name, bool * loaded);
 
 // FUNCTION: GAMEMD 0x004A3270
 Texture3D::Texture3D(int width, int height, int type)
@@ -290,7 +287,7 @@ void * FileSystem::LoadWholeFileEx(char const * name, bool & allocated)
 }
 
 // FUNCTION: GAMEMD 0x004A3970
-void * __fastcall FUN_004A3970(Wstring const & name, bool * loaded)
+void * __fastcall Load_Cached_Or_Allocated_File_Wstring(Wstring const & name, bool * loaded)
 {
 	char const * filename = name.text();
 	*loaded = false;

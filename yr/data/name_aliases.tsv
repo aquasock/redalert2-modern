@@ -11,7 +11,7 @@ __Z17Fill_Surface_RectP8BSurfaceP5TRectIiEi	__Z17Fill_Surface_RectP7SurfacePK5TR
 __ZN9OwnerDraw22Dialog_Message_HandlerEv	__ZN2UI7UpdatedEv
 __ZN15BulletTypeClass12Find_Or_MakeEPKc	__ZN15BulletTypeClass14FindOrAllocateEPKc
 __Z21House_From_HousesType10HousesType	__ZN10HouseClass18FindByCountryIndexEi
-__ZN11TechnoClass21Create_Planning_TokenEv	__Z12FUN_00638A80P11TechnoClass
+__ZN11TechnoClass21Create_Planning_TokenEv	__Z18Planning_New_TokenP11TechnoClass
 __ZNK10HouseClass15Is_Human_PlayerEv	__ZNK10HouseClass12FUN_0050B730Ev
 __ZN10HouseClass19Tracking_Active_AddEP11TechnoClassb	__ZN10HouseClass12RegisterGainEP11TechnoClassb
 __ZN10HouseClass22Tracking_Active_RemoveEP11TechnoClassb	__ZN10HouseClass12RegisterLossEP11TechnoClassb
@@ -96,8 +96,8 @@ __Z12FUN_0041C610PKvS0_	__ZN10IndexClassIiP13AbstractClassE15search_compfuncEPKv
 # Bit_Stuff / Bit_Unstuff_String (bfiofile2.cpp, gamemd.exe 0x004335E0 / 0x00433770) as wstring.cpp declares them (wide source, char buffers; lane YW, the LAN names): one function each, the parameters pointers and ints either way.
 __Z9Bit_StuffPKtPci	__Z9Bit_StuffPhS_i
 __Z18Bit_Unstuff_StringPKcPti	__Z18Bit_Unstuff_StringPhPtj
-# Build_Number (winstub.h) is FUN_00777B50 (winstub.cpp, gamemd.exe 0x00777B50: the build number DAT_00822D1C), lane YW: the network packets carry it.
-__Z12Build_Numberv	__Z12FUN_00777B50v
+# Build_Number (winstub.h) is FUN_00777B50, since 5d9f1c00 Channel_Version (winstub.cpp, gamemd.exe 0x00777B50: the build number DAT_00822D1C), lane YW: the network packets carry it.
+__Z12Build_Numberv	__Z15Channel_Versionv
 # OwnerDraw::Draw_Dialog_Back (netshare.cpp ODMessageBox_Proc, queue.cpp, worlddom.cpp) is OwnerDraw::Paint: gamemd.exe 0x005E2E64 calls 0x00621E90 there (lane YW, the network message box).
 __ZN9OwnerDraw16Draw_Dialog_BackEP6HWND__	__ZN9OwnerDraw5PaintEP6HWND__
 # TechnoClass::GotHijacked is TechnoClass vtable slot 0x2E0, which gamemd.exe fills with 0x0070D980, the tree's (empty)
@@ -115,7 +115,7 @@ __ZN18BeaconManagerClass13Remove_BeaconEii	__ZN18BeaconManagerClass12DeleteBeaco
 __Z17Fill_Surface_RectP7SurfaceRK5TRectIiEi	__Z17Fill_Surface_RectP7SurfacePK5TRectIiEb
 __Z22OwnerDraw_GetRectangleP6HWND__P5TRectIiE	__Z16Get_Display_RectP6HWND__P7tagRECT
 __ZN16GScreenClassStub14Flag_To_RedrawEi	__ZN12GScreenClass14Flag_To_RedrawE18GScreenRedrawFlags
-__ZN12SidebarClass17Zoom_Mode_ControlEv	__Z12FUN_006ABC40v
+__ZN12SidebarClass17Zoom_Mode_ControlEv	__Z17Zoom_Mode_Controlv
 __ZN14SpotlightClassD1Ev	__ZN14SpotLightClassD1Ev
 # The random map generator's water regions (lane N8): the tree's Create_Water_Regions asks Is_Tile_Swamp where
 # gamemd.exe 0x0058CFE9 calls CellClass::Is_Tile_Clear_To_Green_LAT (0x004867B0), as RA2 does (0x0056E100).
@@ -126,3 +126,9 @@ __Z9Init_GameiPPc	__Z9Init_Gamev
 # WS_Save_Dialog_Values (lane P64): the name the old pin gave 0x00608070 (a dialog's slide-out), which the Enhancements page
 # (glue/mainopt_native.inc) and the network screens call; upstream ac45ee9e defines it as FUN_00608070.
 __Z21WS_Save_Dialog_ValuesP6HWND__	__Z12FUN_00608070P6HWND__
+# Lane P90 (re-pin to 5d9f1c00): upstream names these addresses now, but a caller unit declares them otherwise, so the
+# address binding no longer applies: scenario.cpp's Audio_Level_Fade_To_Zero(void *) is audio.cpp's (AudioLevel *) at
+# 0x00407070; mpcoop.cpp's free __fastcall Next_Map(CoopCampaignClass *) is CoopCampaignClass::Next_Map at 0x0049B930
+# (the campaign is the first argument either way; the bool result goes unread).
+__Z24Audio_Level_Fade_To_ZeroPv	__Z24Audio_Level_Fade_To_ZeroP10AudioLevel
+__Z8Next_MapP17CoopCampaignClass	__ZN17CoopCampaignClass8Next_MapEv

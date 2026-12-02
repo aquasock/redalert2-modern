@@ -21,7 +21,7 @@ class InfantryClass : public FootClass
 
 		CDTimerClass<FrameTimerClass> Comment;
 
-		int Fear;
+		FearType Fear;
 
 		bool IsBerzerk;
 
@@ -117,12 +117,12 @@ class InfantryClass : public FootClass
 		virtual int Do_MISSION_MOVE(void) override;
 		virtual int Do_MISSION_UNLOAD(void) override;
 		virtual void Rocking_AI(void) override;
-		int FUN_00521320(void);
+		int Update_Deployed_Attack(void);
 		void FUN_00522910(BuildingClass * building);
 		bool FUN_00522CB0(void);
 		void FUN_00522A50(int);
-		bool FUN_00522C30(DoType) const;
-		bool FUN_00522C60(DoType) const;
+		bool Is_Idle_Doing(DoType) const;
+		bool Is_Death_Doing(DoType) const;
 		void FUN_00522D00(void);
 		void FUN_00522D20(void);
 		bool FUN_00522D30(void);

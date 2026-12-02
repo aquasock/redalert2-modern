@@ -62,8 +62,19 @@ template<> void VectorClass<ColorScheme *>::Clear(void);
 void FUN_006269A0(void);
 void __fastcall FUN_00626AB0(char const * name, HSVClass & hsv);
 void Difficulty_Get(CCINIClass const & ini, DifficultyClass & diff, char const * section);
-extern unsigned int DAT_00B053B4;
+extern unsigned int CoopCampUniqueID;
 int FUN_005D5ED0(void);
+namespace Powerups {
+extern char const * Effects[19];
+extern int Weights[19];
+extern AnimType Anims[19];
+extern double Arguments[19];
+extern bool Naval[19];
+}
+extern int DAT_008427CC;
+void __fastcall FUN_006CFD20(int button, int slot);
+int __fastcall FUN_006CFCC0(char const * name);
+void __fastcall FUN_006CFDB0(int count);
 
 // SYNTHETIC: GAMEMD 0x00664B10 SYMBOL
 // _$E35
@@ -1463,10 +1474,7 @@ bool RulesClass::General(CCINIClass const & ini)
 		DamageFireTypes = TGet_TypeList<AnimTypeClass>(ini, GENERAL, "DamageFireTypes", DamageFireTypes);
 		OreTwinkle = TGet_Class(ini, GENERAL, "OreTwinkle", OreTwinkle);
 		BarrelExplode = TGet_Class(ini, GENERAL, "BarrelExplode", BarrelExplode);
-		{
-			TypeList<VoxelAnimTypeClass const *> const & parsed = TGet_TypeList<VoxelAnimTypeClass>(ini, GENERAL, "BarrelDebris", BarrelDebris);
-			BarrelDebris = parsed;
-		}
+		BarrelDebris = TGet_TypeList<VoxelAnimTypeClass>(ini, GENERAL, "BarrelDebris", BarrelDebris);
 		BarrelParticle = TGet_Class(ini, GENERAL, "BarrelParticle", BarrelParticle);
 		NukeTakeOff = TGet_Class(ini, GENERAL, "NukeTakeOff", NukeTakeOff);
 		Wake = TGet_Class(ini, GENERAL, "Wake", Wake);
@@ -1518,10 +1526,7 @@ bool RulesClass::General(CCINIClass const & ini)
 		SelfHealUnitFrames = ini.Get_Int(GENERAL, "SelfHealUnitFrames", SelfHealUnitFrames);
 		SelfHealUnitAmount = ini.Get_Int(GENERAL, "SelfHealUnitAmount", SelfHealUnitAmount);
 
-		{
-			TypeList<int> const & current = PrerequisitePower;
-			PrerequisitePower = ini.Get_BuildingType_List(ini, GENERAL, "PrerequisitePower", current);
-		}
+		PrerequisitePower = ini.Get_BuildingType_List(ini, GENERAL, "PrerequisitePower", PrerequisitePower);
 		PrerequisiteFactory = ini.Get_BuildingType_List(ini, GENERAL, "PrerequisiteFactory", PrerequisiteFactory);
 		{
 			TypeList<int> const & current = PrerequisiteBarracks;
@@ -2233,14 +2238,6 @@ bool RulesClass::AI(CCINIClass const & ini)
 	return(false);
 }
 
-namespace Powerups {
-extern char const * Effects[19];
-extern int Weights[19];
-extern AnimType Anims[19];
-extern double Arguments[19];
-extern bool Naval[19];
-}
-
 #include "trim.h"
 
 // FUNCTION: GAMEMD 0x00673E80
@@ -2375,11 +2372,6 @@ bool RulesClass::Do_Movies(CCINIClass const & ini)
 	}
 	return(false);
 }
-
-extern int DAT_008427CC;
-void __fastcall FUN_006CFD20(int button, int slot);
-int __fastcall FUN_006CFCC0(char const * name);
-void __fastcall FUN_006CFDB0(int count);
 
 // FUNCTION: GAMEMD 0x00674650
 bool RulesClass::Read_AdvancedCommandBar(CCINIClass const & ini, bool multiplayer)
@@ -3170,20 +3162,20 @@ bool RulesClass::Objects(CCINIClass & ini)
 	return(true);
 }
 
-extern bool DAT_00B053B8;
+extern bool CoopCampLoaded;
 
 // FUNCTION: GAMEMD 0x00679CC0
 int FUN_00679CC0(void)
 {
-	if (!DAT_00B053B8) {
+	if (!CoopCampLoaded) {
 		CCINIClass ini;
 		CCFileClass file("CoopCampMD.ini");
 		if (ini.ReadCCFile(file, false, false)) {
-			DAT_00B053B4 = ini.Get_Unique_ID();
+			CoopCampUniqueID = ini.Get_Unique_ID();
 		}
-		DAT_00B053B8 = true;
+		CoopCampLoaded = true;
 	}
-	return DAT_00B053B4;
+	return CoopCampUniqueID;
 }
 
 // FUNCTION: GAMEMD 0x00679D90

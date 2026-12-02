@@ -20,6 +20,7 @@ FirewallHelperClass::FirewallHelperClass(void)
 FirewallHelperClass FirewallHelper;
 
 #include "conquer.h"
+#include "dbgprint.h"
 #include "globals.h"
 #include "stimer.h"
 #include "timer.h"
@@ -88,10 +89,7 @@ void FirewallHelperClass::Save_Detected(void)
 	if (Detected == 0) {
 		Detected = Detect(&detected);
 		if (detected) {
-			RawFileClass file("RA2MD.INI");
-			INI_RA2MD.Put_Int("MultiPlayer", "FirewallSettings", Detected, 0);
-			INI_RA2MD.Put_Int("MultiPlayer", "FirewallDelta", Delta, 0);
-			INI_RA2MD.Save(file, false);
+			Write_Settings();
 		}
 	}
 }

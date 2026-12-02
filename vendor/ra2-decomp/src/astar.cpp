@@ -49,17 +49,6 @@ inline Cell Next_Cell(Cell const & cell, FacingType facing)
 	return(cell + (AdjacentCell[facing]));
 }
 
-inline Cell Blocker_Path_Cell(Cell const & cell, FacingType facing)
-{
-	if (facing == TUNNEL) {
-		TubeType tube = (TubeType)Map[cell].Tube;
-		if (tube != TUBE_NONE) {
-			return(Cell(Tubes[tube]->Exit));
-		}
-		return(Cell(0,0));
-	}
-	return(AdjacentCell[facing] + cell);
-}
 // SYNTHETIC: GAMEMD 0x00429590 SYMBOL
 // _$E79
 // SYNTHETIC: GAMEMD 0x004295C0 SYMBOL
@@ -97,6 +86,11 @@ Cell Follow_Path(Cell const & cell, int count, FacingType const * path)
 		}
 		result = Next_Cell(result, path[i]);
 	}
+}
+
+static Cell Follow_Path2(Cell const & cell, int count, FacingType const * path)
+{
+	return(Follow_Path(cell, count, path));
 }
 
 
@@ -734,19 +728,13 @@ void AStarClass::Update_Map_Dimensions(Rect const & dimensions)
 	AStarFacingToOffset[FACING_NW]	= -1 - MapCellStride;
 }
 
-static inline Cell Forward_Cell(Cell const & cell, DirType const & dir)
-{
-	FacingType facing = dir.As_Dir8();
-	return Cell(cell + AdjacentCell[facing]);
-}
-
 // FUNCTION: GAMEMD 0x0042ACF0
 void AStarClass::Apply_Path_Collision_Avoidance(FootClass * foot)
 {
 	if (IsAvoidPathCollision) {
 		Cell current_cell = foot->Get_Cell();
 		CellClass * current_cell_ptr = &Map[current_cell];
-		CellClass * next_cell_ptr = &Map[Forward_Cell(current_cell, foot->PrimaryFacing.Current())];
+		CellClass * next_cell_ptr = &Map[::Adjacent_Cell(current_cell, foot->PrimaryFacing.Current().As_Dir8())];
 
 		FootClass * blocker;
 		bool on_bridge;
@@ -790,7 +778,8 @@ void AStarClass::Apply_Path_Collision_Avoidance(FootClass * foot)
 
 				marked_path = true;
 				while (blocker->Path[index] != FACING_NONE && index < ARRAY_SIZE(blocker->Path)) {
-					blocker_cell = Blocker_Path_Cell(blocker_cell, blocker->Path[index]);
+					FacingType facing = blocker->Path[index];
+					blocker_cell = Next_Cell(blocker_cell, facing);
 					Map[blocker_cell].IsPredictedPath = !Map[blocker_cell].IsPredictedPath;
 					index++;
 				}
@@ -805,7 +794,8 @@ void AStarClass::Apply_Path_Collision_Avoidance(FootClass * foot)
 
 		for (int x = -2; x < 3; x++) {
 			for (int y = -2; y < 3; y++) {
-				CellClass * cellptr = &Map[next_cell_ptr->Fetch_CellID() + Cell(x, y)];
+				Cell cell = Cell(next_cell_ptr->Fetch_CellID() + Cell(x, y));
+				CellClass * cellptr = &Map[cell];
 				if (cellptr->Flag.Composite && cellptr->Fetch_CellID() != current_cell) {
 					cellptr->IsPredictedPath = !cellptr->IsPredictedPath;
 				}
@@ -917,11 +907,6 @@ void AStarClass::Cut_Corners(PathStruct * path, FootClass * foot)
 	if (found_corner) {
 		Try_Diagonal_Shortcut(foot, &moves[leg1_start], &heights[leg1_start], leg1_len, leg2_len, start_cell);
 	}
-}
-
-static Cell Follow_Path2(Cell const & cell, int count, FacingType const * path)
-{
-	return(Follow_Path(cell, count, path));
 }
 
 // FUNCTION: GAMEMD 0x0042B420

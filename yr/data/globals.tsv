@@ -2887,3 +2887,17 @@ g_ConnectionLost	0x00B77DC2	?g_ConnectionLost@@3_NA
 ObjectTypeClass::PipShapes	0x00AC147C	?PipShapes@ObjectTypeClass@@2PBXB
 LocomotionClass::CLSIDs::Drive	0x007E9A30	?Drive@CLSIDs@LocomotionClass@@3U_GUID@@B
 LocomotionClass::CLSIDs::Tunnel	0x007E9A50	?Tunnel@CLSIDs@LocomotionClass@@3U_GUID@@B
+CoopCampLoaded	0x00B053B8	?CoopCampLoaded@@3_NA
+CoopCampUniqueID	0x00B053B4	?CoopCampUniqueID@@3IA
+CurrentDialog	0x00B72F44	?CurrentDialog@@3PAUHWND__@@A
+CurrentDialogResource	0x00B72F48	?CurrentDialogResource@@3HA
+CurrentMovieHandle	0x00ABF3F8	?CurrentMovieHandle@@3PAVMovieHandle@@A
+CurrentVQAMovie	0x00ABF3F4	?CurrentVQAMovie@@3HA
+DialogStack	0x00B72D28	?DialogStack@@3PAUDialogStackEntry@@A
+DialogStackCount	0x00B72F50	?DialogStackCount@@3HA
+IMEResultString	0x00B730EC	?IMEResultString@@3PAGA
+IPXProtocol	0x00828140	?IPXProtocol@@3HA
+MouseThread	0x00B78154	?MouseThread@@3PAXA
+MouseThreadActive	0x00B7816C	?MouseThreadActive@@3HA
+SkirmishDialog	0x00B0B59C	?SkirmishDialog@@3PAUHWND__@@A
+_Mouse	0x00B78164	?_Mouse@@3PAVWWMouseClass@@A

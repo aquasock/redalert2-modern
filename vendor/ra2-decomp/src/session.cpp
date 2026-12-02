@@ -702,12 +702,11 @@ void SessionClass::Write_Chat_Settings(void)
 }
 
 #include "mixfile.h"
+#include "cd.h"
 
 extern PKey FastKey;
-extern int DAT_0081C1D0;
-void __fastcall FUN_004790B0(int disk);
 extern DynamicVectorClass<MixFileClass *> DAT_00884DC0;
-void __fastcall FUN_006994F0(char const * filename, wchar_t * description, char * digest, char * game_modes, bool * official, int * min_players, int * max_players);
+void __fastcall Read_Map_Header(char const * filename, wchar_t * description, char * digest, char * game_modes, bool * official, int * min_players, int * max_players);
 
 static inline void Add_Missions(DynamicVectorClass<MultiMission *> & scenarios, INIClass & ini, char * name_buffer)
 {
@@ -719,13 +718,8 @@ static inline void Add_Missions(DynamicVectorClass<MultiMission *> & scenarios, 
 	}
 }
 
-static inline bool Next_File(HANDLE handle, WIN32_FIND_DATA & block)
-{
-	return(FindNextFile(handle, &block) != 0);
-}
-
 // FUNCTION: GAMEMD 0x006994F0
-void __fastcall FUN_006994F0(char const *filename, wchar_t *description, char *digest, char *modes, bool *official,
+void __fastcall Read_Map_Header(char const *filename, wchar_t *description, char *digest, char *modes, bool *official,
                              int *min_players, int *max_players)
 {
 	CCFileClass file(filename);
@@ -848,7 +842,7 @@ void SessionClass::Read_Scenario_Descriptions(void)
 			}
 		}
 
-		if (!Next_File(handle, block)) {
+		if (FindNextFile(handle, &block) == 0) {
 			break;
 		}
 	}
@@ -861,8 +855,8 @@ void SessionClass::Read_Scenario_Descriptions(void)
 	file.Close();
 
 	handle = FindFirstFile("*.YRO", &block);
-	int previous_disk = DAT_0081C1D0;
-	FUN_004790B0(-2);
+	DiskID previous_disk = CD::Get_Required_Disk();
+	CD::Set_Required_Disk(DISK_LOCAL);
 	while (handle != INVALID_HANDLE_VALUE) {
 		if ((block.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_TEMPORARY)) == 0) {
 			char const * name = &block.cAlternateFileName[0];
@@ -899,9 +893,9 @@ void SessionClass::Read_Scenario_Descriptions(void)
 									} else {
 										swprintf(players, L"%c%d%c", L'(', min_count, L')');
 									}
-									int length = wcslen(mission->ScenarioDescription);
+									int length = wcslen(mission->Description());
 									int & used = length;
-									wcscpy(text, mission->ScenarioDescription);
+									wcscpy(text, mission->Description());
 									wcsncat(text, L" ", 44 - used);
 									used++;
 									wcsncat(text, players, 44 - used);
@@ -918,12 +912,12 @@ void SessionClass::Read_Scenario_Descriptions(void)
 			}
 		}
 
-		if (!Next_File(handle, block)) {
+		if (FindNextFile(handle, &block) == 0) {
 			break;
 		}
 	}
 
-	FUN_004790B0(previous_disk);
+	CD::Set_Required_Disk(previous_disk);
 	if (handle != INVALID_HANDLE_VALUE) {
 		FindClose(handle);
 	}
@@ -954,12 +948,12 @@ void SessionClass::Read_Scenario_Descriptions(void)
 			min_players = 2;
 			max_players = 4;
 
-			FUN_006994F0(file_name, description, digest_buffer, game_modes, &official, &min_players, &max_players);
+			Read_Map_Header(file_name, description, digest_buffer, game_modes, &official, &min_players, &max_players);
 			MultiMission * mission = new MultiMission(file_name, description, digest_buffer, official, game_modes, min_players, max_players);
 			Scenarios.Add(mission);
 		}
 
-		if (!Next_File(handle, block)) {
+		if (FindNextFile(handle, &block) == 0) {
 			break;
 		}
 	}

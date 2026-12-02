@@ -29,28 +29,7 @@ FacingType BridgeSideFacings[BRIDGE_COUNT] = {
 	FACING_E
 };
 
-bool MapClass::Is_Same_Cell_Zone(Cell const & from, Cell const & to, MZoneType mzone, bool from_bridge, bool to_bridge, bool leavemap)
-{
-	if (mzone == MZONE_NONE) {
-		return(true);
-	}
-
-	bool flocal = Map.In_Local_Radar(from);
-	bool finradar = Map.In_Radar(from);
-
-	if (!flocal && finradar) {
-		return(true);
-	}
-
-	bool tlocal = Map.In_Local_Radar(to);
-	bool tinradar = Map.In_Radar(to);
-
-	if (leavemap && flocal && !tlocal && tinradar) {
-		return(true);
-	}
-
-	return(Get_Cell_Zone(&from, mzone, from_bridge) == Get_Cell_Zone(&to, mzone, to_bridge));   // NATIVE: the tree's Get_Cell_Zone takes the cell's address
-}
+// (MapClass::Is_Same_Cell_Zone, TibSun's text, retired by lane P90: matched upstream at 5d9f1c00.)
 
 void MapClass::Update_Cell_Zone(Cell const & cell)
 {

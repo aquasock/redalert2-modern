@@ -3,7 +3,6 @@
 // Copyright 2025 Electronic Arts Inc.; 2026 OpenTS contributors
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
-#define NDEBUG
 #include "always.h"
 #include "ccfile.h"
 #include "ccini.h"
@@ -23,7 +22,7 @@ void __cdecl FUN_004068E0(char const * format, ...);
 void __fastcall FUN_005E3720(char const * text);
 extern char DAT_0089F5D8[];
 
-char __fastcall FUN_0049B430(int nibble);
+char __fastcall Hex_Digit(int nibble);
 void __fastcall FUN_0049B7E0(MPlayerScoreType * stats, bool second);
 
 static inline int HexValue(char c)
@@ -81,7 +80,7 @@ CoopCampSource_0049E4F0 DAT_0089F518;
 #include "session.h"
 
 // FUNCTION: GAMEMD 0x0049B430
-char __fastcall FUN_0049B430(int nibble)
+char __fastcall Hex_Digit(int nibble)
 {
 	if (nibble < 0 || nibble > 0xf) {
 		return 0;
@@ -93,13 +92,13 @@ char __fastcall FUN_0049B430(int nibble)
 }
 
 // FUNCTION: GAMEMD 0x0049B450
-int __fastcall FUN_0049B450(char c)
+int __fastcall Hex_Value(char c)
 {
 	return HexValue(c);
 }
 
 // FUNCTION: GAMEMD 0x0049B490
-char * __fastcall FUN_0049B490(char const * text)
+char * __fastcall Quoted_Printable_Encode(char const * text)
 {
 	char const * p = text;
 	int i = 0;
@@ -107,8 +106,8 @@ char * __fastcall FUN_0049B490(char const * text)
 		if (!isalnum(*p)) {
 			DAT_0089ED18[i++] = '=';
 			int hi = *p >> 4;
-			DAT_0089ED18[i++] = FUN_0049B430(hi);
-			DAT_0089ED18[i] = FUN_0049B430(*p & 0xf);
+			DAT_0089ED18[i++] = Hex_Digit(hi);
+			DAT_0089ED18[i] = Hex_Digit(*p & 0xf);
 		} else {
 			DAT_0089ED18[i] = *p;
 		}
@@ -171,16 +170,7 @@ CoopCampaignClass * CoopCampaignClass::FUN_0049B610(void)
 // FUNCTION: GAMEMD 0x0049B660
 CoopCampaignClass * CoopCampaignClass::FUN_0049B660(wchar_t const * name, wchar_t const * map)
 {
-	if (name) {
-		strcpy(Name, FUN_007350C0(name));
-	} else {
-		Name[0] = 0;
-	}
-	if (map) {
-		strcpy(Map, FUN_007350C0(map));
-	} else {
-		Map[0] = 0;
-	}
+	Set_Players(name, map);
 	House1 = -2;
 	House2 = -2;
 	Color1 = -2;
@@ -216,7 +206,7 @@ void CoopCampaignClass::FUN_0049B720(void)
 }
 
 // FUNCTION: GAMEMD 0x0049B760
-void CoopCampaignClass::FUN_0049B760(wchar_t const * name, wchar_t const * map)
+void CoopCampaignClass::Set_Players(wchar_t const * name, wchar_t const * map)
 {
 	if (name) {
 		strcpy(Name, FUN_007350C0(name));
@@ -292,7 +282,7 @@ static inline void Coop_Format_Time(char * buffer, int time)
 }
 
 // FUNCTION: GAMEMD 0x0049B930
-bool CoopCampaignClass::FUN_0049B930(void)
+bool CoopCampaignClass::Next_Map(void)
 {
 	if (!Field6C) return false;
 	MPlayerScoreType first;
@@ -332,7 +322,7 @@ bool CoopCampaignClass::FUN_0049B930(void)
 }
 
 // FUNCTION: GAMEMD 0x0049BC80
-bool CoopCampaignClass::FUN_0049BC80(int * out)
+bool CoopCampaignClass::Get_Campaign_Type(int * out)
 {
 	if (!Field6C) {
 		return false;
@@ -342,7 +332,7 @@ bool CoopCampaignClass::FUN_0049BC80(int * out)
 }
 
 // FUNCTION: GAMEMD 0x0049BCA0
-bool CoopCampaignClass::FUN_0049BCA0(int * out)
+bool CoopCampaignClass::Get_Map_Count(int * out)
 {
 	if (!Field6C) {
 		return false;
@@ -352,7 +342,7 @@ bool CoopCampaignClass::FUN_0049BCA0(int * out)
 }
 
 // FUNCTION: GAMEMD 0x0049BCC0
-bool CoopCampaignClass::FUN_0049BCC0(int * out)
+bool CoopCampaignClass::Get_Current_Map(int * out)
 {
 	if (!Field6C) {
 		return false;
@@ -362,7 +352,7 @@ bool CoopCampaignClass::FUN_0049BCC0(int * out)
 }
 
 // FUNCTION: GAMEMD 0x0049BCE0
-bool CoopCampaignClass::FUN_0049BCE0(DynamicVectorClass<MPlayerScoreType *> * list, int * out)
+bool CoopCampaignClass::Get_Scores(DynamicVectorClass<MPlayerScoreType *> * list, int * out)
 {
 	if (!Field6C) {
 		return false;
@@ -394,7 +384,7 @@ bool CoopCampaignClass::FUN_0049BCE0(DynamicVectorClass<MPlayerScoreType *> * li
 }
 
 // FUNCTION: GAMEMD 0x0049BE40
-bool CoopCampaignClass::FUN_0049BE40(void)
+bool CoopCampaignClass::Clear_Saved_Campaign(void)
 {
 	if (!Name[0] || !Map[0]) {
 		return true;
@@ -404,8 +394,8 @@ bool CoopCampaignClass::FUN_0049BE40(void)
 	CCINIClass ini;
 	ini.ReadCCFile(file, false, false);
 	file.Close();
-	strcpy(section, FUN_0049B490(Name));
-	strcat(section, FUN_0049B490(Map));
+	strcpy(section, Quoted_Printable_Encode(Name));
+	strcat(section, Quoted_Printable_Encode(Map));
 
 	CCFileClass out;
 	out.Open("coopsave.ini", 2);
@@ -424,8 +414,8 @@ bool CoopCampaignClass::FUN_0049C0D0(void)
 	char section[100];
 	char key[32];
 	int campaign;
-	strcpy(section, FUN_0049B490(Name));
-	strcat(section, FUN_0049B490(Map));
+	strcpy(section, Quoted_Printable_Encode(Name));
+	strcat(section, Quoted_Printable_Encode(Map));
 
 	CCFileClass file("coopsave.ini");
 	CCINIClass ini;
@@ -484,8 +474,8 @@ bool CoopCampaignClass::FUN_0049C5A0(void)
 		CCINIClass ini;
 		ini.ReadCCFile(file, false, false);
 		file.Close();
-		strcpy(section, FUN_0049B490(Name));
-		strcat(section, FUN_0049B490(Map));
+		strcpy(section, Quoted_Printable_Encode(Name));
+		strcat(section, Quoted_Printable_Encode(Map));
 
 		CCFileClass out;
 		out.Open("coopsave.ini", 2);
@@ -560,7 +550,7 @@ bool CoopCampaignClass::FUN_0049CAF0(int index)
 }
 
 // FUNCTION: GAMEMD 0x0049CC50
-bool CoopCampaignClass::FUN_0049CC50(int index, int time, MPlayerScoreType first, MPlayerScoreType second)
+bool CoopCampaignClass::Add_Score(int index, int time, MPlayerScoreType first, MPlayerScoreType second)
 {
 	if (index >= 0 && index < ItemCount) {
 		Kills1 += first.Kills[0];
@@ -653,7 +643,7 @@ bool CoopCampaignClass::FUN_0049CCF0(int index, DynamicVectorClass<int> picks, c
 }
 
 // FUNCTION: GAMEMD 0x0049D070
-bool CoopCampaignClass::FUN_0049D070(void ** out, int index)
+bool CoopCampaignClass::Get_Map(void ** out, int index)
 {
 	bool result = false;
 	*out = 0;
@@ -675,7 +665,7 @@ bool CoopCampaignClass::FUN_0049D070(void ** out, int index)
 }
 
 // FUNCTION: GAMEMD 0x0049D0C0
-bool CoopCampaignClass::FUN_0049D0C0(int * house, int * color)
+bool CoopCampaignClass::Get_Player1(int * house, int * color)
 {
 	if (Field6C) {
 		*house = House1;
@@ -686,7 +676,7 @@ bool CoopCampaignClass::FUN_0049D0C0(int * house, int * color)
 }
 
 // FUNCTION: GAMEMD 0x0049D0F0
-bool CoopCampaignClass::FUN_0049D0F0(int * house, int * color)
+bool CoopCampaignClass::Get_Player2(int * house, int * color)
 {
 	if (Field6C) {
 		*house = House2;
@@ -710,13 +700,13 @@ bool CoopCampaignClass::FUN_0049D120(void)
 		return false;
 	}
 	file.Close();
-	strcpy(section, FUN_0049B490(Name));
-	strcat(section, FUN_0049B490(Map));
+	strcpy(section, Quoted_Printable_Encode(Name));
+	strcat(section, Quoted_Printable_Encode(Map));
 	return ini.Section_Present(section);
 }
 
 // FUNCTION: GAMEMD 0x0049D390
-bool CoopCampaignClass::FUN_0049D390(char * out)
+bool CoopCampaignClass::Saved_Map_Is_Undefined(char * out)
 {
 	if (Name[0] && Map[0]) {
 		char section[100];
@@ -728,8 +718,8 @@ bool CoopCampaignClass::FUN_0049D390(char * out)
 			return false;
 		}
 		file.Close();
-		strcpy(section, FUN_0049B490(Name));
-		strcat(section, FUN_0049B490(Map));
+		strcpy(section, Quoted_Printable_Encode(Name));
+		strcat(section, Quoted_Printable_Encode(Map));
 		int current = ini.Get_Int(section, "CurrentMap", 0);
 		sprintf(key, "Map%d", current + 1);
 		ini.Get_String(section, key, "undefined", out, 0x104);
@@ -765,9 +755,9 @@ bool CoopCampaignClass::FUN_0049D680(void)
 		strcat(line, pick);
 	}
 	strcat(line, ",-1,");
-	strcat(line, FUN_0049B490(Name));
+	strcat(line, Quoted_Printable_Encode(Name));
 	strcat(line, ",");
-	strcat(line, FUN_0049B490(Map));
+	strcat(line, Quoted_Printable_Encode(Map));
 	FUN_004068E0("@@@@ Sending campaign game option string: %s\n", line);
 	FUN_005E3720(line);
 	FUN_004068E0("@@@@ Sent\n");
@@ -775,7 +765,7 @@ bool CoopCampaignClass::FUN_0049D680(void)
 }
 
 // FUNCTION: GAMEMD 0x0049D9F0
-int __fastcall FUN_0049D9F0(char const * name)
+int __fastcall Coop_House_From_Name(char const * name)
 {
 	if (strcmpi(name, "<random>") == 0) {
 		return -2;
@@ -979,7 +969,7 @@ CoopCampSource_0049E4F0::~CoopCampSource_0049E4F0(void)
 }
 
 // FUNCTION: GAMEMD 0x0049E740
-bool CoopCampSource_0049E4F0::FUN_0049E740(DynamicVectorClass<wchar_t *> * list)
+bool CoopCampSource_0049E4F0::Copy_Description_Names(DynamicVectorClass<wchar_t *> * list)
 {
 	if (!Loaded) {
 		FUN_0049DB00();

@@ -309,8 +309,8 @@ BuildingClass::BuildingClass(BuildingTypeClass const * type, HouseClass * house)
 	memset(Anims, 0, sizeof(Anims));
 	for (int k = 0; k < 8; k++) DamageFireAnims[k] = NULL;
 	for (int j = 0; j < BANIM_COUNT; j++) AnimStates[j] = false;
-	Audio7.FUN_00405BE0();
-	Audio8.FUN_00405BE0();
+	Audio7.Init();
+	Audio8.Init();
 	BarrelPitch.Set_Desired(Dir256(DIR_E));
 	BuildingStage.Set_Stage(0);
 
@@ -395,7 +395,7 @@ BuildingClass::~BuildingClass(void)
 }
 
 // FUNCTION: GAMEMD 0x0043C0D0
-void BuildingClass::FUN_0043C0D0(void)
+void BuildingClass::Create_Damage_Fires(void)
 {
 	int count = Rule->DamageFireTypes.Count();
 	if (count) {
@@ -1483,7 +1483,7 @@ void BuildingClass::AI(void)
 	}
 	if (damaged != RequiresDamageFires) {
 		if (damaged) {
-			FUN_0043C0D0();
+			Create_Damage_Fires();
 		} else {
 			FUN_0043C2A0();
 		}
@@ -1503,15 +1503,7 @@ void BuildingClass::AI(void)
 	if (!IsBeingWarpedOut() && !IsWarpingIn()) {
 		if (CashProductionTimer == 1) {
 			CashProductionTimer = 0;
-			CashProductionTimer = Class->ProduceCashDelay;
-			if (!House->Class->IsMultiplayPassive && IsPowerOnline()) {
-				int amount = Class->ProduceCashAmount;
-				if (amount > 0) {
-					House->Refund_Money(amount);
-				} else {
-					House->Spend_Money(-amount);
-				}
-			}
+			FUN_00458750();
 		}
 
 		if (Airstrike != NULL && Airstrike->Target == this) {
@@ -1595,20 +1587,10 @@ void BuildingClass::AI(void)
 			return;
 		}
 
-		FUN_004503F0();
+		Run_Delayed_Fire();
 
 		if (Class->Overpowerable) {
-			for (int i = Overpowerers.Count() - 1; i >= 0; i--) {
-				if (Overpowerers[i]->TarCom != this) {
-					Overpowerers.Delete_Index(i);
-				}
-			}
-			int count = Overpowerers.Count();
-			if (count >= 3 || (House->Power_Fraction() == 1.0 && IsOn && count >= 1)) {
-				IsOverpowered = true;
-			} else {
-				IsOverpowered = false;
-			}
+			FUN_00450590();
 		}
 
 		if (Class->CanBeOccupied) {
@@ -1957,11 +1939,6 @@ bool BuildingClass::Unlimbo(Coord const & coord, Dir256 dir)
 	return(false);
 }
 
-inline void Register_Dirty(Rect const & area)
-{
-	TacticalMap->Register_Dirty_Area(area, false);
-}
-
 extern FacingType DAT_00818CB8[4];
 
 // FUNCTION: GAMEMD 0x004415F0
@@ -2092,7 +2069,7 @@ void BuildingClass::AfterDestruction(void)
 
 	if (Class->FUN_0045F160(&shape, &frame)) {
 		Cell const * offset = Occupy_List();
-		Cell origin = Render_Coord().As_Cell();
+		Cell origin = Render_Coord();
 
 		while (*offset != REFRESH_EOL) {
 			Cell newcell = origin + *offset++;
@@ -2109,7 +2086,7 @@ void BuildingClass::AfterDestruction(void)
 		CellClass * cellptr = &Map[origin];
 		cellptr->Rubble = Class;
 		Rect area = Union(cellptr->Overlay_Render_Rect(), cellptr->Overlay_Shadow_Render_Rect());
-		Register_Dirty(area - DSurface::ViewBounds.TopLeft);
+		TacticalMap->Register_Dirty_Area(area - DSurface::ViewBounds.TopLeft, false);
 		TacticalMap->Flag_Cell(Map[origin]);
 	}
 
@@ -6259,7 +6236,7 @@ void BuildingClass::Rotation_AI(void)
 }
 
 // FUNCTION: GAMEMD 0x004503F0
-void BuildingClass::FUN_004503F0(void)
+void BuildingClass::Run_Delayed_Fire(void)
 {
 	if (PrismStage != 0) {
 		if (--DelayBeforeFiring <= 0) {
@@ -6925,13 +6902,7 @@ void BuildingClass::DisableStuff(void)
 	if (LightSource != NULL) {
 		LightSource->Disable();
 	}
-	if (Class->IsCloakGenerator) {
-		CloakGeneratorState = -1;
-		if (CurrentCloakRadius == 0) {
-			CurrentCloakRadius = Class->CloakRadiusInCells;
-		}
-		IsToDisplay = true;
-	}
+	Disable_Cloak_Generator();
 	if (Class->GapGenerator && GeneratingGap) {
 		DestroyGap();
 	}
@@ -7554,8 +7525,8 @@ HRESULT STDMETHODCALLTYPE BuildingClass::Load(IStream * stream)
 		Swizzle_Pointer(&AnimToTrack);
 		Swizzle_Pointer(&PsiWarnAnim);
 		Swizzle_Pointer(&BuildingLight);
-		Audio7.FUN_00405BE0();
-		Audio8.FUN_00405BE0();
+		Audio7.Init();
+		Audio8.Init();
 		Swizzle_Pointer(&SecretProduction);
 
 		hr = stream->Read(&count, sizeof(count), NULL);
@@ -7829,12 +7800,7 @@ void BuildingClass::FUN_004549B0(void)
 		}
 
 		if (Class->PoweredSpecial) {
-			End_Anim(BANIM_LOW_POWER);
-			for (int i = 0; i < BANIM_COUNT; i++) {
-				if (Class->AnimData[i].PoweredSpecial) {
-					Replay_Anim(this, (BAnimType)i, HealthRatio <= Rule->ConditionYellow);
-				}
-			}
+			FUN_00454730();
 		}
 	} else {
 		if (Class->PowersUnit != NULL && RegisteredAsPoweredUnitSource) {
@@ -7873,12 +7839,7 @@ void BuildingClass::FUN_004549B0(void)
 		if (Class->PoweredSpecial) {
 			HouseClass * house = House;
 			if ((int)house->PowerBlackoutTimer != 0 || house->IsBeingDrained) {
-				Replay_Anim(this, BANIM_LOW_POWER, HealthRatio <= Rule->ConditionYellow);
-				for (int i = 0; i < BANIM_COUNT; i++) {
-					if (Class->AnimData[i].PoweredSpecial) {
-						End_Anim((BAnimType)i);
-					}
-				}
+				FUN_00454930();
 			}
 		}
 	}
@@ -9196,9 +9157,9 @@ int BuildingClass::GetOccupyRangeBonus(void) const
 	return(Class->Height() / 2);
 }
 
-static inline DirType Direction_From(AbstractClass const * object, Coord const & coord)
+inline DirType ObjectClass::Direction(Coord const & coord) const
 {
-	return(::Direction(object->Center_Coord(), coord));
+	return(::Direction(Center_Coord(), coord));
 }
 
 // FUNCTION: GAMEMD 0x00458E50
@@ -9257,7 +9218,7 @@ void BuildingClass::UpdateBunker(void)
 			if (blocked) {
 				break;
 			}
-			DirType dir = Direction_From(this, unit->Center_Coord());
+			DirType dir = Direction(unit->Center_Coord());
 			unit->PrimaryFacing.Set_Desired(dir.Right_180());
 			TankBunkerState = 2;
 			break;
@@ -9507,19 +9468,16 @@ int BuildingClass::VoiceDeploy(void)
 }
 #pragma warning(pop)
 
-static inline bool _Exit_Free(Cell const & cell)
-{
-	return(Map.In_Radar(cell) && Map[cell].Cell_Occupier() == NULL && Map[cell].Is_Clear_To_Move(SPEED_FOOT, false, false));
-}
-
 // FUNCTION: GAMEMD 0x00459CA0
 bool BuildingClass::FUN_00459CA0(void) const
 {
 	Cell const * list = Class->ExitList;
 	Cell origin = Get_Cell();
+	Cell cell;
 	if (list != NULL) {
 		while (*list != REFRESH_EOL) {
-			if (_Exit_Free(origin + *list++)) {
+			cell = origin + *list++;
+			if (Map.In_Radar(cell) && Map[cell].Cell_Occupier() == NULL && Map[cell].Is_Clear_To_Move(SPEED_FOOT, false, false)) {
 				return(true);
 			}
 		}

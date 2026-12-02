@@ -147,8 +147,8 @@ AnimClass::AnimClass(AnimTypeClass const * type, Coord const & coord, int timede
 {
 	PaletteName[0] = 0;
 	Create_ID();
-	StartSoundAudioController.FUN_00405BE0();
-	StopSoundAudioController.FUN_00405BE0();
+	StartSoundAudioController.Init();
+	StopSoundAudioController.Init();
 	Array.Add(this);
 	IsActive = true;
 
@@ -285,8 +285,8 @@ AnimClass::AnimClass(void) :
 	PowerOff(false)
 {
 	Array.Add(this);
-	StartSoundAudioController.FUN_00405BE0();
-	StopSoundAudioController.FUN_00405BE0();
+	StartSoundAudioController.Init();
+	StopSoundAudioController.Init();
 	IsActive = true;
 }
 
@@ -919,8 +919,8 @@ HRESULT STDMETHODCALLTYPE AnimClass::Load(IStream * stream)
 	HRESULT result = BASECLASS::Load(stream);
 	if (SUCCEEDED(result)) {
 		new (this) AnimClass(NoInitClass());
-		StartSoundAudioController.FUN_00405BE0();
-		StopSoundAudioController.FUN_00405BE0();
+		StartSoundAudioController.Init();
+		StopSoundAudioController.Init();
 
 		Swizzle_Pointer(&Type);
 		Swizzle_Pointer(&OwnerObject);
@@ -1029,16 +1029,6 @@ static inline DirType _Direction(ObjectClass * object, Coord const & to)
 	return(DirType().Direction(object->Center_Coord(), to));
 }
 
-static inline TPoint3D<int> _Flat_Diff(Coord b, Coord a)
-{
-	return(TPoint3D<int>(a.X - b.X, a.Y - b.Y, 0));
-}
-
-static inline int _Flat_Distance(Coord b, Coord a)
-{
-	return(_Flat_Diff(b, a).Length());
-}
-
 static inline Coord _Move_Coord(Coord const & start, DirType const & dir, int distance)
 {
 	double radians = dir.As_Radian();
@@ -1064,7 +1054,11 @@ void AnimClass::Flaming_Guy_AI(void)
 	}
 
 	if (FlamingGuyCoords != COORD_NONE && !FlamingGuyExpire) {
-		if (_Flat_Distance(FlamingGuyCoords, PositionCoord) <= _max_distance) {
+		Coord coord = PositionCoord;
+		coord.Z = 0;
+		Coord target = FlamingGuyCoords;
+		target.Z = 0;
+		if (coord.Distance_To(target) <= _max_distance) {
 			if (!IsFalling) {
 				Coord nextcoord = Next_Flaming_Guy_Coord();
 				bool sink = (Map[FlamingGuyCoords].Land_Type() == LAND_WATER || Map[FlamingGuyCoords].Land_Type() == LAND_BEACH) && HeightAGL <= LEVEL_LEPTON_H;

@@ -11,9 +11,9 @@ over real objects or hard-coded addresses are rejected however well they score.
 `docs/AGENTS.md` holds the rules the agents follow and every lesson learned. Pull requests
 from people are just as welcome and go through the same checker and rules (`CONTRIBUTING.md`).
 
-**Status (27 November 2026):** 3.74 MB of the game's 3.82 MB of code matches byte for byte
-(98.0%), in 19,329 of its 19,353 functions (99.9%) + 6 reconstructed. Counting each unmatched
-function at its best attempt so far, the fuzzy match is 99.6%. Each function is checked on
+**Status (1 December 2026):** 3.79 MB of the game's 3.82 MB of code matches byte for byte
+(99.4%), in 19,345 of its 19,353 functions (99.96%) + 6 reconstructed. Counting each unmatched
+function at its best attempt so far, the fuzzy match is 99.9%. Each function is checked on
 its own, and `tools/exelink/` links the whole executable with every matched function at its
 original address: with the original's bytes for what isn't matched yet, the image is
 identical to retail 1.001 in every section, and 91% of its code comes from source.
@@ -70,7 +70,7 @@ https://bytematch.dev/gibbo101/ra2-decomp
 `data/manifest.csv` lists every matched function: address, size, the decorated symbol our
 object gives it, the source file, and the SHA-256 of the original's bytes at that address
 (so you know exactly which bytes a claim covers). C++ uses Visual C++ 6.0 SP3
-(`C2.DLL` 12.00.8447) with `/O2 /Ob2 /Gr /GR /MT /DWIN32`. Archived assembly uses
+(`C2.DLL` 12.00.8447) with `/O2 /Ob2 /Gr /GR /MT /DWIN32 /DNDEBUG`. Archived assembly uses
 MASM with `/c /coff /Cx`. `tools/manifest.py` regenerates the list. Disagreements with another decompilation's labels at the same
 address are welcome as issues.
 
@@ -96,9 +96,14 @@ out of history.
 - [meastes](https://github.com/meastes): matched functions in the map, VQA loading,
   static-sound saving, Techno line drawing, the conflict-territory lookup, unit destination assignment and the random map's
   region seeding (Create_Region_From_Cell's side cells), the lobby join's narrow-text
-  helper and Allocate_Surfaces' memory-flag helper, ported from their matching decompilation
+  helper, Allocate_Surfaces' memory-flag helper, the opening of the isometric tile
+  drawer (Draw_Tile's lock point and y-clip test), the owner-draw control position
+  adjustment (0x0060B950), the random map's region lookup and water growth, which let
+  dk8827's region splitter match, the tactical overlay pass's named steps, and the surface
+  ellipse drawer (Draw_Ellipse), ported from
+  their matching decompilation
   of Red Alert 2 ([meastes/redalert2-decomp](https://github.com/meastes/redalert2-decomp),
-  GPL-3.0-or-later).
+  GPL-3.0-or-later), whose names also named 179 functions and 17 globals here.
 - [r-melvin](https://github.com/r-melvin): wrote `tools/exelink/`, the whole-executable
   link, ported from their matching decompilation of Yuri's Revenge
   ([r-melvin/gagarin](https://github.com/r-melvin/gagarin)), and found the duplicate
@@ -114,8 +119,8 @@ out of history.
   reset, Fire_At's turret facing, DSurface's unsigned char memory flag and the rocket
   locomotor's named turn rate, coordinate, spawner and exploded/step values and the load
   screen's briefing rectangle, nested briefing block, per-branch colours and named text area
-  and Exit_Object's shipyard heading and named foot are adapted and
-  the rule that placed TechnoTypeClass's self-clearing member comes.
+  Exit_Object's shipyard heading and named foot and the WDT territory reader's unbias
+  helper are adapted and the rule that placed TechnoTypeClass's self-clearing member comes.
 
 ## You need your own copy of the game
 
