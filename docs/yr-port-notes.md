@@ -2715,3 +2715,23 @@ upstream's OwnerDrawButtonHandler.
 ra2-native-campaign-won-* and all 9 yr-native-campaign-won-* winning at their ticks: no re-record needed. After the fix
 every yr-* and one-* check, 58 of 58 (lan-pair-wine skipped), the nine won replays among them; check_tree clean.
 Calibration used: no.
+
+## Lane P90 (2026-12-01): the vendor pin moved to ra2-decomp 5d9f1c00; twelve drafts retired
+
+`vendor/ra2-decomp` is gibbo101/ra2-decomp `5d9f1c00ea36c1940f561b749f33e3e930092176` (128 commits after cb43f59e),
+copied by `tools/update_yr_vendor.sh` from a redalert2-decomp commit on top of 3ff0a779cd that moves yr/ra2-decomp
+(66becbbbe8 in the lane's scratch clone; the PINs name it until the owner lands it, then the landed hash, as a2f8ac7
+did). vendor/tibsun unchanged (upstream still pins dbfbfbfa); licences unchanged. Upstream has 19,345 of 19,353.
+
+**Retired** (matched upstream): CellClass::Closest_Free_Spot, DSurface::Draw_Depth_Antialiased_Line,
+IsometricTileTypeClass::Draw_Tile (with a pointer-width row on upstream's ring tests), MapClass::Is_Same_Cell_Zone,
+MapRegionClass::Split_Region, MapGeneratorClass::Load_Settings, OwnerDraw::DefaultHandler (its two native changes, the
+0x4B5 conversion one short and the slide-in's UpdateWindow, are rows), ResetControlDrawModeAndTimerProc, FUN_0060B950,
+Tactical::Render (the harness's render counters are two rows), WalkLocomotionClass::Movement_AI, XSurface::Draw_Ellipse.
+**Renames**: 434 functions renamed upstream; glue calls updated (Collect_Selected, String_Pixel_Width), name_aliases
+retargeted (Planning_New_Token, Channel_Version, Zoom_Mode_Control) and two added (Audio_Level_Fade_To_Zero, Next_Map);
+Planning_Mouse_Down(int, int) is a wrapper on upstream's Point2D form (an alias would split the point natively);
+fourteen globals upstream names newly get their addresses in globals.tsv (DialogStack, CurrentDialog, _Mouse, ...:
+without them the link closure made them traps). The link closure is 87, as before (nine WOL names renamed).
+**Not changed**: the cut rows for Set_Map_Dimensions and Generate_Random_Map keep the port's drafts though upstream now
+matches both; moving to upstream's text is a separate step.
