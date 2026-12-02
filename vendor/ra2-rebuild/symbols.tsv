@@ -10332,6 +10332,7 @@ region	0x005E7DD0	?Count_Visible_Default_Buttons@OwnerDraw@@YGHPAUHWND__@@J@Z	re
 region	0x005E7E80	?Has_Visible_Default_Button@OwnerDraw@@YI_NPAUHWND__@@@Z	rebuild-ownrdraw	src/ownrdraw.cpp
 region	0x005E7EB0	?Assign_Button_Kind@OwnerDraw@@YGHPAUHWND__@@J@Z	rebuild-ownrdraw	src/ownrdraw.cpp
 region	0x005E8120	?Assign_Button_Kinds@OwnerDraw@@YIXPAUHWND__@@@Z	rebuild-ownrdraw	src/ownrdraw.cpp
+region	0x005E8130	?Init_Control_Animation@OwnerDraw@@YGHPAUHWND__@@J@Z	rebuild-ownrdraw	src/ownrdraw.cpp
 region	0x005E8590	?Is_Listed_Dialog_Kind@OwnerDraw@@YI_NH@Z	rebuild-ownrdraw	src/ownrdraw.cpp
 region	0x005E86C0	?Init_Control_Animations@OwnerDraw@@YIXPAUHWND__@@@Z	rebuild-ownrdraw	src/ownrdraw.cpp
 region	0x005E86D0	?Reset_Tested_Control@OwnerDraw@@YGHPAUHWND__@@J@Z	rebuild-ownrdraw	src/ownrdraw.cpp
@@ -10400,6 +10401,7 @@ region	0x005F2B50	?Static_Proc@OwnerDraw@@YGJPAUHWND__@@IIJ@Z	rebuild-ownrdraw	s
 region	0x005F3CF0	?Checkbox_Proc@OwnerDraw@@YGJPAUHWND__@@IIJ@Z	rebuild-ownrdraw	src/ownrdraw.cpp
 region	0x005F42D0	?Button_Proc@OwnerDraw@@YGJPAUHWND__@@IIJ@Z	rebuild-ownrdraw	src/ownrdraw.cpp
 region	0x005F4BA0	?Combo_Proc@OwnerDraw@@YGJPAUHWND__@@IIJ@Z	rebuild-ownrdraw	src/ownrdraw.cpp
+region	0x005F6690	?List_Proc@OwnerDraw@@YGJPAUHWND__@@IIJ@Z	rebuild-ownrdraw	src/ownrdraw.cpp
 region	0x005F9FB0	?Scroll_Bar_Proc@OwnerDraw@@YGJPAUHWND__@@IIJ@Z	rebuild-ownrdraw	src/ownrdraw.cpp
 region	0x005FAFF0	?Progress_Proc@OwnerDraw@@YGJPAUHWND__@@IIJ@Z	rebuild-ownrdraw	src/ownrdraw.cpp
 region	0x005FB270	?Trackbar_Proc@OwnerDraw@@YGJPAUHWND__@@IIJ@Z	rebuild-ownrdraw	src/ownrdraw.cpp
@@ -10472,6 +10474,7 @@ region	0x00601180	?Get_Window@SimpleDialogControl@OwnerDraw@@UAEPAUHWND__@@XZ	re
 region	0x00601190	?Is_Cancelled@SimpleDialogControl@OwnerDraw@@UAE_NXZ	rebuild-ownrdraw	src/ownrdraw.cpp
 region	0x006011A0	?Controlled_Dialog@OwnerDraw@@YIHHP6GHPAUHWND__@@IIJ@ZPAVDialogControl@1@@Z	rebuild-ownrdraw	src/ownrdraw.cpp
 region	0x00601260	?Control_Test@OwnerDraw@@YI_NPAUHWND__@@@Z	rebuild-ownrdraw	src/ownrdraw.cpp
+region	0x00601410	??1CellData@OwnerDraw@@QAE@XZ	rebuild-ownrdraw	src/ownrdraw.cpp
 region	0x00601430	??_GWideWstring@@QAEPAXI@Z	rebuild-ownrdraw	src/ownrdraw.cpp
 region	0x00601450	??_GDialogControl@OwnerDraw@@UAEPAXI@Z	rebuild-ownrdraw	src/ownrdraw.cpp
 region	0x00601470	??_GSimpleDialogControl@OwnerDraw@@UAEPAXI@Z	rebuild-ownrdraw	src/ownrdraw.cpp
@@ -10494,6 +10497,7 @@ region	0x00602340	?keyHash@?$Dictionary@UMessageKey@OwnerDraw@@_N@@AAEIABUMessag
 region	0x00602360	?growVector@?$ArrayList@H@@AAEDXZ	rebuild-ownrdraw	src/ownrdraw.cpp
 region	0x006023F0	?shrinkVector@?$ArrayList@H@@AAEDXZ	rebuild-ownrdraw	src/ownrdraw.cpp
 region	0x00602480	?shrinkVector@?$ArrayList@UColumnData@OwnerDraw@@@@AAEDXZ	rebuild-ownrdraw	src/ownrdraw.cpp
+region	0x00602510	??_G?$DNode@IUWinData@OwnerDraw@@@@QAEPAXI@Z	rebuild-ownrdraw	src/ownrdraw.cpp
 region	0x006025A0	??0ColumnData@OwnerDraw@@QAE@AAU01@@Z	rebuild-ownrdraw	src/ownrdraw.cpp
 region	0x00602730	?shrink@?$Dictionary@PAUHWND__@@P6GJPAU1@IIJ@Z@@AAEXXZ	rebuild-ownrdraw	src/ownrdraw.cpp
 region	0x006027E0	?shrink@?$Dictionary@IUWinData@OwnerDraw@@@@AAEXXZ	rebuild-ownrdraw	src/ownrdraw.cpp
@@ -55763,8 +55767,15 @@ ref	0x007ADD68	?LowResWidth@@3HA	rebuild-ownrdraw
 ref	0x007ADD70	?HighResWidth@@3HA	rebuild-ownrdraw
 ref	0x005E79A0	?Is_Cancel_Button@OwnerDraw@@YI_NIPAUHWND__@@@Z	rebuild-ownrdraw
 ref	0x005E7EB0	?Assign_Button_Kind@OwnerDraw@@YGHPAUHWND__@@J@Z	rebuild-ownrdraw
-ref	0x005E8130	?Init_Control_Animation@OwnerDraw@@YGHPAUHWND__@@J@Z	rebuild-ownrdraw
 ref	0x005E0760	?Is_Tested_Control@@YI_NIPAUHWND__@@@Z	rebuild-ownrdraw
+ref	0x005DEFB0	?OwnerDraw_Control_Height@@YIHIPAUHWND__@@@Z	rebuild-ownrdraw
+ref	0x005DF8E0	?OwnerDraw_Control_Kind@@YIHIPAUHWND__@@@Z	rebuild-ownrdraw
+ref	0x005E0010	?OwnerDraw_Control_Flags@@YIHIPAUHWND__@@@Z	rebuild-ownrdraw
+ref	0x005E0E40	?Is_Image_Control@OwnerDraw@@YI_NIPAUHWND__@@@Z	rebuild-ownrdraw
+ref	0x005E8590	?Is_Listed_Dialog_Kind@OwnerDraw@@YI_NH@Z	rebuild-ownrdraw
+ref	0x005E1A80	?Control_Animation_Shape@OwnerDraw@@YIPBXIPAUHWND__@@AA_N@Z	rebuild-ownrdraw
+ref	0x0079A4D4	__imp__SetTimer@16	rebuild-ownrdraw
+ref	0x005E8130	?Init_Control_Animation@OwnerDraw@@YGHPAUHWND__@@J@Z	rebuild-ownrdraw
 ref	0x005E86D0	?Reset_Tested_Control@OwnerDraw@@YGHPAUHWND__@@J@Z	rebuild-ownrdraw
 ref	0x005E8720	?Assign_Control_Sounds@OwnerDraw@@YGHPAUHWND__@@J@Z	rebuild-ownrdraw
 ref	0x007ADD78	?Base_Screen_Height@@3HA	rebuild-ownrdraw
@@ -55847,7 +55858,6 @@ ref	0x00522B80	?Remove_Audio_File_Window@@YIXPAUHWND__@@@Z	rebuild-ownrdraw
 ref	0x0079A3F0	__imp__SetCapture@4	rebuild-ownrdraw
 ref	0x007EAD14	??_C@_0BM@PKCO@Dropd?$DN?$CFp?5?5Master?$DN?$CFp?5?5Dlg?$DN?$CFp?$AA@	rebuild-ownrdraw
 ref	0x007820F4	_sprintf	rebuild-ownrdraw
-ref	0x0079A4D4	__imp__SetTimer@16	rebuild-ownrdraw
 ref	0x0079A3EC	__imp__GetCapture@0	rebuild-ownrdraw
 ref	0x0079A3E8	__imp__ReleaseCapture@0	rebuild-ownrdraw
 ref	0x0079A4C4	__imp__KillTimer@8	rebuild-ownrdraw
@@ -56032,6 +56042,24 @@ ref	0x00796318	__wcsicmp	rebuild-ownrdraw
 ref	0x006FA120	?Wide_To_Narrow@@YIPADPBG@Z	rebuild-ownrdraw
 ref	0x007EAEFC	??_C@_07EOKN@listbox?$AA@	rebuild-ownrdraw
 ref	0x00781F20	_stricmp	rebuild-ownrdraw
+ref	0x0079A458	__imp__GetDC@4	rebuild-ownrdraw
+ref	0x0079A0AC	__imp__GetTextMetricsA@8	rebuild-ownrdraw
+ref	0x0079A478	__imp__ReleaseDC@8	rebuild-ownrdraw
+ref	0x005FE7C0	?Draw_Progress_Fill@OwnerDraw@@YIXABV?$TRect@H@@PAVSurface@@HH@Z	rebuild-ownrdraw
+ref	0x004314B0	?Text_Dimensions@BitFont@@QAE_NPBGPAH1H@Z	rebuild-ownrdraw
+ref	0x00601410	??1CellData@OwnerDraw@@QAE@XZ	rebuild-ownrdraw
+ref	0x006023F0	?shrinkVector@?$ArrayList@H@@AAEDXZ	rebuild-ownrdraw
+ref	0x006029D0	?growVector@?$ArrayList@UColumnData@OwnerDraw@@@@AAEDXZ	rebuild-ownrdraw
+ref	0x006025A0	??0ColumnData@OwnerDraw@@QAE@AAU01@@Z	rebuild-ownrdraw
+ref	0x00601490	?clear@?$ArrayList@UCellData@OwnerDraw@@@@QAEXXZ	rebuild-ownrdraw
+ref	0x00602480	?shrinkVector@?$ArrayList@UColumnData@OwnerDraw@@@@AAEDXZ	rebuild-ownrdraw
+ref	0x00601780	??0CellData@OwnerDraw@@QAE@ABU01@@Z	rebuild-ownrdraw
+ref	0x00601850	?shrinkVector@?$ArrayList@UCellData@OwnerDraw@@@@AAEDXZ	rebuild-ownrdraw
+ref	0x007970A0	_wcsnicmp	rebuild-ownrdraw
+ref	0x00796318	_wcsicmp	rebuild-ownrdraw
+ref	0x00602360	?growVector@?$ArrayList@H@@AAEDXZ	rebuild-ownrdraw
+ref	0x006017C0	?growVector@?$ArrayList@UCellData@OwnerDraw@@@@AAEDXZ	rebuild-ownrdraw
+ref	0x00602510	??_G?$DNode@IUWinData@OwnerDraw@@@@QAEPAXI@Z	rebuild-ownrdraw
 ref	0x0079C260	__real@8@3ffcccccccccccccd000	rebuild-ownrdraw
 ref	0x0079A3A8	__imp__GetCursorPos@4	rebuild-ownrdraw
 ref	0x0079A450	__imp__ScreenToClient@8	rebuild-ownrdraw
@@ -56042,13 +56070,11 @@ ref	0x007EAF20	??_C@_0M@CJBA@sbgript?4pcx?$AA@	rebuild-ownrdraw
 ref	0x007EAF10	??_C@_0N@CNPN@gsbgripb?4pcx?$AA@	rebuild-ownrdraw
 ref	0x007EAF04	??_C@_0M@OLJK@sbgripb?4pcx?$AA@	rebuild-ownrdraw
 ref	0x005FD810	?Draw_Edge_Glows@OwnerDraw@@YIXPAVSurface@@ABV?$TRect@H@@HHHHHH@Z	rebuild-ownrdraw
-ref	0x005FE7C0	?Draw_Progress_Fill@OwnerDraw@@YIXABV?$TRect@H@@PAVSurface@@HH@Z	rebuild-ownrdraw
 ref	0x007EAF80	??_C@_09FKJE@trofm?4pcx?$AA@	rebuild-ownrdraw
 ref	0x007EAF74	??_C@_09PKLB@trofl?4pcx?$AA@	rebuild-ownrdraw
 ref	0x007EAF68	??_C@_09DJBB@trofr?4pcx?$AA@	rebuild-ownrdraw
 ref	0x007EAF58	??_C@_0N@EK@trakgrip?4pcx?$AA@	rebuild-ownrdraw
 ref	0x007D1598	??_C@_15KLDP@?$AA?$CF?$AAd?$AA?$AA@	rebuild-ownrdraw
-ref	0x004314B0	?Text_Dimensions@BitFont@@QAE_NPBGPAH1H@Z	rebuild-ownrdraw
 ref	0x005FC600	?Hotkey_Text@OwnerDraw@@YIXGPAG@Z	rebuild-ownrdraw
 ref	0x005FDF40	?Draw_Text_In_Rect@OwnerDraw@@YIHPAVSurface@@PBGPAUtagRECT@@PAVBitFont@@KH@Z	rebuild-ownrdraw
 ref	0x0079A44C	__imp__GetKeyNameTextA@12	rebuild-ownrdraw
@@ -56241,8 +56267,6 @@ ref	0x0076FB70	??4WideWstring@@QAEAAV0@PBG@Z	rebuild-ownrdraw
 ref	0x007A7B28	??_7DialogControl@OwnerDraw@@6B@	rebuild-ownrdraw
 ref	0x007A7B40	??_7SimpleDialogControl@OwnerDraw@@6B@	rebuild-ownrdraw
 ref	0x00517370	?Title_Screen_Restore@@YIX_N@Z	rebuild-ownrdraw
-ref	0x006017C0	?growVector@?$ArrayList@UCellData@OwnerDraw@@@@AAEDXZ	rebuild-ownrdraw
-ref	0x00601780	??0CellData@OwnerDraw@@QAE@ABU01@@Z	rebuild-ownrdraw
 ref	0x005DE660	_$E2	rebuild-ownrdraw
 ref	0x005DE680	_$E5	rebuild-ownrdraw
 ref	0x005DE6B0	_$E8	rebuild-ownrdraw
@@ -56260,17 +56284,12 @@ ref	0x005DE830	_$E86	rebuild-ownrdraw
 ref	0x0040AF00	??_I@YGXPAXIHP6EX0@Z@Z	rebuild-ownrdraw
 ref	0x005DE850	_$E162	rebuild-ownrdraw
 ref	0x005DE880	?Init_Default_Colors@OwnerDraw@@YIXXZ	rebuild-ownrdraw
-ref	0x006025A0	??0ColumnData@OwnerDraw@@QAE@AAU01@@Z	rebuild-ownrdraw
 ref	0x005DE940	??0CellData@OwnerDraw@@QAE@XZ	rebuild-ownrdraw
 ref	0x005DE9C0	_$E167	rebuild-ownrdraw
 ref	0x005DEB90	_$E172	rebuild-ownrdraw
 ref	0x005DED60	_$E177	rebuild-ownrdraw
 ref	0x005DEF80	?Focus_Next_Tab_Item@@YI_NPAUHWND__@@I@Z	rebuild-ownrdraw
-ref	0x005DEFB0	?OwnerDraw_Control_Height@@YIHIPAUHWND__@@@Z	rebuild-ownrdraw
-ref	0x005DF8E0	?OwnerDraw_Control_Kind@@YIHIPAUHWND__@@@Z	rebuild-ownrdraw
-ref	0x005E0010	?OwnerDraw_Control_Flags@@YIHIPAUHWND__@@@Z	rebuild-ownrdraw
 ref	0x005E06C0	?Control_Typing_Sound@OwnerDraw@@YIHIPAUHWND__@@@Z	rebuild-ownrdraw
-ref	0x005E0E40	?Is_Image_Control@OwnerDraw@@YI_NIPAUHWND__@@@Z	rebuild-ownrdraw
 ref	0x005E0FF0	?Is_Image_Mode3_Control@OwnerDraw@@YI_NIPAUHWND__@@@Z	rebuild-ownrdraw
 ref	0x005E1050	?Is_Animated_Control@OwnerDraw@@YI_NIPAUHWND__@@@Z	rebuild-ownrdraw
 ref	0x005E1240	?Control_Frame_Delay@OwnerDraw@@YIHIPAUHWND__@@@Z	rebuild-ownrdraw
@@ -56279,7 +56298,6 @@ ref	0x005E1490	?Control_Animation_Loops@OwnerDraw@@YIHIPAUHWND__@@@Z	rebuild-own
 ref	0x005E1640	?Control_Animation_Rate@OwnerDraw@@YIHIPAUHWND__@@@Z	rebuild-ownrdraw
 ref	0x005E1820	?Control_Animation_Art@OwnerDraw@@YIPAXIPAUHWND__@@@Z	rebuild-ownrdraw
 ref	0x005E1A20	?Control_Image@OwnerDraw@@YIHIPAUHWND__@@@Z	rebuild-ownrdraw
-ref	0x005E1A80	?Control_Animation_Shape@OwnerDraw@@YIPBXIPAUHWND__@@AA_N@Z	rebuild-ownrdraw
 ref	0x005E1CA0	?Control_Text_Style@OwnerDraw@@YIHPAUHWND__@@0@Z	rebuild-ownrdraw
 ref	0x005E1F30	?Set_Control_Image@OwnerDraw@@YIXPAUHWND__@@PAVSurface@@@Z	rebuild-ownrdraw
 ref	0x005E1FB0	?Send_Control_Value@@YIXPAUHWND__@@E@Z	rebuild-ownrdraw
@@ -56309,7 +56327,6 @@ ref	0x005E7C80	?Is_Main_Menu_Movie@OwnerDraw@@YI_NIPAUHWND__@@@Z	rebuild-ownrdra
 ref	0x005E7DB0	?Count_Free_Buttons@@YIIPAUHWND__@@@Z	rebuild-ownrdraw
 ref	0x005E7E80	?Has_Visible_Default_Button@OwnerDraw@@YI_NPAUHWND__@@@Z	rebuild-ownrdraw
 ref	0x005E8120	?Assign_Button_Kinds@OwnerDraw@@YIXPAUHWND__@@@Z	rebuild-ownrdraw
-ref	0x005E8590	?Is_Listed_Dialog_Kind@OwnerDraw@@YI_NH@Z	rebuild-ownrdraw
 ref	0x005E86C0	?Init_Control_Animations@OwnerDraw@@YIXPAUHWND__@@@Z	rebuild-ownrdraw
 ref	0x005E8710	?Dialog_On_OD_4EC@@YIXPAUHWND__@@@Z	rebuild-ownrdraw
 ref	0x005E8B90	?Assign_All_Control_Sounds@@YIXPAUHWND__@@@Z	rebuild-ownrdraw
@@ -56423,12 +56440,6 @@ ref	0x00601190	?Is_Cancelled@SimpleDialogControl@OwnerDraw@@UAE_NXZ	rebuild-ownr
 ref	0x006011A0	?Controlled_Dialog@OwnerDraw@@YIHHP6GHPAUHWND__@@IIJ@ZPAVDialogControl@1@@Z	rebuild-ownrdraw
 ref	0x00601260	?Control_Test@OwnerDraw@@YI_NPAUHWND__@@@Z	rebuild-ownrdraw
 ref	0x006003D0	?Add_Node@NodeList@@QAEPAUTextNode@@H@Z	rebuild-ownrdraw
-ref	0x00602360	?growVector@?$ArrayList@H@@AAEDXZ	rebuild-ownrdraw
-ref	0x006023F0	?shrinkVector@?$ArrayList@H@@AAEDXZ	rebuild-ownrdraw
-ref	0x00601490	?clear@?$ArrayList@UCellData@OwnerDraw@@@@QAEXXZ	rebuild-ownrdraw
-ref	0x00601850	?shrinkVector@?$ArrayList@UCellData@OwnerDraw@@@@AAEDXZ	rebuild-ownrdraw
-ref	0x00602480	?shrinkVector@?$ArrayList@UColumnData@OwnerDraw@@@@AAEDXZ	rebuild-ownrdraw
-ref	0x006029D0	?growVector@?$ArrayList@UColumnData@OwnerDraw@@@@AAEDXZ	rebuild-ownrdraw
 ref	0x0040AF40	??_EWstring@@QAEPAXI@Z	rebuild-ownrdraw
 ref	0x0076D9E0	??1Wstring@@QAE@XZ	rebuild-ownrdraw
 ref	0x0040AFA0	??_ESubzoneTrackingStruct@@QAEPAXI@Z	rebuild-ownrdraw
