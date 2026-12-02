@@ -2762,3 +2762,8 @@ Link closure 85 (was 87; the new names are Westwood Online's, skipped unit).
 MapClass::Place_Down/Pick_Up (declared and called, no function of their own in gamemd.exe), the drive and ship track
 tables, the forwarding and alias glue (conquer, movie, wsproto, multiplayer, mpgamemode, beacon's Intersect,
 uicmnds2), the harness, enhancements and platform code.
+**Open** (lane P91): yr-native-interface-size fails on the exact ComboBoxHandler: the Enhancements page's Game interface
+size drop list does not take the scripted pick (the page accepts 1x), so the 1.5x layout is never made. The retired draft
+(lane Y3's combo, git show 00f3236:yr/glue/ownrdraw_combo_native.inc) drew and picked its own drop list; the exact handler
+uses ComboDropWindowHandler. Next: trace the drop list's click in the exact code natively (row height, the 0x199 item, the
+close path; RA2's Combo_Proc needed a repaint/CB_SHOWDROPDOWN row, ra2/fixups.json lane P12).
