@@ -49,7 +49,7 @@ static void Nav_Cycle(bool clear, int mode, int & last, int (*state_of)(TechnoCl
 		}
 	}
 	wchar_t const * name = state_name(state);
-	TechnoList * selected = FUN_00732050();
+	TechnoList * selected = Collect_Selected();   // gamemd.exe 0x00732050
 	count = selected->Count();
 	for (int k = 0; k < count; ++k) {
 		if (state_of((*selected)[k]) != state) {

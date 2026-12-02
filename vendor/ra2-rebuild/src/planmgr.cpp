@@ -42,10 +42,10 @@
 #include "_rules.h" // RA2: the includes this file needs
 #include "rules.h" // RA2: the includes this file needs
 #include "queue.h" // RA2: the includes this file needs
+#include "mission.h" // RA2: the includes this file needs; include order from ra2-decomp planmgr.cpp
 #include "_surface.h" // RA2: the includes this file needs
 #include "dbgprint.h" // RA2: the includes this file needs
 #include "planmgr.h" // RA2: the includes this file needs
-#include "mission.h" // RA2: the includes this file needs
 #include "cell.h" // RA2: the includes this file needs
 #include "_map.h" // RA2: Map, the mouse of the tactical view
 #include "_convert.h" // RA2: MouseDrawer
@@ -2213,13 +2213,15 @@ void __fastcall Planning_Show_Help(bool sound, bool enable) // RA2: 0x00616EC0; 
 	}
 }
 
-void __fastcall Planning_Help(int kind) // RA2: 0x00616F50; shows the help text of a kind (loop, delete) once
+void __fastcall Planning_Help(int kind) // RA2: 0x00616F50; shows the help text of a kind (loop, delete) once (ra2-decomp's twin text, Yuri's Revenge 0x0063A1B0: the string load written out in each arm keeps the body large enough that Planning_Connect_Selection expands only its first use)
 {
 	if (PlanningHelpCounts[kind] < 1) {
 		if (kind == 3) {
-			Planning_Message("MSG:PlanningModeLoopHelp");
+			wchar_t const * text = StringTable::LoadString("MSG:PlanningModeLoopHelp", NULL, "D:\\Ra2\\PlanMgr.cpp", 3231);
+			Show_Player_Message(text, 0x1E0);
 		} else if (kind == 4) {
-			Planning_Message("MSG:PlanningModeDeleteHelp");
+			wchar_t const * text = StringTable::LoadString("MSG:PlanningModeDeleteHelp", NULL, "D:\\Ra2\\PlanMgr.cpp", 3231);
+			Show_Player_Message(text, 0x1E0);
 		}
 		PlanningHelpCounts[kind]++;
 	}
@@ -2445,17 +2447,7 @@ PlanningNodeClass * __fastcall Planning_Get_Picked_Node(void) // RA2: 0x00617AE0
 	return PlanningPickedNode;
 }
 
-static inline void Connect_Node_Target(PlanningNodeClass * node, TechnoClass * techno)
-{
-	EventClass packet = node->Get_Event(0);
-	AbstractClass * target = packet.First_Target_Object();
-	if (target) {
-		EventClass event(PlayerPtr->HeapID, EventClass::PLAN_CONNECT, TargetClass(techno), TargetClass(target));
-		Add_Outgoing_Event(event);
-	}
-}
-
-void __cdecl Planning_Connect_Selection(void) // RA2: 0x00617AF0 (called Planning_Connect_Selection by us); lets go of the picked node and asks all players to connect each selected object (and the owners of the last node of its path) to it, or with nothing selected keeps the node as the selected one
+void __cdecl Planning_Connect_Selection(void) // RA2: 0x00617AF0 (called Planning_Connect_Selection by us); lets go of the picked node and asks all players to connect each selected object (and the owners of the last node of its path) to it, or with nothing selected keeps the node as the selected one (ra2-decomp's twin text, Yuri's Revenge 0x0063AD50)
 {
 	PlanningNodeClass * selected = Planning_Get_Picked_Node();
 	Planning_Set_Picked_Node(NULL);
@@ -2487,8 +2479,7 @@ void __cdecl Planning_Connect_Selection(void) // RA2: 0x00617AF0 (called Plannin
 		}
 		int total = units.Count();
 		for (int k = 0; k < total; k++) {
-			TechnoClass * techno = units[k];
-			Connect_Node_Target(selected, techno);
+			Planning_Send_Pair(units[k], selected);
 		}
 		if (total > 0) {
 			Planning_Help(3);

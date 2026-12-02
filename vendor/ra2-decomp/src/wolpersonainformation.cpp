@@ -101,7 +101,7 @@ rc_ptr<PlayerProfile> __fastcall FUN_00778710(void)
 }
 
 // FUNCTION: GAMEMD 0x00778A20
-rc_ptr<PlayerProfile> __fastcall FUN_00778A20(Wstring const * name)
+rc_ptr<PlayerProfile> __fastcall FUN_00778A20(Wstring const & name)
 {
 	CDFileClass file("wolinfoMD.ini");
 	if (!file.Is_Available()) {
@@ -115,7 +115,7 @@ rc_ptr<PlayerProfile> __fastcall FUN_00778A20(Wstring const * name)
 	INIClass ini;
 	ini.Load(file, false);
 	file.Close();
-	Wstring section(*name);
+	Wstring section(name);
 	section.toLower();
 	if (!ini.GetSection(section.text())) {
 		return FUN_00778710();
@@ -690,7 +690,7 @@ void __fastcall FUN_0077A8D0(HWND dialog, bool clearBadge)
 	SendMessageA(item, 0x4b2, 0, (LPARAM)unknown.text());
 }
 
-WideWstring __fastcall FUN_007B7ED0(Wstring const & text);
+WideWstring __fastcall Wstring_To_Wide(Wstring const & text);
 WideWstring __fastcall FUN_007B7DD0(int value);
 
 static inline void Profile_Text(HWND dialog, int id, WideWstring const & text)
@@ -717,7 +717,7 @@ void PlayerProfile::FUN_0077A9F0(HWND dialog, Wstring const * name, bool update)
 				SendMessageA(item, 0x4B4, 0, (LPARAM)name->text());
 			}
 		} else {
-			WideWstring nickname = FUN_007B7ED0(*name);
+			WideWstring nickname = Wstring_To_Wide(*name);
 			int selected = -1;
 			if (name->length() > 0) {
 				selected = SendMessageA(item, 0x4BF, -1, (LPARAM)nickname.text());

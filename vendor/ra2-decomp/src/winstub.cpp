@@ -26,6 +26,7 @@
 #include "pcx.h"
 #include "resource.h"
 #include "theme.h"
+#include "webbrowser.h"
 #include "win.h"
 #include "windlg.h"
 #include "winfix.h"
@@ -143,7 +144,6 @@ void Focus_Restore(void)
 }
 
 namespace Game { bool __fastcall IsMoviePlaying(void); void __fastcall BlitMovie(void); }
-bool FUN_00774070(void);
 #ifndef WM_MOUSEWHEEL
 #define WM_MOUSEWHEEL (WM_MOUSELAST+1)
 #endif
@@ -155,7 +155,7 @@ extern bool _MouseWheel;
 extern bool DAT_00884D34;
 extern bool DAT_00A8ED81;
 extern int IMEResult;
-extern wchar_t DAT_00B730EC[];
+extern wchar_t IMEResultString[];
 extern WWMouseClass * DAT_00887640;
 
 namespace OwnerDraw { int __fastcall ServiceIMEMessage(HWND window, UINT message, WPARAM wparam, LPARAM lparam); }
@@ -201,7 +201,7 @@ LRESULT CALLBACK Windows_Procedure(HWND hwnd, UINT message, UINT wParam, LONG lP
 							Game::BlitMovie();
 							ValidateRect(hwnd, NULL);
 							break;
-						} else if (!FUN_00774070()) {
+						} else if (!Is_Web_Browser_Visible()) {
 							Update_Visible_Surface(DAT_00887640->Is_Captured(), HiddenSurface);
 						}
 					}
@@ -297,7 +297,7 @@ LRESULT CALLBACK Windows_Procedure(HWND hwnd, UINT message, UINT wParam, LONG lP
 	}
 
 	if (message == WM_IME_CHAR) {
-		int length = wcslen(DAT_00B730EC);
+		int length = wcslen(IMEResultString);
 		char mb[4];
 		int wc;
 		if (wParam & 0xFF00) {
@@ -309,8 +309,8 @@ LRESULT CALLBACK Windows_Procedure(HWND hwnd, UINT message, UINT wParam, LONG lP
 			mb[1] = 0;
 		}
 		int converted = MultiByteToWideChar(0, 0, mb, strlen(mb), (LPWSTR)&wc, 1);
-		DAT_00B730EC[length] = (converted == 1) ? wc : 0;
-		DAT_00B730EC[length + 1] = 0;
+		IMEResultString[length] = (converted == 1) ? wc : 0;
+		IMEResultString[length + 1] = 0;
 		return(0);
 	}
 
@@ -340,7 +340,7 @@ char *Build_Number_String(char * buffer, int buflen)
 }
 
 // FUNCTION: GAMEMD 0x00777B50
-int FUN_00777B50(void)
+int Channel_Version(void)
 {
 	return(DAT_00822D1C);
 }
@@ -449,7 +449,7 @@ void OwnerDraw::CancelIMEComposition(void)
 	IMECompositionStringLength = 0;
 	IMECompositionCursorPos = 0;
 	IMEComposing = 0;
-	DAT_00B730EC[0] = 0;
+	IMEResultString[0] = 0;
 	if (Game::hIMC) {
 		FUN_007C8A28(Game::hIMC, 0x15, 4, 0);
 	}
@@ -554,7 +554,7 @@ int __fastcall OwnerDraw::ServiceIMEMessage(HWND hwnd, UINT message, WPARAM wPar
 
 		case 0x10D:
 			UpdateIMECompositionString();
-			DAT_00B730EC[0] = 0;
+			IMEResultString[0] = 0;
 			IMEComposing = 1;
 			IMEResult = DefWindowProc(hwnd, 0x10D, wParam, lParam);
 			return(1);

@@ -121,6 +121,7 @@
 #include "anim.h"
 #include "animtype.h"
 #include "blight.h"
+#include "bomb.h" // RA2: Active_Click_With reads the attached bomb's owner; include order from ra2-decomp building.cpp
 #include "bound.h"
 #include "bsurface.h"
 #include "builtype.h"
@@ -160,11 +161,13 @@
 #include "overtype.h"
 #include "partsys.h"
 #include "queue.h"
+#include "reestablish.h" // RA2: Captured remembers the captured contacts; moved from the appended tail to its alphabetical place: archive convention, no reference lists it for this unit, the image cannot confirm
 #include "revent.h"
 #include "rules.h"
 #include "scheme.h"
 #include "session.h"
 #include "shapeset.h"
+#include "side.h" // RA2: SideClass::From_Name for the garrison owner; moved from the appended tail to its alphabetical place: archive convention, no reference lists it for this unit, the image cannot confirm
 #include "smudtype.h"
 #include "stimer.h"
 #include "sun.h"
@@ -190,9 +193,6 @@
 #include "color.hh"
 #include "ftimer.h"
 
-#include "side.h" // RA2: SideClass::From_Name for the garrison owner
-#include "bomb.h" // RA2: Active_Click_With reads the attached bomb's owner
-#include "reestablish.h" // RA2: Captured remembers the captured contacts
 
 void __fastcall Cloak_Cell_Occupiers(CellClass * cellptr); // RA2: defined after its first caller
 
@@ -8063,31 +8063,6 @@ void BuildingClass::Repair_AI(void)
 
 
 
-// RA2: the ore level of a silo, in quarters of the capacity rounded to nearest, clamped to 0..3 (an inline helper of 0x44BD40)
-static inline int Silo_Storage_Frame(BuildingClass * building)
-{
-	int frame = 0;
-	if (building->Class->Capacity > 0) {
-		int stored = (int)building->Storage.Get_Total_Amount();
-		stored = (int)((unsigned int)stored << 2);
-		frame = (int)((double)stored / building->Class->Capacity + 0.5);
-		if (frame < 0) return(0);
-		if (frame > 3) return(3);
-	}
-	return(frame);
-}
-
-// RA2: the ore level of a refinery, in quarters of the capacity truncated (an inline helper of 0x44BD40)
-static inline int Refinery_Storage_Stage(BuildingClass * building)
-{
-	int stored = (int)building->Storage.Get_Total_Amount();
-	if (stored != 0) {
-		stored = (int)building->Storage.Get_Total_Amount();
-		stored = (int)((unsigned int)stored << 2) / building->Class->Capacity;
-	}
-	return(stored);
-}
-
 /***********************************************************************************************
  * BuildingClass::Animation_AI -- Handles normal building animation processing.                *
  *                                                                                             *
@@ -8118,7 +8093,11 @@ void BuildingClass::Animation_AI(void)
 	}
 
 	if (Class->IsSiloDamage) {
-		int stage = Silo_Storage_Frame(this); // RA2: the frame of an inline helper
+		int amount = 0;
+		if (Class->Capacity > 0) {
+			amount = (int)((double)(4 * (int)Storage.Get_Total_Amount()) / Class->Capacity + 0.5);
+		}
+		int stage = amount < 0 ? 0 : (amount > 3 ? 3 : amount);
 		AnimClass * anim = Anims[BANIM_SPECIAL_ONE];
 		if (stage != 0) {
 			if (anim == NULL) {
@@ -8134,19 +8113,25 @@ void BuildingClass::Animation_AI(void)
 	}
 
 	if (Class->IsRefinery) { // RA2: the ore level of a refinery shows in the four active animations
-		int stage = Refinery_Storage_Stage(this);
-		if (StorageFilledSlots != stage) {
-			int previous = StorageFilledSlots;
-			if (previous >= 3) {
+		int level = (int)Storage.Get_Total_Amount();
+		if (level != 0) {
+			level = (4 * (int)Storage.Get_Total_Amount()) / Class->Capacity;
+		}
+		if (StorageFilledSlots != level) {
+			if (StorageFilledSlots >= 3) {
 				End_Anim(BANIM_ACTIVE_FOUR);
-			} else if (previous >= 2) {
+			} else if (StorageFilledSlots >= 2) {
 				End_Anim(BANIM_ACTIVE_THREE);
-			} else if (previous >= 1) {
+			} else if (StorageFilledSlots >= 1) {
 				End_Anim(BANIM_ACTIVE_TWO);
-			} else if (previous >= 0) {
+			} else if (StorageFilledSlots >= 0) {
 				End_Anim(BANIM_ACTIVE_ONE);
 			}
-			StorageFilledSlots = Refinery_Storage_Stage(this); // RA2: recomputed
+			level = (int)Storage.Get_Total_Amount();
+			if (level != 0) {
+				level = (4 * (int)Storage.Get_Total_Amount()) / Class->Capacity;
+			}
+			StorageFilledSlots = level;
 			if (StorageFilledSlots >= 3) {
 				Begin_Anim(BANIM_ACTIVE_FOUR, !(HealthRatio > Rule->ConditionYellow));
 			} else if (StorageFilledSlots >= 2) {
@@ -10893,16 +10878,16 @@ void BuildingClass::Draw_Radial_Indicator(DWORD sweep) // RA2: takes an argument
 				if (!(phase & 0x100)) { // RA2: and fades in during the first quarter
 					color.Adjust(~phase & 0xFF, white);
 				}
-				Draw_Radial_Ellipse(radius, false, Center_Coord(), color, false, false);
+				Draw_Radial_Ellipse(Center_Coord(), color, radius, false, false, false);
 			}
 			double scaled = (double)radius + 0.5; // RA2: the range in pixels, from half cells
 			unsigned pixels = (unsigned)(int)(scaled / fastmath::sqrt(2.0) * 60.0);
 			pixels = (pixels * phase) >> 10; // RA2: the growing ellipse
 			if (pixels > 32) { // RA2: it shows only once it is large enough
-				Draw_Radial_Ellipse(pixels, false, Center_Coord(), House->RemapColorRGB, false, true);
+				Draw_Radial_Ellipse(Center_Coord(), House->RemapColorRGB, pixels, false, false, true);
 			}
 		} else {
-			Draw_Radial_Ellipse(radius, *(bool *)&sweep, Center_Coord(), House->RemapColorRGB, true, false); // RA2: the plain ellipse; the low byte of the argument is passed on as it is (no bool normalisation)
+			Draw_Radial_Ellipse(Center_Coord(), House->RemapColorRGB, radius, *(bool *)&sweep, true, false); // RA2: the plain ellipse; the low byte of the argument is passed on as it is (no bool normalisation)
 		}
 	}
 }
@@ -10919,7 +10904,7 @@ void BuildingClass::Draw_Radial_Indicator(DWORD sweep) // RA2: takes an argument
 /// <param name="color">The color of the indicator.</param>
 /// <param name="faded">Should the ellipse be drawn at half brightness?</param>
 /// <param name="in_pixels">Is the radius in pixels already?</param>
-void Draw_Radial_Ellipse(unsigned radius, bool sweep, Coord center, RGBClass color, bool faded, bool in_pixels) // RA2: not in TibSun, at 0x451BF0
+void Draw_Radial_Ellipse(Coord center, RGBClass color, unsigned radius, bool sweep, bool faded, bool in_pixels) // RA2: not in TibSun, at 0x451BF0
 {
 	static double _transparencies[] = { 0.05, 0.2, 0.4, 1.0 };
 
@@ -12148,3 +12133,4 @@ int DynamicVectorClass<Reestablish *>::ID(Reestablish * const & object)
 	return(-1);
 }
 
+bool BuildingRunAwayOnDamage = true;

@@ -76,3 +76,8 @@ void PixelFXClass::Set_Offset(int x, int y)
 PixelFXClass::~PixelFXClass(void)
 {
 }
+
+PixelFXTypeStruct PixelFXTypes[] = {
+	{ { 158, 158, 224 }, { 40, 40, 80 }, 5, 4095, 12, 3 },
+	{ { 255, 255, 240 }, { 176, 144, 0 }, 0, 4095, 30, 15 }
+};

@@ -82,15 +82,18 @@
 #include "_rules.h"
 #include "_tactica.h"
 #include "aircraft.h"
+#include "airctype.h" // RA2: Can_Add reads AircraftTypeClass::IsAirportBound; include order from ra2-decomp team.cpp
 #include "aitrig.h"
 #include "anim.h"
 #include "building.h"
 #include "cast.h"
 #include "cell.h"
 #include "crc.h"
+#include "dbgprint.h" // RA2: the seven RA2 functions; moved from the appended tail to its alphabetical place: archive convention, no reference lists it for this unit, the image cannot confirm
 #include "foot.h"
 #include "globals.h"
 #include "house.h"
+#include "houstype.h" // RA2: Pick_Building_With_Property reads IsMultiplayPassive; include order from ra2-decomp team.cpp
 #include "infantry.h"
 #include "infatype.h"
 #include "inline.h"
@@ -104,6 +107,7 @@
 #include "script.h"
 #include "session.h"
 #include "sun.h"
+#include "super.h" // RA2: the seven RA2 functions; include order from ra2-decomp team.cpp
 #include "swizzle.h"
 #include "tactical.h"
 #include "tag.h"
@@ -121,11 +125,7 @@
 
 #include "target.hh"
 #include "tube.hh"
-#include "super.h" // RA2: the seven RA2 functions
-#include "dbgprint.h" // RA2: the seven RA2 functions
 #include "suprtype.h" // RA2: the super weapon missions
-#include "airctype.h" // RA2: Can_Add reads AircraftTypeClass::IsAirportBound
-#include "houstype.h" // RA2: Pick_Building_With_Property reads IsMultiplayPassive
 static inline void Find_Gathering_Cell(Coord const & base, DirType dir, FootClass const * leader, Cell & cell); // RA2: defined after its first caller
 static inline void _Fire_Super(HouseClass * house, SuperClass * super, Cell const & cell); // RA2: defined after its first caller
 ThreatType __fastcall Quarry_To_Threat(int quarry); // RA2: 0x6220E0, a script quarry as a threat type

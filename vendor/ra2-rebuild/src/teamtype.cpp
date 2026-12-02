@@ -337,8 +337,8 @@ SUGGESTED_TEAM_LIST TeamTypeClass::Suggested_New_Team(HouseClass * house, bool)
 			DiscreteDistributionClass<AITriggerTypeClass> trigdist;
 			bool exclusive = false; // RA2: set once a trigger of weight 5000 has been seen
 			for (i = 0; i < AITriggerTypes.Count(); i++) {
-				if (AITriggerTypes[i] != NULL) {
-					AITriggerTypeClass *trig = AITriggerTypes[i];
+				AITriggerTypeClass * trig = AITriggerTypes[i]; // RA2: ra2-decomp's twin reads the trigger once
+				if (trig != NULL) {
 					if (trig->Process(house, enemy, skip_base_defense) == true) {
 						int weight = (int)trig->Get_Current_Weight(); // RA2: the weight is truncated to an int first
 						if (weight == 5000) { // RA2: an infinite weight trigger excludes all others

@@ -16,11 +16,28 @@
 #include "globals.h"
 #include "vector.h"
 
-/***************************************************************************
-**	This holds the theater specific mixfiles (the mixfile pointers TibSun
-**	defines here are not defined yet).
-*/
 DynamicVectorClass<MFCD *> ExpandMix;
 DynamicVectorClass<MixFileClass *> ScenarioMixFiles;
 DynamicVectorClass<MFCD *> MapsMixLocal;
 DynamicVectorClass<MFCD *> MoviesMixLocal;
+
+MFCD * MultiMix;
+MFCD * GameMix;
+MFCD * TheaterData;
+MFCD * TheaterDat;
+MFCD * GenericMix;
+MFCD * IsometricTheaterData;
+MFCD * IsoGenericMix;
+MFCD * MoviesMix;
+MFCD * Scores01Mix;
+MFCD * MainMix;
+MFCD * ConquerMix;
+MFCD * CameoMix;
+MFCD * CacheMix;
+MFCD * LocalMix;
+MFCD * NeutralMix;
+MFCD * MapsMix;
+MFCD * SideCDMix;
+MFCD * Sounds01Mix;
+MFCD * SideCMix;
+MFCD * SideNCMix;

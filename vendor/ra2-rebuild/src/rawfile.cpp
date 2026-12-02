@@ -960,3 +960,5 @@ int RawFileClass::Raw_Seek(int pos, int dir)
 	*/
 	return(pos);
 }
+
+bool IsReadingAudioFile;

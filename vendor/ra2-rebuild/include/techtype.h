@@ -77,6 +77,13 @@ struct TurretAnimControl : public TurretControl
 **	or delivered as reinforcements. These are objects that typically contain
 **	crews and weapons -- the fighting objects of the game.
 */
+// One word that its own constructor clears; it has no NoInitClass constructor.
+struct UnusedField
+{
+		UnusedField(void) : Value(0) {}
+		int Value;
+};
+
 class TechnoTypeClass : public ObjectTypeClass
 {
 		typedef ObjectTypeClass BASECLASS;
@@ -215,7 +222,7 @@ class TechnoTypeClass : public ObjectTypeClass
 		CategoryType Category;
 
 		/// Unused
-		int Unused2;
+		UnusedField Unused2;
 
 		/*
 		 * This is how long this object's door takes to swing fully open or shut, expressed in

@@ -32,6 +32,7 @@
 #include "modemhst.h"
 #include "narrow.h" // RA2: ra2-decomp's Narrow_Text at the two preview debug lines of Send_Map_Preview
 #include "mplayer.h" // RA2: Clear_Vector
+#include "stringtable.h" // RA2: the messages are loaded from the string table; include order from ra2-decomp netshare.cpp
 #include "srfcache.h" // RA2: the images of the slots
 #include "msgbox.h"
 #include "netdlg.h"
@@ -58,7 +59,6 @@
 #include <ctime>
 #include <wchar.h> // RA2: the wide string functions the lobby messages use
 #undef LoadString // RA2: windows.h maps it to LoadStringA
-#include "stringtable.h" // RA2: the messages are loaded from the string table
 
 // RA2: callees that are not in a header yet
 LRESULT __fastcall Get_List_Item_Wide_Text(HWND window, WPARAM index, WideWstring & text); // RA2: 0x00600F10, the text of a list box item
@@ -1038,18 +1038,6 @@ int Find_First_Player_Slot(void); // RA2: 0x005C8C70, as above
 int __fastcall Get_Slot_Control_Id(int slot); // RA2: 0x005C97A0, as above
 
 
-/// <summary>
-/// Decodes a public game options string sent by the host.
-/// This routine applies the host's settings to the local session and refreshes the game
-/// options dialog to suit. When something material has changed, everybody's accept flag is
-/// cleared so that the players have to agree to the new terms. A player whose preferred
-/// color has been taken is quietly moved to the one the host assigned.
-/// </summary>
-/// <param name="options">The encoded option string as received.</param>
-/// <param name="name">Name of the player the options came from.</param>
-/// <returns>bool; Did the scenario change?</returns>
-bool __fastcall Net2DecodeGameopt(char const * text, char const * sender); // RA2: the definition is not exact yet
-#ifdef RA2_NON_MATCHING // not exact: 7828 bytes differ by position, 309 instruction lines in 214 hunks (stack offsets blind), ours 8,191 B of 8,191, no unbound references (lane O107 prep, 2026-11-28: the draft compiles with this guard open); before: 7828 bytes differ by position against the image-derived bound 005c3ff0 (8,191 B, ours 8,191 B; 7,723 at 8,176 B before lane F71): ra2-decomp's text for the Yuri's Revenge twin (DecodePubGameopt 0x005E3D10, matched there) in this tree's names, every reference bound from the image's operands (lane O91). Lane F65: the frame is the executable's (0x390, every slot) with the twin's own forms (a break in each NAT case, the implicit Wstring conversions, the address as an unsigned long and a cast store, GameoptWindow kept in one variable) and this executable's buffer sizes (one number a slot: text[4], and lists that fit under the INI's 56 bytes). The executable's shapes where it differs from the twin stay: no lock wrapper (an early return), the observer dialog test as one condition and one map-state call. Lane F71: the observer test is the twin's own predicate (Is_Real_Player_Entry, ra2-decomp's FUN_005E93F0), which is the inline charge that was missing: the size is the executable's and the INI's second list node calls GenericNode's constructor (0x0040E160) as the executable does; the compare with the observer entry inside the predicate folds away. Left: one register order at the top (the executable keeps zero in edi, the copy in ebx and the sender in ebp; ours the copy in edi and the sender in ebx, with 4 cached in ebp), which moves every later register (so the count by position rose while the code came closer). It is the sender's weight in the map-state case alone: with any other value passed there (the options text, a constant) the whole function is the executable's but that one operand (1 byte). Not a count window (referenced probes 1 to 24 at the top and 1 to 8 inside the cases, named bools: nothing), not the case order, the lock wrapper, a helper around the map-state call, or the string/token spelling; see docs/VC6_MATCHING_NOTES.md (lane F71) for the table of sender references that give the executable's order
 static inline void AI_Slot_String(char * buffer) // RA2: ra2-decomp's file-local helper of the same name (src/netshare.cpp); this executable lists the computer players' countries only, so one number and its comma fit in four characters (the executable keeps the text in a dword slot it shares with the port)
 {
 	buffer[0] = 0;
@@ -1065,9 +1053,19 @@ static inline void AI_Slot_String(char * buffer) // RA2: ra2-decomp's file-local
  * the host accepts the game options and cleared once the assignment has been processed, and
  * it suppresses the "color in use" message that would otherwise appear.
  */
-int IsColorChangePending; // RA2: used only by Net2DecodeGameopt (and wonline's parked draft), so parked with it (DECISIONS: a global whose only user is a parked function)
+int IsColorChangePending; // RA2: set by wonline when the host accepts, tested and cleared by Net2DecodeGameopt
 
-bool __fastcall Net2DecodeGameopt(char const * options, char const * name) // RA2: 0x005C3FF0, replaces TibSun's DecodePubGameopt; ra2-decomp's text for the Yuri's Revenge twin (DecodePubGameopt 0x005E3D10, src/netshare.cpp) in this tree's names, without the Yuri's Revenge parts (NAT debug line, waypoints, coop start spots, difficulty, teams and starts); the executable decodes every kind of game options string (Z, O, A, C, L, G, K, P and the host's full options) and returns true when the scenario changed
+/// <summary>
+/// Decodes a public game options string sent by the host.
+/// This routine applies the host's settings to the local session and refreshes the game
+/// options dialog to suit. When something material has changed, everybody's accept flag is
+/// cleared so that the players have to agree to the new terms. A player whose preferred
+/// color has been taken is quietly moved to the one the host assigned.
+/// </summary>
+/// <param name="options">The encoded option string as received.</param>
+/// <param name="name">Name of the player the options came from.</param>
+/// <returns>bool; Did the scenario change?</returns>
+bool __fastcall Net2DecodeGameopt(char const * options, char const * name) // RA2: 0x005C3FF0, replaces TibSun's DecodePubGameopt; ra2-decomp's text for the Yuri's Revenge twin (DecodePubGameopt 0x005E3D10, src/netshare.cpp) in this tree's names, without the Yuri's Revenge parts (NAT debug line, waypoints, coop start spots, difficulty, teams and starts); the executable decodes every kind of game options string (Z, O, A, C, L, G, K, P and the host's full options) and returns true when the scenario changed. This executable's shapes where it differs from the twin (lanes F65, F71): no lock wrapper (an early return), the observer dialog test as one condition, the twin's predicate Is_Real_Player_Entry in the observer test, one number a slot in AI_Slot_String and 32-byte lists. The map-state case is the twin's (three calls) and the slot's narrow name is held in a named local at both slot name comparisons ([compiler-local], lane F143: with the name passed straight on to _stricmp the sender, the string's copy and zero take other registers through the whole function, 7,828 B by position; the three map-state calls or the named value alone leave it so, each is half of the turn)
 {
 	static int _last_game_speed = -1; // RA2: 0x007E6DD8, the previous options are kept in function statics: three ints in the data segment
 	static int _last_credits = -1; // RA2: 0x007E6DDC
@@ -1089,7 +1087,8 @@ bool __fastcall Net2DecodeGameopt(char const * options, char const * name) // RA
 		switch (token[1]) {
 			case '1': {
 				for (int i = 0; i < 8; i++) {
-					if (_stricmp(name, Wide_To_Narrow(Session.Slots[i]->Name)) == 0) {
+					char * slot_name = Wide_To_Narrow(Session.Slots[i]->Name); // RA2: the slot's narrow name is held in a named local at both of this function's slot name comparisons ([compiler-local], lane F143)
+					if (_stricmp(name, slot_name) == 0) {
 						char buffer[128];
 						strcpy(buffer, &token[3]);
 						int state = token[2] - '0';
@@ -1288,19 +1287,17 @@ bool __fastcall Net2DecodeGameopt(char const * options, char const * name) // RA
 			return(false);
 		} else if (*token == 'K') {
 			if (WS_Find_Dialog(IDD_WOL_GAMEOPT) || WS_Find_Dialog(IDD_MPLAYER_HOST)) {
-				int state;
-				switch (token[1]) {
+				switch (token[1]) { // ra2-decomp: the twin's three calls, one in each arm (the executable merges them into one call with the state in edx)
 					case '1':
-						state = 1;
+						Set_Player_Map_State(name, 1);
 						break;
 					case '2':
-						state = 2;
+						Set_Player_Map_State(name, 2);
 						break;
 					default:
-						state = 0;
+						Set_Player_Map_State(name, 0);
 						break;
 				}
-				Set_Player_Map_State(name, state);
 			}
 			free(string);
 			return(false);
@@ -1511,7 +1508,8 @@ bool __fastcall Net2DecodeGameopt(char const * options, char const * name) // RA
 			if (address != 0 && Session.Type == GAME_INTERNET) {
 				int i;
 				for (i = 0; i < 8; i++) {
-					if (_stricmp(handle, Wide_To_Narrow(Session.Slots[i]->Name)) == 0) {
+					char * slot_name = Wide_To_Narrow(Session.Slots[i]->Name); // RA2: as in the connection state case
+					if (_stricmp(handle, slot_name) == 0) {
 						unsigned long net = 0;
 						NetNodeType node;
 						memset(node, 0, sizeof(node));
@@ -1648,7 +1646,6 @@ bool __fastcall Net2DecodeGameopt(char const * options, char const * name) // RA
 		return(!same_scenario);
 	}
 }
-#endif
 
 
 /// <summary>
@@ -2031,6 +2028,13 @@ static inline void Populate_Scenario_List(HWND window, MultiplayerGameMode * mod
 }
 
 
+// RA2: the tool tip request's item and text as the map dialog reads them. [helper] (lane F140): the executable's inline
+// decisions in Scenario_DlgProc count four code-free inline calls in its tool tip case (with them the mode list's copy of
+// Populate_Scenario_List calls the vector's constructor and expands Clear as the executable does); the control's window is
+// read directly (through an accessor the code is not the executable's). No reference text has these two.
+inline int Request_Item(ToolTipTextRequest * request) { return(request->Item); }
+inline WideWstring & Request_Text(ToolTipTextRequest * request) { return(request->Text); }
+
 /// <summary>
 /// Handles the messages for the multiplayer map selection dialog.
 /// This routine fills the map list, paints the preview of the highlighted map, and services
@@ -2038,8 +2042,7 @@ static inline void Populate_Scenario_List(HWND window, MultiplayerGameMode * mod
 /// </summary>
 /// <returns>Returns with TRUE if the message was dealt with here, FALSE to leave it to the
 /// dialog manager.</returns>
-#ifdef RA2_NON_MATCHING // not exact: 1212 bytes differ by position, 113 instruction lines in 43 hunks (stack offsets blind), ours 1,824 B of 1,920, with 2 references bound by the image's aligned sites (lane O107 prep, 2026-11-28: the draft compiles with this guard open); before: 1219 bytes differ by position, ours 96 bytes shorter (1,212 before the shared ToolTipTextRequest replaced a second declaration of the 0x4E9 request; 1,624 before that, main-derived text); ra2-decomp's twin text (Yuri's Revenge 0x005E6920, matched there) with its file-local helpers, in this tree's names: the calls and their order are the executable's up to the mode list. There the executable calls the DynamicVectorClass constructor and expands the vector's Clear where ours expands the constructor and calls Clear, and at the dialog's start it expands Select_List_Item_By_Data where ours calls it: an inline budget difference. Scratch probes: five or six more empty inline call sites at the start of the dialog's start case give the executable's calls everywhere; no reference text has them
-int CALLBACK Scenario_DlgProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) // RA2: 0x005C69E0, ra2-decomp's twin text (Yuri's Revenge 0x005E6920) in this tree's names
+int CALLBACK Scenario_DlgProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) // RA2: 0x005C69E0, ra2-decomp's twin text (Yuri's Revenge 0x005E6920) in this tree's names; RA2's differences (lane F140): the mode list's case looks its mode up in place as Accept_Map_Selection does, the start passes the mode's index through Get_ID and tests the scenario index in place ([spelling]: the random map case keeps Select_Scenario_Index, where the executable calls Select_List_Item_By_Data), the tool tip case reads the request through Request_Item and Request_Text ([helper])
 {
 	switch (message) {
 		case WM_DRAWITEM:
@@ -2091,7 +2094,11 @@ int CALLBACK Scenario_DlgProc(HWND window, UINT message, WPARAM wparam, LPARAM l
 					break;
 				case 1771: // RA2: the game mode list
 					if (!MapListBusy && HIWORD(wparam) == LBN_SELCHANGE) {
-						MultiplayerGameMode * mode = Get_Selected_Game_Mode(window);
+						MultiplayerGameMode * mode = NULL;
+						int selected = SendDlgItemMessage(window, 1771, LB_GETCURSEL, 0, 0);
+						if (selected != -1) {
+							mode = (MultiplayerGameMode *)SendDlgItemMessage(window, 1771, LB_GETITEMDATA, selected, 0);
+						}
 						if (mode) {
 							WideWstring error;
 							if (mode->vt_entry_0C(&error)) {
@@ -2121,10 +2128,10 @@ int CALLBACK Scenario_DlgProc(HWND window, UINT message, WPARAM wparam, LPARAM l
 		case 0x4E9: { // RA2: the tool tip of a mode in the list
 			ToolTipTextRequest * request = (ToolTipTextRequest *)lparam;
 			int id = GetDlgCtrlID(request->Window);
-			request->Text = (wchar_t const *)NULL;
-			if (id == 1771 && request->Item != -1) {
-				MultiplayerGameMode * mode = (MultiplayerGameMode *)SendDlgItemMessage(window, id, LB_GETITEMDATA, request->Item, 0);
-				if (mode) request->Text = mode->CSFTooltip.text();
+			Request_Text(request) = (wchar_t const *)NULL;
+			if (id == 1771 && Request_Item(request) != -1) {
+				MultiplayerGameMode * mode = (MultiplayerGameMode *)SendDlgItemMessage(window, id, LB_GETITEMDATA, Request_Item(request), 0);
+				if (mode) Request_Text(request) = mode->CSFTooltip.text();
 		}
 			return(TRUE);
 	}
@@ -2133,13 +2140,15 @@ int CALLBACK Scenario_DlgProc(HWND window, UINT message, WPARAM wparam, LPARAM l
 		MapListBusy = true;
 		MultiplayerGameMode * mode = Get_Current_Game_Mode();
 		HWND list = GetDlgItem(window, 1771);
-		Fill_Game_Mode_List(list, mode->MPModeIndex);
+		Fill_Game_Mode_List(list, mode->Get_ID());
 		if (mode) {
 			Populate_Scenario_List(window, mode);
 		}
 		Enable_Random_Scenario(window, mode);
 		if (Session.Options.ScenarioIndex != -1) {
-			Select_Scenario_Index(window, Session.Options.ScenarioIndex);
+			if (Session.Options.ScenarioIndex < Session.Scenarios.Count()) {
+				Select_List_Item_By_Data(window, (int)Session.Scenarios[Session.Options.ScenarioIndex]);
+			}
 		}
 		OriginalScenario = Session.Options.ScenarioIndex;
 		LastPreviewedScenario = -1;
@@ -2149,7 +2158,6 @@ int CALLBACK Scenario_DlgProc(HWND window, UINT message, WPARAM wparam, LPARAM l
 	}
 	return(FALSE);
 }
-#endif
 
 
 /// <summary>
@@ -4704,3 +4712,6 @@ bool DynamicVectorClass<MultiMission const *>::Add(MultiMission const * const & 
 	(*this)[ActiveCount++] = object;
 	return(true);
 }
+
+HouseClass * ObserverHouse;
+bool LobbyDialogFlag;

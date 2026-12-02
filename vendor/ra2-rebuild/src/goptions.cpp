@@ -40,9 +40,11 @@
 
 #include "_keyboar.h"
 #include "_map.h"
+#include "_timer.h" // RA2: the anti-cheat timers; moved from the appended tail to its alphabetical place: archive convention, no reference lists it for this unit, the image cannot confirm
 #include "data.h"
 #include "dbgprint.h"
 #include "gamedlg.h"
+#include "house.h" // RA2: the live human count; moved from the appended tail to its alphabetical place: archive convention, no reference lists it for this unit, the image cannot confirm
 #include "language\language.h"
 #include "loaddlg.h"
 #include "ownrdraw.h"
@@ -53,8 +55,6 @@
 
 #include "special.hh"
 
-#include "_timer.h" // RA2: the anti-cheat timers
-#include "house.h" // RA2: the live human count
 #include "stringtable.h" // RA2: button captions
 
 

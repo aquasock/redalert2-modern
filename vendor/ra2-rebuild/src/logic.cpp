@@ -591,3 +591,8 @@ void LogicClass::Remove(ObjectClass * object)
 	}
 }
 
+unsigned Detail::MinFrameRate = 15;
+
+unsigned Detail::BufferZoneWidth = 5;
+
+bool FPSCounter::ReducedEffects;

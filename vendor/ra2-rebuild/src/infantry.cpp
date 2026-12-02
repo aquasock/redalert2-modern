@@ -636,11 +636,11 @@ void InfantryClass::Draw_It(Point2D const & xpoint, Rect const & cliprect) const
 
 			int level_light; // RA2: the ion storm and the nuke flash have their own level lighting
 			if (IonStormClass::Is_Ion_Storm_Active()) {
-				level_light = Scen->IonLevelLight;
+				level_light = Scen->IonLighting.LevelLight;
 			} else if (NukeFlash::IsFadingIn()) {
-				level_light = Scen->NukeLevelLight;
+				level_light = Scen->NukeLighting.LevelLight;
 			} else {
-				level_light = Scen->LevelLight;
+				level_light = Scen->NormalLighting.LevelLight;
 			}
 
 			int brightness;

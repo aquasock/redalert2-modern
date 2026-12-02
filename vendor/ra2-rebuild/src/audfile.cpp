@@ -583,3 +583,5 @@ short Get_Async_Key_State(unsigned key) // RA2: 0x005233F0
 	}
 	return KeyStates[key & 0xFF];
 }
+
+int MessageLoopCount;

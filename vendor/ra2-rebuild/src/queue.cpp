@@ -209,6 +209,7 @@
 static unsigned int GameCRC;
 
 // RA2: file-level state of the reconnect dialog and the stop test (addresses from meastes' Queue.CPP)
+int ReconnectResult; // RA2: 0x00AB5ED0; the dialog's answer (-1 while open, 2 = cancel)
 bool ReconnectMouseCaptured; // RA2: 0x00AB5ED8; the mouse was captured when the dialog opened
 bool ReconnectSavedTactical; // RA2: 0x00AB62FC; TacticalActive before the dialog
 HWND ReconnectDialog; // RA2: 0x00A780D4; the open reconnect dialog
@@ -267,9 +268,7 @@ bool ReconnectVerySlowCounted; // RA2: 0x00AB62F5; the 10-ping step was counted 
 int MegamissionCounts[8]; // RA2: 0x00AABDB0; unit counts of the cached repeated-megamission lists
 char MegamissionLists[8][0x280]; // RA2: 0x00A76CA8; the cached repeated-megamission lists (the first unit and the event fields, then the other units, 5 bytes each)
 int MegamissionFrames[8]; // RA2: 0x00AABE94; frame each cached list was last used (0 = free)
-#ifdef RA2_NON_MATCHING // cached targets used only by the packet decoding draft
 xTargetClass MegamissionUnitLists[64][128]; // RA2: 0x00AABED0; the units of the runs of the last megamission lists, 8 slots per player
-#endif
 int SavedUnitCounts[MAX_PLAYERS * ARRAY_SIZE(MegamissionCounts)]; // RA2: 0x00A76B74; unit counts of the saved lists (64 ints; cleared column by column)
 int SentFrameSyncCount = 0;
 
@@ -364,6 +363,7 @@ static int Connection_Index(int player);
 static inline Vector3 Normalized(Vector3 const & v);
 void __fastcall Calc_Frames_Behind(FrameSyncStruct *their, int index); // RA2: 0x0062E5C0, a player's latency in frames
 void Draw_Sync_Bars(HWND window); // RA2: 0x00626CB0, paints the reconnect dialog's response bars
+void Queue_Ipx_Clear(void); // RA2: 0x00623280, switches it back
 void Reset_Reconnect_Pings(void); // RA2: 0x00627330, clears the reconnect dialog's ping counters
 void __fastcall Send_Port_Unreachable(void); // RA2: 0x0062E840, tells the router connections this port is unreachable
 bool __fastcall Add_Outgoing_Event(EventClass event); // RA2: 0x0062E670
@@ -2992,7 +2992,6 @@ static int Add_Compressed_Events(void *buf, int bufsize, int frame_delay,
  * HISTORY:                                                                *
  *   11/21/1995 DRD : Created.                                             *
  *=========================================================================*/
-#ifdef RA2_NON_MATCHING // not exact: 6 bytes differ by position, 2 instruction lines in 2 hunks (stack offsets blind), ours 1,455 B of 1,455, with 7 references bound by the image's aligned sites (lane O107 prep, 2026-11-28: the draft compiles with this guard and the MegamissionUnitLists guard above it open); before: 36 bytes differ against the image-derived bound 006282d0 (1,455 body bytes; ours 1,455 B, the frame 0x9c, 11 of 11 calls and 414 = 414 instructions) (lane F87, 2026-11-26: the two megamission runs as ra2-decomp's bank for the identical Yuri's Revenge twin 0x64BDD0 has them (branch banked-forms 41d009df, banks/0x0064BDD0.cpp; flag reference-borne if it lands): the run locals at function scope, while loops under the count test, the packed unit assigned ahead of the counters and saved with its cursor stepped in the copy. Left: two adjacent stores in the new run, the image stores numunits (0x628581) ahead of the first four bytes of Whom, this text the reverse; the bank records the same residue on the twin. Lane F97 (2026-11-27), the block read as a labelled sequence of loads and stores: the stores left at the end of the block follow the order of the definitions (24 orders), so the image has numunits defined ahead of Whom and Whom ahead of units, with count in edx; with Whom assigned from *src every order that defines numunits first stores one of the two at once and takes another register for count, and the archive's copy sized by datasize keeps both stores at the end in the image's order but moves the registers of the whole run (958 and up; 224 variants, b_log_f97). Not moved here: 87 orders of the five statements with the unit copied by assignment or memcpy and saved from the event or from the packet (best 76), the copies sized by datasize (965), a char cursor stepped by datasize (same code), the decrement in the test (850), the save and its step as two statements (1,342), the list saved first and the event read back from it as mischa85 writes it (1,296 and up); was 791: was 921; each packed target of a newly saved run copied as sizeof(*list), as the RA2 1.001 decoder does; before that 923; the saved run decrements numunits before counting the event, as the RA2 1.001 decoder does (RobinDigitalPro/ra2-1001-decomp 1510aed; the Yuri's Revenge cache's count-first order gave 923); the saved run's list index and unit count computed before the stream advance, a statement order no reference shows: flag spelling if it lands; TibSun queue.cpp sets the first event pointer after the frame-info data size; the megamission Slot byte and the flat saved-count table as ra2-decomp's event.h and queue.cpp have them); main: best 57.62, tried 6 times (register, frame, inline)
 int Extract_Compressed_Events(void * buf, int bufsize)
 {
 	int pos = 0;                // current buffer parsing position
@@ -3117,9 +3116,11 @@ int Extract_Compressed_Events(void * buf, int bufsize)
 								if (!DoList.Add(eventdata)) {
 									return(-1);
 								}
-								eventdata.Data.MegaMission.Whom = *src;
+								xTargetClass const next = *src; // RA2: the packed unit read once and its two fields assigned around the counters, as ra2-decomp's Yuri's Revenge twin 0x64BDD0 has it (ef1ae670, 1c2ab08f)
+								eventdata.Data.MegaMission.Whom.RTTI = next.RTTI;
 								count++;
 								numunits--;
+								eventdata.Data.MegaMission.Whom.ID = next.ID;
 								units++;
 								memcpy(dest++, &eventdata.Data.MegaMission.Whom, sizeof(xTargetClass)); // RA2: save the decoded target in this run
 								SavedUnitCounts[index] = units;
@@ -3224,7 +3225,6 @@ int Extract_Compressed_Events(void * buf, int bufsize)
 	return(count);
 
 }	// end of Extract_Compressed_Events
-#endif
 
 
 /***************************************************************************
@@ -3826,8 +3826,8 @@ void __fastcall Print_CRCs(EventClass * event)
 	fprintf(file, "FrameSendRate: %d\n", Session.FrameSendRate);
 
 	if (PacketTransport) {
-		for (i = 0; i < PacketTransport->Get_Num_Local_Addresses(); i++) {
-			unsigned int * address = (unsigned int *)PacketTransport->Get_Local_Address(i);
+		for (int address_index = 0; address_index < PacketTransport->Get_Num_Local_Addresses(); address_index++) { // RA2: own counter (flagged variation, kind compiler-local)
+			unsigned int * address = (unsigned int *)PacketTransport->Get_Local_Address(address_index);
 			if (address) {
 				unsigned int ip = *address;
 				fprintf(file, "Local address: %d.%d.%d.%d\n", ip & 255, (ip >> 8) & 255, (ip >> 16) & 255, ip >> 24);
@@ -4025,9 +4025,9 @@ void __fastcall Print_CRCs(EventClass * event)
 	fprintf(file, "\n\n*************** House Type CRCs**************\n\n");
 	fprintf(file, "Index     CRC\n");
 	fprintf(file, "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
-	for (i = 0; i < HouseTypes.Count(); i++) {
-		HouseTypes[i]->Compute_CRC(*crc);
-		fprintf(file, "%05d      %08x\n", i, *crc);
+	for (int type_index = 0; type_index < HouseTypes.Count(); type_index++) { // RA2: own counter (flagged variation, kind compiler-local)
+		HouseTypes[type_index]->Compute_CRC(*crc);
+		fprintf(file, "%05d      %08x\n", type_index, *crc);
 	}
 	fprintf(file, "\n\n*************** House CRCs*******************\n\n");
 	fprintf(file, "Index     CRC\n");
@@ -5072,7 +5072,6 @@ void __fastcall Enqueue_Event(EventClass * event) // RA2: 0x0062E6E0
 
 
 void Queue_Ipx_Set(void); // RA2: 0x00623260, switches the global channel to routed sending in an internet game
-void Queue_Ipx_Clear(void); // RA2: 0x00623280, switches it back
 
 /// <summary>
 /// Tells the other players of an internet game that this port cannot be reached.
@@ -5653,8 +5652,6 @@ static inline void Close_Reconnect_Dialog()
 	}
 }
 
-
-int ReconnectResult; // RA2: 0x00AB5ED0; the dialog's answer (-1 while open, 2 = cancel)
 
 /***************************************************************************
  * Process_Reconnect_Dialog -- processes the reconnection dialog           *
@@ -6910,3 +6907,5 @@ void __fastcall Stamp_Their_Timing(int index)
 {
 	TheirFrameSync[index].heard = timeGetTime();
 }
+
+unsigned int DebugTime = -1;

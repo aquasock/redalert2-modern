@@ -19,6 +19,7 @@
 #include "ccrand.h"
 #include "cell.h"
 #include "foot.h"
+#include "ftimer.h" // RA2: Fire_AI reads Frame; moved from the appended tail to its alphabetical place: archive convention, no reference lists it for this unit, the image cannot confirm
 #include "globals.h"
 #include "goptions.h"
 #include "inline.h"
@@ -35,7 +36,6 @@
 #include "tracker.h"
 #include "vector.h"
 #include "wave.h"
-#include "ftimer.h" // RA2: Fire_AI reads Frame
 
 
 

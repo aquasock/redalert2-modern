@@ -54,9 +54,9 @@
 #include "sendfile.h" // RA2: the declarations of the file
 #include "session.h"
 #include "stimer.h"
+#include "stringtable.h" // RA2: the progress caption comes from the string table; include order from ra2-decomp sendfile.cpp
 #include "wolapi.h" // RA2: User, for the owner of an Internet channel
 #undef LoadString // RA2: the Windows macro hides StringTable::LoadString
-#include "stringtable.h" // RA2: the progress caption comes from the string table
 
 User * Find_Owner_User(void); // RA2: 0x0074DA60, the channel user that owns the channel, NULL if none (WOL)
 char * __fastcall Wide_To_Narrow(wchar_t const * text); // RA2: 0x006FA120, a static buffer

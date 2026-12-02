@@ -1328,3 +1328,31 @@ every ra2-native-campaign-won-* and the one-game checks skip and report "Passed"
 
 ## Re-pin to the rewritten history (2026-11-29)
 redalert2-decomp's history was rewritten once (manifests/original_target.json dropped; trees identical). The vendored files are unchanged; PINs now name the same commits on the new history: ra2-rebuild fb75cb398f -> 8860b573d7, ra2-decomp/tibsun 716c230e88 -> b80aa1e7f1 (redalert2-decomp manifests/commit_map.csv).
+
+## Lane P90 (2026-12-01, PIN 3ff0a779cd): re-pin after the invented-helper removals
+
+vendor/ra2-rebuild moved from 8860b573d7 to redalert2-decomp 3ff0a779cd (public snapshot: the same commit since the
+2026-11-29 history rewrite) by tools/update_rebuild.sh; 141 commits touch the vendored paths (helpers removed by
+O217/O218, Draw_Ellipse, SidebarClass::Activate and StripClass::Recalc exact, ScenarioClass's briefing points as Point2D
+members, O220's data definitions in 39 units). No port code called a removed helper or the renamed briefing members.
+- Dropped rows (the target is upstream's now): IsoBlitState's int SrcPixel/SrcDepth and their stores (exact Draw_Tile
+  holds them as pointers), Reposition_Sidebar's right_edge (it now calls Recalc_Horizontal_Layout, whose row covers it),
+  Draw_Rally_Points' _pattern[8] (upstream defines the 16 bytes), Combo_Proc's item LRESULT (exact Combo_Proc holds a
+  TextNode *), List_Proc's 0x0 text cell (the draft now draws the column's rectangle), the MessageKey remove cut.
+- Re-anchored: Draw_Tile's ring tests and every Wrap_Overflow argument at pointer width (one regex), Combo_Proc's close
+  repaint on the exact text, List_Proc's no-update-region paint (`|| GetClientRect`).
+- New: CellClass::Draw_Shroud_Or_Fog_Shape's binary-derived __asm copy loop (O140) in C (do-while, as dec/jg); its and
+  Draw_Fog_Shape's Wrap_Overflow((unsigned)ptr) at pointer width; globals.cpp's new PacketRouterConnection definition
+  dropped (P11's reference to Ipx.LobbyChannel) and LParam defined intptr_t; the Init_Control_Animation draft's local
+  PictureAnimation view (i686 offsets from PictureMode) replaced natively by references to the record's PictureMode and
+  Animation (every played check crashed in Static_Proc at the main menu without it); List_Proc's WM_SETFONT store into
+  the native +0x1E8 slot; the pointer-width sweep's three new cuts (netdlg2 tool tip node, netshare's current-scenario
+  select, List_Proc's selections array).
+- Kept as they stand: the cut rows that keep the port's glue for Draw_Ellipse and Draw_Depth_Antialiased_Line (P28:
+  moving to the rebuild's exact text is a separate step).
+- Checks (Mac, mac-one build configured with RB_DATA_DIR and RA2_NATIVE_YR_DATA_DIR on the installed game; YR notes,
+  lane P90): static and original-layouts pass; the full suite under -j4, 135 of 138 run (lan-pair-wine skipped), every
+  ra2-* check among them, all 24 RA2 and all 9 YR won replays at their recorded ticks (and yr-native-campaign-crash-all05) (nothing re-recorded); the three YR
+  failures (mirage, deployers, building-anims: time limits at the menu while running side by side) pass when rerun
+  alone. After the WM_SETFONT row (built after the suite): skirmish, won all01 and shell-options pass. check_tree clean.
+  Calibration used: no.

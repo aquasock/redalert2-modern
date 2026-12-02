@@ -108,8 +108,8 @@ ObjectClass::ObjectClass(void) :
 	Position(COORD_NONE),
 	LineTrailer(NULL)
 {
-	AmbientSoundController.FUN_00405BE0();
-	CustomSoundController.FUN_00405BE0();
+	AmbientSoundController.Init();
+	CustomSoundController.Init();
 	Objects.Add(this);
 	ObjectPtrTracker.Add(this);
 	AbstractTypePtrTracker.Add(this);
@@ -140,10 +140,7 @@ ObjectClass::~ObjectClass(void)
 	CustomSoundController.Stop();
 	AmbientSoundController.FUN_00405C00();
 	CustomSoundController.FUN_00405C00();
-	if (LineTrailer != NULL) {
-		LineTrailer->Release_Owner();
-		LineTrailer = NULL;
-	}
+	Clear_Line_Trail();
 	if (IsSubmittedToLayer) {
 		Logic.Remove(this);
 	}
@@ -723,10 +720,7 @@ void ObjectClass::Detach(AbstractClass const * target, bool all)
 // FUNCTION: GAMEMD 0x005F5280
 void ObjectClass::Detach_All(bool all)
 {
-	if (LineTrailer != NULL) {
-		LineTrailer->Release_Owner();
-		LineTrailer = NULL;
-	}
+	Clear_Line_Trail();
 
 	HouseClass * owner = Owner_HouseClass();
 	bool sensed = false;
@@ -1118,8 +1112,8 @@ HRESULT STDMETHODCALLTYPE ObjectClass::Load(IStream * stream)
 		Swizzle_Pointer(&AttachedBomb);
 		Swizzle_Pointer((void **)&unknown_18);
 		Swizzle_Pointer(&Parachute);
-		AmbientSoundController.FUN_00405BE0();
-		CustomSoundController.FUN_00405BE0();
+		AmbientSoundController.Init();
+		CustomSoundController.Init();
 		LineTrailer = NULL;
 		result = S_OK;
 	}

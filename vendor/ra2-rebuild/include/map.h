@@ -297,11 +297,9 @@ class MapClass: public GScreenClass
 		bool Place_Cliff(CellClass * cellptr, int region_id);
 		int Get_High_Ground_Mask(CellClass * cellptr);
 		bool Rebuild_Shores_At(Cell const & origin);
-		bool Build_All_Shores(int region_id);
 		bool Build_All_Shores(int region_id, bool set_region); // RA2: 0x55C2C0, returns bool and takes the region flag (names.csv said int(int, int))
 		bool Expand_Water(CellClass * cellptr, int region_id, bool set_region); // RA2: 0x55C630, with the region flag
 		void Prune_Water(CellClass * cellptr, int region_id, bool set_region); // RA2: 0x55C520, with the region and the flag
-		void Prune_Water(CellClass * cellptr); // RA2: TibSun's one-argument form, declared only (no definition); dropping it moves a register choice in wonline.cpp Draw_Player_List 0x73FEE0 (header-count effect)
 		bool Place_Shore(CellClass * cellptr, int pass, int region_id, bool set_region); // RA2: 0x55CEF0, with the region flag
 		int Get_Water_Mask(CellClass * cellptr, int control);
 		static int Straight_Shore_Length(CellClass * cellptr, FacingType direction);

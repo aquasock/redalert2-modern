@@ -15,8 +15,13 @@
 #include "_convert.h"
 #include "vector.h"
 
-/***************************************************************************
-**	The drawers for the isometric tiles (the drawer pointers TibSun defines
-**	here are not defined yet).
-*/
 DynamicVectorClass<LightConvertClass *> TileDrawers;
+
+ConvertClass * CameoDrawer;
+ConvertClass * VoxelDrawer;
+ConvertClass * TerrainDrawer;
+ConvertClass * TiberiumDrawer;
+ConvertClass * AnimDrawer;
+ConvertClass * NormalDrawer;
+ConvertClass * MouseDrawer;
+ConvertClass * SidebarDrawer;

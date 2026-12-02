@@ -453,6 +453,33 @@ LONG Top_Level_Exception_Filter(EXCEPTION_POINTERS *e_info)
 
 
 
+/***********************************************************************************************
+ * Init_Keys -- Initialize the cryptographic keys.                                             *
+ *                                                                                             *
+ *    This routine will initialize the fast cryptographic key. It will also initialize the     *
+ *    slow one if this is a scenario editor version of the game.                               *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   07/08/1996 JLB : Created.                                                                 *
+ *=============================================================================================*/
+static void Init_Keys(void) // RA2: moved here from init.cpp, ahead of RegisterClasses where ra2-decomp's and RobinDigitalPro/ra2-1001-decomp's startup.cpp place it; WinMain calls it before the language archive is opened
+{
+	DebugString("Init_Keys - declarations\n");
+	RAMFileClass file((void *)Keys, strlen((char *)Keys));
+	INIClass ini;
+	DebugString("Init_Keys - Load\n");
+	ini.Load(file, false);
+	DebugString("Init_Keys - Init fast key\n");
+	FastKey = ini.Get_PKey(true);
+}
+
+
 /// <summary>
 /// Registers the game's COM classes with OLE.
 /// This routine is called during startup, before anything that lives in the object
@@ -599,33 +626,6 @@ static bool RegisterClasses(void)
 
 	return(failed);
 
-}
-
-
-/***********************************************************************************************
- * Init_Keys -- Initialize the cryptographic keys.                                             *
- *                                                                                             *
- *    This routine will initialize the fast cryptographic key. It will also initialize the     *
- *    slow one if this is a scenario editor version of the game.                               *
- *                                                                                             *
- * INPUT:   none                                                                               *
- *                                                                                             *
- * OUTPUT:  none                                                                               *
- *                                                                                             *
- * WARNINGS:   none                                                                            *
- *                                                                                             *
- * HISTORY:                                                                                    *
- *   07/08/1996 JLB : Created.                                                                 *
- *=============================================================================================*/
-static void Init_Keys(void) // RA2: moved here from init.cpp; WinMain calls it before the language archive is opened
-{
-	DebugString("Init_Keys - declarations\n");
-	RAMFileClass file((void *)Keys, strlen((char *)Keys));
-	INIClass ini;
-	DebugString("Init_Keys - Load\n");
-	ini.Load(file, false);
-	DebugString("Init_Keys - Init fast key\n");
-	FastKey = ini.Get_PKey(true);
 }
 
 
@@ -1721,3 +1721,6 @@ template class TClassFactory<AITriggerTypeClass>;
 template class TClassFactory<NeuronClass>;
 template class TClassFactory<FoggedObjectClass>;
 template class TClassFactory<AlphaShapeClass>;
+
+void * MouseShapes;
+bool MouseShapesAllocated;

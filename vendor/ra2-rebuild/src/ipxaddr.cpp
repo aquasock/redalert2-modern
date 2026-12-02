@@ -511,3 +511,5 @@ void IPXAddressClass::Set_Port(unsigned short port)
 }
 
 /************************** end of ipxaddr.cpp *****************************/
+
+int AddressProtocol = 1;

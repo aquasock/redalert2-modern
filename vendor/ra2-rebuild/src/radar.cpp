@@ -2634,6 +2634,10 @@ void RadarClass::Complete_Radar_Refresh(void)
 **	RA2: the control IDs of the diplomacy dialog (resource 115), one per player row. Row 0 is
 **	the observer slot of the alliance and chat columns, so those two tables start with -1.
 */
+
+char const * BriefingButtonShapeName = "DIPLOBTN.SHP";
+char const * OptionsButtonShapeName = "OPTBTN.SHP";
+
 static int const Diplomacy_Name_Controls[8] = {1041, 1042, 1043, 1044, 1045, 1046, 1047, 1048}; // RA2: 0x007EE06C, the player name labels
 static int const Diplomacy_Kill_Controls[8] = {1049, 1050, 1051, 1052, 1053, 1054, 1055, 1056}; // RA2: 0x007EE08C, the kill count labels
 static int const Diplomacy_Ally_Controls[8] = {-1, 1743, 1744, 1745, 1746, 1747, 1748, 1749}; // RA2: 0x007EE0AC, the alliance check boxes

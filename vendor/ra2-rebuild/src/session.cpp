@@ -2526,3 +2526,5 @@ int DynamicVectorClass<Wstring>::ID(Wstring const & object)
 	}
 	return(-1);
 }
+
+int SavedGameSpeed = -1;

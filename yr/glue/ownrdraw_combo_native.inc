@@ -423,13 +423,13 @@ LRESULT CALLBACK OwnerDraw::ComboBoxHandler(HWND window, UINT message, WPARAM wp
 			BitFont *font = data->Font;
 			int length = wcslen(text);
 			if (font != NULL) {
-				int width = font->FUN_00433ED0(text, 0);
+				int width = font->String_Pixel_Width(text, 0);
 				while (length > 0 && width > room) {
 					text[--length] = L'\0';
 					if (length + 3 < 256) {
 						wcscat(text, L"...");
 					}
-					width = font->FUN_00433ED0(text, 0);
+					width = font->String_Pixel_Width(text, 0);
 				}
 			}
 			if (text[0]) {

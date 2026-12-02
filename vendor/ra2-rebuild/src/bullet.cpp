@@ -95,12 +95,12 @@
 #include "tactical.h"
 #include "techno.h"
 #include "tracker.h"
+#include "trajhelp.h" // RA2: TrajectoryHelper::GetObstacle; include order from ra2-decomp bullet.cpp
 #include "unit.h"
 #include "voxdrsys.h"
 #include "warhead.h"
 #include "weapon.h"
 #include "radsite.h"
-#include "trajhelp.h" // RA2: TrajectoryHelper::GetObstacle
 #include "globals.h"
 
 

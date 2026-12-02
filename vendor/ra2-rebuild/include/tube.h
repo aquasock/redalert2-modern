@@ -43,8 +43,10 @@ class TubeClass : public AbstractClass
 
 		bool Not_In_Tube(Cell const & cell) const;
 		void Add_Direction(FacingType dir);
-		Cell Get_Exit(void) const { return(Exit); } // RA2: ra2-decomp's tube.h declares it (out of line in Yuri's Revenge; RA2 has no copy of it, every site is expanded)
-		int Get_Count(void) const { return(Count); }
+		Cell Get_Exit(void) const; // RA2: declared here and defined after the class, as ra2-decomp's tube.h has it (RA2 has no copy of it, every site is expanded)
+		int Get_Count(void) const;
+
+		void Shift(Cell const & offset);
 
 	public:
 		/*
@@ -84,3 +86,26 @@ class TubeClass : public AbstractClass
 		 */
 		static char const * INI_NAME;
 };
+
+
+inline Cell TubeClass::Get_Exit(void) const
+{
+	return(Exit);
+}
+
+
+inline int TubeClass::Get_Count(void) const
+{
+	return(Count);
+}
+
+
+/*
+**	RA2: Shift is defined inline after the class, as ra2-decomp's include/tube.h has it (dk8827's 655045e2, the matched
+**	Set_Map_Dimensions of Yuri's Revenge 0x00565C10). Moves both ends of the tunnel by the offset.
+*/
+inline void TubeClass::Shift(Cell const & offset)
+{
+	Enter += offset;
+	Exit += offset;
+}

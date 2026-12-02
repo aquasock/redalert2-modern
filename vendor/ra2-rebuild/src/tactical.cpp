@@ -2154,18 +2154,6 @@ CellClass * Tactical::Find_Bridge_Owner_Cell(Cell const & cell)
 
 
 /// <summary>
-/// RA2
-/// </summary>
-static inline void Draw_Cell_Overlay_Shadow(Tactical & view, CellClass * cellptr, Rect const & cliprect, Coord const & coord)
-{
-	Point2D pixel;
-	view.Coord_To_Pixel(coord, pixel);
-	pixel.X -= ISO_TILE_PIXEL_W / 2;
-	cellptr->Draw_Overlay_Shadow(pixel, cliprect);
-}
-
-
-/// <summary>
 /// Draws the cell overlays that fall within the given region of the view.
 /// This routine is called by Render_Overlays for each part of the tactical view that needs
 /// refreshing. The overlay graphics are laid down first and their cast shadows afterwards.
@@ -2173,7 +2161,8 @@ static inline void Draw_Cell_Overlay_Shadow(Tactical & view, CellClass * cellptr
 /// <param name="area">The region of the tactical view to draw the overlays within.</param>
 void Tactical::Draw_Overlays(Rect const & area)
 {
-	Coord lepton = Coord(Pixel_To_Lepton(area.Top_Left() + Point2D(TacPixelX, TacPixelY) - TacticalRect.Top_Left()), 0); // RA2: Draw_Overlays at 0x6A7350 matches only so
+	Point2D leptons = Pixel_To_Lepton(area.Top_Left() + Point2D(TacPixelX, TacPixelY) - TacticalRect.Top_Left()); // RA2: the named steps (lepton point, a visible rect per loop, the shadow loop written like the first), as gibbo101/ra2-decomp's Yuri's Revenge Draw_Overlays does (src/tactical.cpp); its origin cell copy is left out, the function is exact without it
+	Coord lepton(leptons.X, leptons.Y, 0);
 	if (lepton.Y < 0) {
 		lepton.Y = 0;
 	}
@@ -2200,7 +2189,8 @@ void Tactical::Draw_Overlays(Rect const & area)
 				CellClass * cellptr = &Map[cell];
 				if (cellptr->Overlay != OVERLAY_NONE) {
 					Rect render = cellptr->Overlay_Render_Rect();
-					if (Intersect(cliprect, render).Is_Valid()) {
+					Rect visible = Intersect(cliprect, render);
+					if (visible.Is_Valid()) {
 						Point2D pixel;
 						Coord coord = Coord_Whole(Coord(cell));
 						Coord_To_Pixel(coord, pixel);
@@ -2224,11 +2214,13 @@ void Tactical::Draw_Overlays(Rect const & area)
 				CellClass * cellptr = &Map[cell];
 				if (cellptr->Overlay != OVERLAY_NONE) {
 					Rect shadow = cellptr->Overlay_Shadow_Render_Rect();
-					if (Intersect(cliprect, shadow).Is_Valid()) {
-						Coord center(cell);
-						Coord coord = Point3D(center.X / CELL_LEPTON_W * CELL_LEPTON_W,
-							center.Y / CELL_LEPTON_H * CELL_LEPTON_H, center.Z);
-						Draw_Cell_Overlay_Shadow(*this, cellptr, cliprect, coord);
+					Rect visible = Intersect(cliprect, shadow);
+					if (visible.Is_Valid()) {
+						Point2D pixel;
+						Coord coord = Coord_Whole(Coord(cell));
+						Coord_To_Pixel(coord, pixel);
+						pixel.X -= ISO_TILE_PIXEL_W / 2;
+						cellptr->Draw_Overlay_Shadow(pixel, cliprect);
 					}
 				}
 			}
@@ -2506,14 +2498,12 @@ void Tactical::Draw_Tile_Shadows(Rect const & area, Rect const & cliprect)
 /// </summary>
 /// <param name="cell">The cell whose tile needs refreshing.</param>
 /// <param name="cliprect">Not referenced; the tiles clip to the tactical rectangle.</param>
-#ifdef RA2_NON_MATCHING // not exact: 11 bytes differ against the image-derived bound 006a8560 (824 body bytes, 8 padding; ours 824 B, the frame 0x44, 10 of 10 calls and 255 = 255 instructions) (lane F87, 2026-11-26: ra2-decomp's refreshed bank for the Yuri's Revenge twin 0x6D7F20 taken whole (branch banked-forms 41d009df, banks/0x006D7F20.cpp; flag reference-borne if it lands): the coordinate declared and then assigned from Coord_Whole(Tile_Center(cell)), the tests written draw == false, the outer columns tested height < level, the record tests apart with draw set after them. Left, as the bank records for the twin: the outer-column test is cmp edx, eax here where the image tests the difference (test ecx, ecx at 0x6A86D6), and the result pointer of Rectangular_To_Isometric at the second projection is in ecx for edx (0x6A87EA), which lets cdq go ahead of the load of Y. Written diff < 0 the difference has four uses and the block returns to the earlier allocation (frame 0x48, 542); with the middle column then on height + 1 <= level it is 12, on the written-out difference in either middle test 38 or 542, with no named difference 541; the second projection through Project_Tile_Left, a member-wise pixel, the screen point reused or Tile_Center gives 800 and up. Was 529: lane F76, 2026-11-26: the elevation test on the image's height difference, which the draft had one level off in both arms (RobinDigitalPro/ra2-1001-decomp 7e84ed4 reads 1.001 the same way); left there: the image reads Elevation from the cell three times and keeps height in edx and draw in al, ours holds Elevation in al, draw in cl and reads Height again for the level test; not moved by the declaration order of draw, overlap and height, overlap set from draw, or the difference written out at each use (526 B). Robin's whole text is 385 B by position at the image's size with more instructions off (its elevation local is not the image's) (was 535, 923; the two projected pixel positions and the shared last-subtile bound as ra2-decomp's banked form banks/0x006D7F20_tact.cpp (11df85d) has them, RA2's elevation test kept; 10 of 10 calls in order, frame 0x48 against 0x44); main: best 63.04, tried 7 times (inline, frame, register)
 void Tactical::Draw_Tiles(Cell const & cell, Rect const & cliprect)
 {
 	CellClass * basecell = &Map[cell];
 
-	Coord coord;
-	coord = Coord_Whole(Tile_Center(cell));
 	Point2D screen;
+	Coord coord = Coord_Whole(Tile_Center(cell));
 	Coord_To_Pixel(coord, screen);
 	if (basecell->Height < 2) {
 		Point2D pixel;
@@ -2524,83 +2514,89 @@ void Tactical::Draw_Tiles(Cell const & cell, Rect const & cliprect)
 
 	int x = cell.X;
 	int y = cell.Y;
-	for (int level = 0; level < 24; level += 2) {
+
+	/*
+	 * Scan three cells across each diagonal of the redraw area.
+	 */
+	for (int row = 0; row < 12; ++row) {
+		int level = row * 2;
 		for (int col = 0; col < 3; col++) {
 			int cx = x + ((col + 1) >> 1);
 			int cy = y - (col >> 1) + 1;
 			if (Map.In_Radar(Cell(cx, cy))) {
 				CellClass * cellptr = &Map[Cell(cx, cy)];
 				bool draw = false;
-				int height = cellptr->Height;
-
+				int height;
 				if (col != 1) {
+					height = cellptr->Height;
 					if (height == level + 1) {
 						draw = true;
 					}
-				} else if (height > level && height < level + 4) {
-					draw = true;
+				} else {
+					height = cellptr->Height;
+					if (height > level && height < level + 4) {
+						draw = true;
+					}
 				}
 
 				if (cellptr->Elevation > 0 && draw == false) {
-					int diff = height - level; // RA2: the image tests height - level in the outer columns and height - level + 1 in the middle one (0x6A86D4 to 0x6A8703)
+					int diff = height - level;
 					if (col != 1) {
-						if (height < level && cellptr->Elevation + diff >= 0) {
+						if (diff < 0 && cellptr->Elevation + diff >= 0) {
 							draw = true;
 						}
-					} else if (diff + 1 <= 0 && cellptr->Elevation + diff + 1 > 0) {
-						draw = true;
+					} else if (diff + 1 <= 0) {
+						if (cellptr->Elevation + diff + 1 > 0) {
+							draw = true;
+						}
 					}
 				}
 
-				if (height == level) {
-					if (draw == false) {
-
-						/*
-						 * Same height and not already flagged for redraw: the tile only needs
-						 * redrawing if its iso tile carries extra (overhanging) image data.
-						 */
-						int subtile = cellptr->SubTile;
-						int ittype = cellptr->ITType;
-						if (ittype == ISOTILE_NONE || ittype == ISOTILE_NONE_LEGACY) {
-							continue;
-						}
-						IsometricTileTypeClass * type = IsometricTileTypes[ittype];
-						if (type == NULL) {
-							continue;
-						}
-						IsoTileSet const * set = (IsoTileSet const *)type->Get_Image_Data();
-						if (set == NULL) {
-							continue;
-						}
-						int last = set->Tile_Count() - 1;
-						if (subtile >= last) {
-							subtile = last;
-						}
-						IsoTileRecord const * record = set->Fetch_Record_Pointer_Unsafe(subtile);
-						if (record == NULL) {
-							continue;
-						}
-						if (!record->IsHasExtraData) {
-							continue;
-						}
-						draw = true;
+				/*
+				 * A level tile can still overlap the redraw area through its extra graphics.
+				 */
+				if (height == level && !draw) {
+					int subtile = cellptr->SubTile;
+					int ittype = cellptr->ITType;
+					if (ittype == ISOTILE_NONE || ittype == ISOTILE_NONE_LEGACY) {
+						continue;
 					}
-				} else if (draw == false) {
+					IsometricTileTypeClass * type = IsometricTileTypes[ittype];
+					if (type == NULL) {
+						continue;
+					}
+					IsoTileSet const * set = (IsoTileSet const *)type->Get_Image_Data();
+					if (set == NULL) {
+						continue;
+					}
+					if (subtile >= set->Tile_Count() - 1) {
+						subtile = set->Tile_Count() - 1;
+					}
+					IsoTileRecord const * record = set->Fetch_Record_Pointer_Unsafe(subtile);
+					if (record == NULL) {
+						continue;
+					}
+					if (!record->IsHasExtraData) {
+						continue;
+					}
+					draw = true;
+				}
+				if (!draw) {
 					continue;
 				}
 
 				Cell above(cx, cy);
 				coord = Coord_Whole(Coord(above));
-				Point2D pixel;
-				Coord_To_Pixel(coord, pixel);
-				Map[above].Draw_It(pixel - Point2D(ISO_TILE_PIXEL_W / 2, 0), TacticalRect, 0);
+				Point2D screen;
+				Coord_To_Pixel(coord, screen);
+				Point2D pixel = screen - Point2D(ISO_TILE_PIXEL_W / 2, 0);
+				Map[above].Draw_It(pixel, TacticalRect, 0);
 			}
 		}
 		x++;
 		y++;
 	}
 }
-#endif
 
 
 /// <summary>
@@ -3684,15 +3680,9 @@ void Tactical::Reset_Dirty_Rectangles(void)
 /// <param name="inshroud">Should the line be drawn through shrouded/unmapped cells?</param>
 void Tactical::Draw_Rally_Points(bool inshroud)
 {
-	static bool _pattern[8] = {
-		true,
-		true,
-		true,
-		true,
-		true,
-		false,
-		false,
-		false
+	static bool _pattern[16] = {
+		true, true, true, true, true, false, false, false,
+		true, true, true, true, true, false, false, false
 	};
 
 	int phase = (0x7FFFFFFF - Frame) % TICKS_PER_SECOND;
@@ -3765,15 +3755,9 @@ static wchar_t WaypointText[4]; // RA2: the wide waypoint number text
 /*
  * Dash pattern for the animated "marching" line that joins the selected waypoint path.
  */
-static bool Draw_WaypointPoint_Line_Style[8] = {
-	true,
-	true,
-	true,
-	true,
-	true,
-	false,
-	false,
-	false
+static bool Draw_WaypointPoint_Line_Style[16] = {
+	true, true, true, true, true, false, false, false,
+	true, true, true, true, true, false, false, false
 };
 
 
@@ -4087,63 +4071,64 @@ static inline void World_To_View_Pixel(Tactical const & view, Coord const & coor
 /// This routine is used by the tactical map render pass to show the effect radius of any
 /// currently selected object whose type asks for one.
 /// </summary>
-#ifdef RA2_NON_MATCHING // not exact: 820 bytes differ by position against the image bound 006ac420 (893 body bytes, ours 893, same calls): the image keeps a zero in ebx from the top of the function to the first building loop and the cursor cell's height on the stack (frame 0x38); ours keeps the count in ebx, no zero register, frame 0x30. ra2-decomp's matched twin text (cfebfc7, less its super weapon branch) gives the frame and the same 820; main: best 78.52 (lane F100, 2026-11-27: a cached zero is made here by double-word zero stores to memory only (two in a row, or one in a loop); byte stores, compares with memory, pushed zeros, index initialisers and dead struct stores make none, and a zero made that way does not serve the byte tests, which the image's does (cmp byte ptr [eax+0x208], bl). It takes ebx ahead of the count only with eight stores in the first loop. Same bytes: early returns for the two outer tests, the twin's constructor spellings of the static colour, explicit comparisons of the two flags, one index for the three loops)
-void Tactical::Draw_Radial_Indicators(void)
+void Tactical::Draw_Radial_Indicators(void) // RA2: 0x6AC420 (ra2-decomp's YR twin less its super weapon branch)
 {
 	int count = CurrentObject.Count(); // RA2: the count is read once, before the loop (0x6AC42B)
-	for (int i = 0; i < count; i++) {
-		ObjectClass * obj = CurrentObject[i];
-		if (obj->Class_Of() && obj->Class_Of()->IsHasRadialIndicator) {
-			obj->Draw_Radial_Indicator(1); // RA2: an argument (1, as 0x6AC420 passes)
+	for (int i = 0; i < count; ++i) {
+		ObjectClass * object = CurrentObject[i];
+		if (object->Class_Of() && object->Class_Of()->IsHasRadialIndicator) {
+			object->Draw_Radial_Indicator(1); // RA2: an argument (1, as 0x6AC420 passes)
 		}
 	}
 
 	// RA2: the rest of 0x6AC420: while the placement cursor carries a building with a radial range, its range ring pulses and the nearest like building in reach is marked
-	if (Options.ActionLines) { // RA2: Options byte +0x1A, tested at 0x6AC474
-		BuildingClass * pending = (BuildingClass *)Map.PendingObjectPtr; // RA2: the object on the placement cursor (0x833680)
-		if (pending != NULL && pending->Fetch_RTTI() == RTTI_BUILDING && pending->GetRadialIndicatorRange() > 0) { // RA2: 0x451930 is called twice
-			Coord center = Map[Cell(Map.ZoneCell)].Cell_Coord(); // RA2: center of the cell under the cursor
-			static RGBClass black; // RA2: function-local static with a guard bit, 0xABE54C
+	if (!Options.ActionLines) { // RA2: Options byte +0x1A, tested at 0x6AC474
+		return;
+	}
+	BuildingClass * pending = (BuildingClass *)Map.PendingObjectPtr; // RA2: the object on the placement cursor (0x833680)
+	if (pending && pending->Fetch_RTTI() == RTTI_BUILDING) {
+		if (pending->GetRadialIndicatorRange() > 0) { // RA2: 0x451930 is called twice
+			Cell zone = Map.ZoneCell;
+			Coord center = Map[zone].Cell_Coord(); // RA2: center of the cell under the cursor
+			static RGBClass black(0, 0, 0); // RA2: function-local static with a guard bit, 0xABE54C
 			static int pulse = 0; // RA2: 0xABFD78
-			static int pulse_dir = 1; // RA2: 0x7F6974
-			pulse += pulse_dir * 10; // RA2: the ring color pulses 0..100
+			static int direction = 1; // RA2: 0x7F6974
+			pulse += direction * 10; // RA2: the ring color pulses 0..100
 			if (pulse >= 100) {
-				pulse_dir = -1;
+				direction = -1;
 			} else if (pulse <= 0) {
-				pulse_dir = 1;
+				direction = 1;
 			}
 			RGBClass color = pending->House->RemapColorRGB; // RA2: house color at +0x55E9
 			color.Adjust(pulse, black);
 			int range = pending->GetRadialIndicatorRange();
-			Draw_Radial_Ellipse(range, false, center, color, true, false); // RA2: 0x451BF0 with these flags
+			Draw_Radial_Ellipse(center, color, range, false, true, false); // RA2: 0x451BF0 with these flags
 
-			int houses = PlayerPtr->Buildings.Count(); // RA2: read once, for both passes (0x6AC5B8)
 			int nearest = 0x7FFFFFFF; // RA2: first pass finds the shortest distance within twice the range
-			int j;
-			for (j = 0; j < houses; j++) {
-				BuildingClass * other = PlayerPtr->Buildings[j];
-				if (other != NULL && other->IsActive && other != pending && other->Class == pending->Class) {
+			int buildings = PlayerPtr->Buildings.Count(); // RA2: read once, for both passes (0x6AC5B8)
+			for (int j = 0; j < buildings; ++j) {
+				BuildingClass * building = PlayerPtr->Buildings[j];
+				if (building && building->IsActive && building != pending && building->Class == pending->Class) {
 					Cell zone = Map.ZoneCell;
-					short dist = zone.Distance_To(Cell(other->Center_Coord()));
-					if (dist <= range * 2 && dist < nearest) {
-						nearest = dist;
+					int distance = zone.Distance_To(building->Center_Coord().As_Cell());
+					if (distance <= range * 2 && distance < nearest) {
+						nearest = distance;
 					}
 				}
 			}
-			for (j = 0; j < houses; j++) { // RA2: second pass marks the building at that distance
-				BuildingClass * other = PlayerPtr->Buildings[j];
-				if (other != NULL && other->IsActive && other != pending && other->Class == pending->Class) {
+			for (int k = 0; k < buildings; ++k) { // RA2: second pass marks the building at that distance
+				BuildingClass * building = PlayerPtr->Buildings[k];
+				if (building && building->IsActive && building != pending && building->Class == pending->Class) {
 					Cell zone = Map.ZoneCell;
-					short dist = zone.Distance_To(Cell(other->Center_Coord()));
-					if (dist == nearest) {
-						other->Draw_Radial_Indicator(0);
+					int distance = zone.Distance_To(building->Center_Coord().As_Cell());
+					if (distance == nearest) {
+						building->Draw_Radial_Indicator(0);
 					}
 				}
 			}
 		}
 	}
 }
-#endif
 
 /// <summary>
 /// Returns how many objects drew themselves in the last render pass and can be clicked.

@@ -313,7 +313,7 @@ void StringTable::Unload(void)
 }
 
 // FUNCTION: GAMEMD 0x00734E30
-int __fastcall FUN_00734E30(wchar_t const * text)
+int __fastcall Is_Narrow_Text(wchar_t const * text)
 {
 	while (*text) {
 		if (*text++ > 0xFF) {
@@ -348,7 +348,7 @@ wchar_t const * StringTable::LoadString(char const * label, char ** extra, char 
 }
 
 // FUNCTION: GAMEMD 0x00734F20
-int FUN_00734F20(void)
+int Is_Language_English(void)
 {
 	char const * letter = DAT_00845678[StringTable::Language].Letter;
 	if (!letter) {
@@ -399,7 +399,7 @@ int FUN_00734FD0(void)
 }
 
 // FUNCTION: GAMEMD 0x00734FE0
-int __fastcall FUN_00734FE0(HWND window, wchar_t const * text, wchar_t const * caption, UINT type)
+int __fastcall Wide_Message_Box(HWND window, wchar_t const * text, wchar_t const * caption, UINT type)
 {
 	char text_buffer[0x1400];
 	char caption_buffer[0x800];

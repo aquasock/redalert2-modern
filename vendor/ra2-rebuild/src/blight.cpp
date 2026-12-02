@@ -56,6 +56,13 @@ BuildingLightClass::BuildingLightClass(TechnoClass * owner) :
 }
 
 
+char const * LightBehaviorNames[LIGHT_BEHAVIOR_COUNT] = {
+	"None (Invisible)",
+	"Sweep",
+	"Circle",
+	"Follow",
+};
+
 /// <summary>
 /// Destroys the spotlight.
 /// The light is taken back out of the world and dropped from the global light list.

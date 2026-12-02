@@ -79,8 +79,7 @@
  *   03/19/1995 JLB : Created.                                                                 *
  *   05/11/1996 JLB : Moderated risk calc so range doesn't dominate.                           *
  *=============================================================================================*/
-// RA2: the constructor of the types read from the rules, meastes' body at 0x6D9B40 (every member in its initialization list order)
-#ifdef RA2_NON_MATCHING // not exact: 15 bytes differ by position, 4 instruction lines in 3 hunks (stack offsets blind), ours 2,961 B of 2,961, no unbound references (lane O107 prep, 2026-11-28: the draft compiles with this guard open); before: 15 bytes differ (the two pushes and the lea of Prerequisite's vector constructor are scheduled one member store early among the +0x538..+0x544 stores); exact when exactly one scalar member before LeadershipRating is a class with an inline one-argument constructor (any of them, a probe; two overshoot), which no reference header has; main had `Leptons GuardRange`
+// RA2: the constructor of the types read from the rules, meastes' body at 0x6D9B40 (every member in its initialization list order); Unused2 clears itself (ra2-decomp's UnusedField, techtype.h)
 TechnoTypeClass::TechnoTypeClass(char const * ininame, SpeedType speed) :
 	BASECLASS(ininame),
 	WalkRate(1),
@@ -111,7 +110,6 @@ TechnoTypeClass::TechnoTypeClass(char const * ininame, SpeedType speed) :
 	PitchAngle(0.3490658503988659),
 	BuildLimit(0x7FFFFFFF),
 	Category(CATEGORY_NONE),
-	Unused2(0),
 	DeployTime(0.0),
 	FireAngle(8),
 	PipScale(PIPSCALE_NONE),
@@ -330,7 +328,6 @@ TechnoTypeClass::TechnoTypeClass(char const * ininame, SpeedType speed) :
 	AbstractTypePtrTracker.Add(this);
 	TechnoTypes.Add(this);
 }
-#endif
 
 
 /***********************************************************************************************
@@ -342,7 +339,6 @@ TechnoTypeClass::TechnoTypeClass(NoInitClass const & x) :
 	EliteAbilities(x),
 	DebrisMaximums(x),
 	DebrisTypes(x),
-	Unused2(0),
 	Dock(x),
 	VoiceSelect(x),
 	VoiceMove(x),

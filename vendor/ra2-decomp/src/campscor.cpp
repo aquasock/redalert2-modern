@@ -119,13 +119,13 @@ bool FUN_0046D460(void)
 }
 
 // FUNCTION: GAMEMD 0x0046D480
-void __fastcall FUN_0046D480(int index, bool value)
+void __fastcall Set_Flag(int index, bool value)
 {
 	DAT_0089E000[index] = value;
 }
 
 // FUNCTION: GAMEMD 0x0046D490
-bool __fastcall FUN_0046D490(int index)
+bool __fastcall Get_Flag(int index)
 {
 	return DAT_0089E000[index];
 }
@@ -135,7 +135,7 @@ extern NodeNameType * DAT_00AC11A0;
 extern NodeNameType * DAT_00AC11B0;
 extern NodeNameType * DAT_00AC11B4;
 
-bool FUN_005E8760(void);
+bool Is_Host(void);
 void __cdecl FUN_004068E0(char const * format, ...);
 char * __fastcall FUN_007350C0(wchar_t const * text);
 HWND WS_Find_Dialog(int id);
@@ -146,7 +146,7 @@ void FUN_0046D4A0(void)
 	GlobalPacketType packet;
 	packet.Command = (NetCommandType)0x32;
 	strcpy(packet.Name, Session.Handle);
-	if (FUN_005E8760()) {
+	if (Is_Host()) {
 		FUN_004068E0("Sending Campaign Options...\n");
 		packet.CampaignOptions.Difficulty = (char)Options.CampDifficulty;
 		for (int i = 0; i < 8; i++) {
@@ -366,7 +366,7 @@ void CampaignScoreClass::FUN_0046DA70(void)
 
 extern MPlayerScoreType * DAT_0089DF80[];
 
-int __cdecl FUN_0046DC90(void const * a, void const * b);
+int __cdecl Score_Compare(void const * a, void const * b);
 
 // FUNCTION: GAMEMD 0x0046DC50
 void FUN_0046DC50(void)
@@ -376,12 +376,12 @@ void FUN_0046DC50(void)
 		DAT_0089DF80[i] = &Session.Score[i];
 	}
 	if (count > 1) {
-		qsort(DAT_0089DF80, count, 4, FUN_0046DC90);
+		qsort(DAT_0089DF80, count, 4, Score_Compare);
 	}
 }
 
 // FUNCTION: GAMEMD 0x0046DC90
-int __cdecl FUN_0046DC90(void const * a, void const * b)
+int __cdecl Score_Compare(void const * a, void const * b)
 {
 	MPlayerScoreType * first = *(MPlayerScoreType * const *)a;
 	MPlayerScoreType * second = *(MPlayerScoreType * const *)b;
@@ -421,7 +421,7 @@ void __fastcall FUN_0046DD70(HWND dialog, bool enable)
 	EnableWindow(item, enable);
 	item = GetDlgItem(dialog, FUN_004E4E60(Session.LocalSlot));
 	EnableWindow(item, enable);
-	if (FUN_005E8760()) {
+	if (Is_Host()) {
 		item = GetDlgItem(dialog, 0x732);
 		if (item != NULL) {
 			EnableWindow(item, enable);
@@ -557,10 +557,10 @@ namespace OwnerDraw {
 	BOOL CALLBACK SetUserData2(HWND window, LPARAM lparam);
 }
 void FUN_00607FD0(HWND dialog);
-WideWstring __fastcall FUN_005EDD00(HWND edit);
+WideWstring __fastcall Limit_Name_Text(HWND edit);
 void __cdecl PMessagePrintf(int color, wchar_t const * text, ...);
 unsigned int __fastcall Compute_Name_CRC_W(wchar_t * name);
-void __fastcall FUN_005E9B60(HWND dialog, int combo);
+void __fastcall Set_Slot_Country(HWND dialog, int combo);
 void __fastcall FUN_005E9C00(HWND dialog, int combo);
 void __fastcall FUN_005E9CE0(HWND dialog, int combo);
 void __fastcall FUN_0046F600(HWND dialog);
@@ -577,7 +577,7 @@ void __fastcall FUN_004E4FC0(int count);
 void FUN_005E2EF0(HWND dialog, MultiplayerGameMode * mode);
 void __fastcall FUN_0060CBA0(HWND dialog);
 void __fastcall FUN_005E2F60(HWND dialog);
-void __fastcall FUN_005ED370(HWND dialog);
+void __fastcall Load_Random_Map_Preview(HWND dialog);
 void __fastcall FUN_0060CC00(HWND dialog);
 void __fastcall FUN_0052FEC0(Surface * surface, bool flag);
 
@@ -693,7 +693,7 @@ BOOL CALLBACK FUN_0046DFD0(HWND window, UINT message, WPARAM wparam, LPARAM lpar
 					PostMessage(item, 0x405, 1, Options.CampDifficulty);
 				}
 				FUN_0046DCC0(window, false);
-				if (!FUN_005E8760()) {
+				if (!Is_Host()) {
 					FUN_0046D810();
 				}
 				_Refresh_Dialog(window);
@@ -757,7 +757,7 @@ BOOL CALLBACK FUN_0046DFD0(HWND window, UINT message, WPARAM wparam, LPARAM lpar
 				if (found) {
 					wchar_t const * waiting = StringTable::LoadString("TXT_WAITING", NULL, "D:\\ra2mdpost\\CampScor.cpp", 0x4bd);
 					_Set_Text(window, id, waiting);
-				} else if (!FUN_0046D490(j)) {
+				} else if (!Get_Flag(j)) {
 					wchar_t const * aborted = StringTable::LoadString("TXT_ABORTED", NULL, "D:\\ra2mdpost\\CampScor.cpp", 0x4c0);
 					_Set_Text(window, id, aborted);
 					_Enable_Item(window, 0x6d1, FALSE);
@@ -765,7 +765,7 @@ BOOL CALLBACK FUN_0046DFD0(HWND window, UINT message, WPARAM wparam, LPARAM lpar
 				item = GetDlgItem(window, id);
 				SendMessage(item, 0x498, 0, color);
 			}
-			if (FUN_005E8760()) {
+			if (Is_Host()) {
 				item = GetDlgItem(window, 0x732);
 				if (item != NULL) {
 					EnableWindow(item, TRUE);
@@ -775,7 +775,7 @@ BOOL CALLBACK FUN_0046DFD0(HWND window, UINT message, WPARAM wparam, LPARAM lpar
 			if (DAT_0089E05D) {
 				FUN_0060CBA0(window);
 				FUN_005E2F60(window);
-				FUN_005ED370(window);
+				Load_Random_Map_Preview(window);
 			} else {
 				FUN_0060CC00(window);
 			}
@@ -786,7 +786,7 @@ BOOL CALLBACK FUN_0046DFD0(HWND window, UINT message, WPARAM wparam, LPARAM lpar
 		case WM_COMMAND:
 			switch (LOWORD(wparam)) {
 				case 0x540:
-					FUN_005EDD00((HWND)lparam);
+					Limit_Name_Text((HWND)lparam);
 					if (HIWORD(wparam) == EN_MAXTEXT) {
 						_Send_Message(window, DAT_007EEF44, DAT_007EEF2C);
 					}
@@ -802,8 +802,8 @@ BOOL CALLBACK FUN_0046DFD0(HWND window, UINT message, WPARAM wparam, LPARAM lpar
 
 				case 0x510:
 				case 0x6a1:
-					FUN_005E9B60(window, LOWORD(wparam));
-					if (FUN_005E8760()) {
+					Set_Slot_Country(window, LOWORD(wparam));
+					if (Is_Host()) {
 						FUN_0046D4A0();
 					} else {
 						FUN_0046D810();
@@ -815,7 +815,7 @@ BOOL CALLBACK FUN_0046DFD0(HWND window, UINT message, WPARAM wparam, LPARAM lpar
 				case 0x522:
 				case 0x6a2:
 					FUN_005E9C00(window, LOWORD(wparam));
-					if (FUN_005E8760()) {
+					if (Is_Host()) {
 						FUN_0046D4A0();
 					} else {
 						FUN_0046D810();
@@ -827,7 +827,7 @@ BOOL CALLBACK FUN_0046DFD0(HWND window, UINT message, WPARAM wparam, LPARAM lpar
 				case 0x6a3:
 				case 0x6a4:
 					FUN_005E9CE0(window, LOWORD(wparam));
-					if (FUN_005E8760()) {
+					if (Is_Host()) {
 						FUN_0046D4A0();
 					} else {
 						FUN_0046D810();
@@ -838,7 +838,7 @@ BOOL CALLBACK FUN_0046DFD0(HWND window, UINT message, WPARAM wparam, LPARAM lpar
 
 				case 0x6d1:
 					FUN_0046DD70(window, false);
-					if (DAT_0089E0A1 && FUN_005E8760()) {
+					if (DAT_0089E0A1 && Is_Host()) {
 						FUN_0046D4A0();
 					}
 					if (!DAT_0089E05C) {
@@ -1215,21 +1215,21 @@ void CampaignScoreClass::Show(DynamicVectorClass<MPlayerScoreType *> list, int a
 			Windows_Message_Handler();
 			if (result == 1) {
 				if (DAT_0089E05C) {
-					FUN_0046D480(Session.LocalSlot, true);
+					Set_Flag(Session.LocalSlot, true);
 					if (Session.Type == GAME_IPX || Session.Type == GAME_INTERNET) {
-						if (FUN_005E8760() && a7) {
+						if (Is_Host() && a7) {
 							FUN_0046D4A0();
 						}
 						_Send_To_Players((NetCommandType)0x26);
 					}
 					_Refresh_Dialog();
 				} else {
-					FUN_0046D480(Session.LocalSlot, false);
+					Set_Flag(Session.LocalSlot, false);
 					if (Session.Type == GAME_IPX || Session.Type == GAME_INTERNET) {
 						_Send_To_Players((NetCommandType)0x25);
 					}
 				}
-				if (FUN_005E8760() && FUN_0046D460()) {
+				if (Is_Host() && FUN_0046D460()) {
 					if (!a7) {
 						DAT_0089E04C = false;
 						break;
@@ -1269,12 +1269,12 @@ void CampaignScoreClass::Show(DynamicVectorClass<MPlayerScoreType *> list, int a
 				}
 				for (i = 0; i < 8; i++) {
 					if (strcmp(Session.GPacket.Name, FUN_007350C0(Session.Slots[i]->Name)) == 0) {
-						FUN_0046D480(i, true);
+						Set_Flag(i, true);
 						break;
 					}
 				}
 				_Refresh_Dialog();
-				if (FUN_005E8760() && FUN_0046D460() && a7) {
+				if (Is_Host() && FUN_0046D460() && a7) {
 					_Send_To_Players((NetCommandType)0x34);
 					Session.MPGameMode->vt_entry_68();
 					Session.FUN_0069B8C0();
@@ -1302,7 +1302,7 @@ void CampaignScoreClass::Show(DynamicVectorClass<MPlayerScoreType *> list, int a
 				}
 				for (i = 0; i < 8; i++) {
 					if (strcmp(Session.GPacket.Name, FUN_007350C0(Session.Slots[i]->Name)) == 0) {
-						FUN_0046D480(i, false);
+						Set_Flag(i, false);
 						FUN_0046FA20(dialog);
 						Session.Slots[i] = DAT_00AC119C;
 						break;
@@ -1331,7 +1331,7 @@ void CampaignScoreClass::Show(DynamicVectorClass<MPlayerScoreType *> list, int a
 				}
 				for (i = 0; i < 8; i++) {
 					if (strcmp(Session.GPacket.Name, FUN_007350C0(Session.Slots[i]->Name)) == 0) {
-						FUN_0046D480(i, false);
+						Set_Flag(i, false);
 						break;
 					}
 				}
@@ -1367,7 +1367,7 @@ void CampaignScoreClass::Show(DynamicVectorClass<MPlayerScoreType *> list, int a
 				continue;
 			}
 
-			if (FUN_005E8760() && FUN_0046D460() && a7) {
+			if (Is_Host() && FUN_0046D460() && a7) {
 				DAT_0089E04C = true;
 				_Send_To_Players((NetCommandType)0x31);
 				break;
@@ -1571,7 +1571,7 @@ void FUN_00471400(void)
 {
 	int count = DAT_0089E020;
 	if (count > 1) {
-		qsort(DAT_0089DFE0, count, 4, FUN_0046DC90);
+		qsort(DAT_0089DFE0, count, 4, Score_Compare);
 	}
 }
 
@@ -1592,7 +1592,7 @@ void CampScoreResults::Show(DynamicVectorClass<MPlayerScoreType *> list, int a6,
 		DAT_0089DFE0[i] = list[i];
 	}
 	if (DAT_0089E020 > 1) {
-		qsort(DAT_0089DFE0, DAT_0089E020, 4, FUN_0046DC90);
+		qsort(DAT_0089DFE0, DAT_0089E020, 4, Score_Compare);
 	}
 	DAT_0089DFC0 = a8;
 	DAT_0089E008 = a7;

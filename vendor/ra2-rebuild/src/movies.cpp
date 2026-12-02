@@ -620,3 +620,5 @@ bool MultiplayerBattleTeam::SetPlayerTeam(int player)
 {
 	return(MultiplayerTeam::SetPlayerTeam(player) ? true : false);
 }
+
+VQHandle * CurrentVQ;

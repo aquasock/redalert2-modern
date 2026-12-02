@@ -963,3 +963,6 @@ int __cdecl Get_Packet_Loss_Percent(void)
 {
 	return(PacketLossPercent);
 }
+
+bool IsPacketLossReported;
+int PacketLossPercent;

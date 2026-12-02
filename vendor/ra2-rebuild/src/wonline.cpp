@@ -132,12 +132,11 @@ bool g_ShowMOTD = true;
 int g_ServerType = -1;
 HRESULT g_OnConnectionResult;
 HRESULT g_LastIgnoredStatus; // RA2: 0x00B2AC00, TibSun's name: the chat's last net status while g_IgnoreNetStatus is set
-int g_LobbyNumber;
+bool g_RememberLogin;
 bool g_HasJoinedLobby = true;
 bool g_WDTSoundsInitialized;
 int g_NewNickResult;
 int g_AgeCheckResult;
-int g_BirthdateMonth;
 int g_BirthdateDay;
 int g_BirthdateYear;
 int g_BirthdateNewsletter;
@@ -219,6 +218,8 @@ Wstring g_BuddyFindName;
 Wstring g_SelectedBuddy;
 Dictionary<Wstring, unsigned int> g_BuddyStatus(Wstring_Hash);
 Dictionary<Wstring, Channel> g_BuddyChannels(Wstring_Hash);
+
+int g_BuddyColumns[6] = { 4, 210, 227, 240, 257, 416 };
 
 int g_BuddyNameWidth = g_BuddyColumns[1] - g_BuddyColumns[0] - 4;
 int g_BuddyStatusWidth = g_BuddyColumns[5] - g_BuddyColumns[4] - 4;
@@ -1119,9 +1120,7 @@ inline void Close_Wait_Window(unsigned int event)
 	}
 	HWND top = WS_Top_Window();
 	HWND input = GetDlgItem(top, 0x540);
-	if (input) {
-		SetFocus(input);
-	}
+	if (input) SetFocus(input); // RA2: one line, as the earlier tree wrote it (with braces Run_Online_Menu calls this helper inside its copy of Leave_Current_Channel)
 }
 
 /// <summary>
@@ -2114,11 +2113,14 @@ int g_WDTPort;
 bool g_ReceivingHostPreview; // RA2: 0x00B2AC46, set while Handle_Preview_Download takes the map preview from the host
 
 
+static inline bool Lookup_Buddy_Status(Wstring const & name, unsigned int & status);
 static inline void Show_Name(HWND window, Wstring const & name) // ra2-decomp's helper
 {
 	HWND label = GetDlgItem(window, 0x718);
 	SendMessageA(label, 0x4B4, 0, (LPARAM)name.text());
 }
+
+int g_LobbyNumber;
 
 class CChatEventSink : public CComObjectRoot, public IChatEvent
 {
@@ -3899,7 +3901,6 @@ class CChatEventSink : public CComObjectRoot, public IChatEvent
 			return(S_OK);
 		}
 		STDMETHOD(OnUserIP)(HRESULT, User *) { return(S_OK); }
-#ifdef RA2_NON_MATCHING // not exact: 2765 bytes differ by position, 38 instruction lines in 11 hunks (stack offsets blind), ours 2,896 B of 2,867, no unbound references (lane O107 prep, 2026-11-28: the draft compiles with this guard open); before: 2765 bytes differ by position, one call and 61 instruction lines (main-derived tree, the find results as the image's if / else if chain; the image calls keyHash 0x00767CD0 under the first lookup's expanded getPointer and ours expands it; ra2-decomp's matched twin, Yuri's Revenge 0x007A9970, expands it too, so its text does not settle the level; in scratch the row is the image's code when the lookup sits in an inline function with one more inline site after it, lane F58)
 		STDMETHOD(OnFind)(HRESULT r, Channel * chan)
 		{
 			unsigned int status = 0;
@@ -3908,7 +3909,7 @@ class CChatEventSink : public CComObjectRoot, public IChatEvent
 			 * An answer for the buddy list: record where the buddy is, then ask for the next one.
 			 */
 			if (g_BuddyFindName.length() != 0) {
-				g_BuddyStatus.getValue(g_BuddyFindName, status);
+				Lookup_Buddy_Status(g_BuddyFindName, status);
 				char name[64];
 				name[0] = '\0';
 				if (chan) {
@@ -4021,9 +4022,6 @@ class CChatEventSink : public CComObjectRoot, public IChatEvent
 				return(S_OK);
 			}
 		}
-#else
-		STDMETHOD(OnFind)(HRESULT r, Channel * chan);
-#endif
 		STDMETHOD(OnPageSend)(HRESULT r)
 		{
 			wchar_t text[128];
@@ -5123,21 +5121,6 @@ BOOL CALLBACK Locale_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARA
 
 int Select_WDT_Location(void); // RA2: 0x00751130, below: the country dialog for the persona's locale
 
-static inline void Set_Locale_Entry(Wstring & key, int locale) // RA2: as in ra2-decomp's twin
-{
-	int old;
-	if (g_UserLocales.remove(key, old)) {
-		g_UserLocales.add(key, locale);
-	}
-}
-
-static inline void Apply_Locale(Wstring & key, int locale, User & user) // RA2: as in ra2-decomp's twin
-{
-	g_pChat->RequestSetLocale((Locale)locale);
-	g_pChat->RequestUserLocale(&user);
-	Set_Locale_Entry(key, locale);
-}
-
 static inline void Check_Locale(Wstring & key, int & locale, rc_ptr<PlayerProfile> & profile, User & user) // RA2: as in ra2-decomp's twin
 {
 	if (profile.Get() != NULL && profile.Get()->Locale != locale) {
@@ -5149,10 +5132,7 @@ static inline void Check_Locale(Wstring & key, int & locale, rc_ptr<PlayerProfil
 		g_pChat->RequestSetLocale((Locale)value);
 		g_pChat->RequestUserLocale(&user);
 		locale = value;
-		int old;
-		if (g_UserLocales.remove(key, old)) {
-			g_UserLocales.add(key, locale);
-		}
+		g_UserLocales.updateValue(key, locale);
 	}
 }
 
@@ -5283,7 +5263,10 @@ bool Connect_To_Server(Server * server) // RA2: 0x007424C0, not in TibSun (its L
 		}
 	}
 	if (pick != 0) {
-		Apply_Locale(key, pick, user);
+		g_pChat->RequestSetLocale((Locale)pick); // RA2: the two requests in place and the locale table updated through updateValue, as gibbo101/ra2-decomp's Yuri's Revenge does (src/wonline.cpp)
+		g_pChat->RequestUserLocale(&user);
+		int locale = pick;
+		g_UserLocales.updateValue(key, locale);
 	}
 	return(true);
 }
@@ -5381,8 +5364,6 @@ static inline int Fetch_Server_List(void) // RA2: shows "fetching the server lis
 	}
 	return(Request_And_Wait_Server_List(sku));
 }
-
-bool g_RememberLogin;
 
 int __fastcall Login_Wonline(void) // RA2: 0x00742FD0, not in TibSun: logs in to Westwood Online: starts the chat services, fetches the server list, tries the stored login of the auto login persona, else opens the login dialog (the executable's debug text says "Creating login dlg") and connects to the server the persona's profile names; 1 when connected, 0 when not, negative when the server list could not be fetched; NOT matching (unplaced, 1904 bytes against the executable's 1857): the executable calls ArrayList::getPointer 0x00765E60 out of line in the three early expansions of Find_Server_Suffix / Connect_To_Selected_Server (the last two expansions are inline) which our build expands everywhere (about 16 bytes each; wrapper layers around the early calls make the expansions themselves vanish, so the inline budget is not what is wrong); it keeps the zero in ebp and the rc_ptr vtable in ebx where we use ebx; and it expands the derived control destructor (see SimpleWonlineDialogControl)
 {
@@ -5870,6 +5851,8 @@ namespace OwnerDraw { void __fastcall Slide_Dialog(HWND dialog, bool reverse); }
 LRESULT CALLBACK Birthdate_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam); // RA2: 0x007494D0, the dialog proc of the birthdate dialog (0xE7)
 LRESULT CALLBACK Account_Details_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam); // RA2: 0x007498E0, the dialog proc of the account dialogs (0xE6, 0xF3, 0xF4)
 void __fastcall Show_Dialog(HWND dialog, int id); // RA2: 0x005FF7E0, defined in ownrdraw.cpp
+
+int g_BirthdateMonth;
 
 void __fastcall Create_Wonline_Account(HWND parent) // RA2: 0x00744A00, not in TibSun: asks the birthdate, checks the age with the server, asks the nickname, password and emails and requests the new nickname
 {
@@ -6592,6 +6575,10 @@ int g_AccountInputEvents; // RA2: counts the tab key presses of the account dial
 void * g_OptionsDialogMemory; // RA2: freed when the options dialog (700) closes; nothing here allocates it
 wchar_t g_PingTooltip[256]; // RA2: the text Player_Ping_Tooltip returns
 
+
+int g_ConnectionStatusRank[4] = { 1, 2, 0, 1 }; // RA2: 0x007FD324, 1, 2, 0, 1: the statuses a connection state may replace
+int g_PlayerCheckBoxIDs[8] = { 0x769, 0x761, 0x764, 0x762, 0x765, 0x768, 0x766, 0x767 }; // RA2: 0x007FD334, the ids of the check boxes of the players in the readiness dialog (0x12C)
+int g_GameSKU = 0x2100;
 
 int g_LastJoinedGameIndex = -1; // RA2: the game list entry the join button last tried
 int g_LastSelectedGameIndex = -1; // RA2: the game list entry last selected
@@ -8670,7 +8657,6 @@ void __fastcall User_List_To_Session_Players(User * user) // RA2: 0x0074D7D0, no
 }
 
 User g_OwnerUser; // RA2: 0x00B2A658, the copy of the channel owner's user record Find_Owner_User returns
-int g_PlayerCheckBoxIDs[8] = { 0x769, 0x761, 0x764, 0x762, 0x765, 0x768, 0x766, 0x767 }; // RA2: 0x007FD334, the ids of the check boxes of the players in the readiness dialog (0x12C)
 bool g_PlayerChecked[8]; // RA2: 0x00B28DCC, which of them were ticked
 bool User_Is_Channel_Owner(Wstring const & name); // RA2: 0x0074D9E0, defined below
 
@@ -8789,7 +8775,6 @@ void Close_Readiness_Dialog(void) // RA2: 0x0074DD00, not in TibSun: closes the 
 }
 
 int g_ConnectionStatus[8]; // RA2: 0x00B26A2C, how the connection of each player of the game ended (0 reported, 1 local, 2 pserver port, 3 host aborted)
-int g_ConnectionStatusRank[4] = { 1, 2, 0, 1 }; // RA2: 0x007FD324, 1, 2, 0, 1: the statuses a connection state may replace
 
 void __fastcall Set_Connection_Status(int index, int status) // RA2: 0x0074DD20, not in TibSun: records how the connection of a player ended, unless the status it has is already worse; no caller (expanded where it is used)
 {
@@ -11622,6 +11607,16 @@ bool __fastcall Can_Join_Channel(Channel const * channel, bool check, bool obser
 	return(false);
 }
 
+static inline bool Is_Buddy_Online(unsigned int status)
+{
+	return(!((int)status >= 0 && (int)status <= 2));
+}
+static inline bool Lookup_Buddy_Status(Wstring const & name, unsigned int & status)
+{
+	if (!g_BuddyStatus.getValue(name, status)) return(false);
+	return(Is_Buddy_Online(status));
+}
+
 bool __fastcall Can_Join_Selected_Buddy(void) // RA2: 0x00755EF0, whether the chosen buddy is in a lobby, or in a game channel the player may join
 {
 	if (g_SelectedBuddy.length() == 0) return(false);
@@ -12248,8 +12243,16 @@ bool __fastcall Find_Channel_By_Name(Wstring const & name, ArrayList<Channel> co
 	return(false);
 }
 
-int __fastcall Run_Online_Menu(bool first_time); // RA2: the definition is not exact yet
-#ifdef RA2_NON_MATCHING // not exact: 2594 bytes differ by position, 88 instruction lines in 37 hunks (stack offsets blind), ours 2,800 B of 2,687, no unbound references (lane O107 prep, 2026-11-28: the draft compiles with this guard open); before: 2594 of 2687 bytes differ against the image-derived bound 00759370 (ra2-decomp's matched Yuri's Revenge buddy menu c19f107 whole, with RA2's globals, event values, UI calls, lobby number and string sites: 97 of 101 calls before the jump table in order, up from 94; position score 2594, was 2579 with main's text and its two single-caller helpers written out, 2391 with the helpers, held on variation_candidates.csv)
+static inline void Reset_Wait_Event_At(int index) // RA2: clears one wait event (ra2-decomp's helper, Yuri's Revenge wonline.cpp; Robin's 1.001 text of the menu below calls it at the same three places)
+{
+	ResetEvent(g_WaitEventHandles[index]);
+}
+
+static inline void Set_Lobby_Number(Channel & channel) // RA2: remembers the number of this lobby channel (ra2-decomp's helper, Yuri's Revenge wonline.cpp, with RA2's lobby prefix; its twin of the menu below calls it in the lobby case)
+{
+	g_LobbyNumber = atol((char *)channel.name + strlen("Lob_33_"));
+}
+
 int __fastcall Run_Online_Menu(bool first_time) // RA2: 0x00759370, the buddy list screen run from the online menu: hosts a game, joins a buddy's lobby or game, or leaves; 1 when a game starts, 2 for a skirmish, 0 otherwise
 {
 	g_PlayingNetGame = false;
@@ -12272,7 +12275,7 @@ int __fastcall Run_Online_Menu(bool first_time) // RA2: 0x00759370, the buddy li
 			while ((event = WaitForMultipleObjects(EV_COUNT, g_WaitEventHandles, FALSE, 100)) == WAIT_TIMEOUT && !control.Is_Done()) {
 				WOL_Wait_Callback();
 			}
-			ResetEvent(g_WaitEventHandles[event]);
+			Reset_Wait_Event_At(event);
 			if (event == EV_ABORT) {
 				Close_Wait_Window(~0U);
 				OwnerDraw::End_Dialog(dialog);
@@ -12306,7 +12309,7 @@ int __fastcall Run_Online_Menu(bool first_time) // RA2: 0x00759370, the buddy li
 								WOL_Wait_Callback();
 							}
 						} while (event == WAIT_TIMEOUT && !g_JoinLobbyNow);
-						ResetEvent(g_WaitEventHandles[event]);
+						Reset_Wait_Event_At(event);
 						if (event == EV_ABORT) {
 							DebugString("EV_ABORT from Buddy List Host\n");
 							g_JoinLobbyNow = 1;
@@ -12362,7 +12365,7 @@ int __fastcall Run_Online_Menu(bool first_time) // RA2: 0x00759370, the buddy li
 							for (int j = 0; j < g_UserChannels.length(); j++) {
 								g_UserChannels.get(other, j);
 								if (stricmp((char *)other.name, (char *)channel.name) == 0) {
-									g_LobbyNumber = atol((char *)channel.name + strlen("Lob_33_"));
+									Set_Lobby_Number(channel);
 									g_HasJoinedLobby = false;
 									break;
 								}
@@ -12394,7 +12397,7 @@ int __fastcall Run_Online_Menu(bool first_time) // RA2: 0x00759370, the buddy li
 									while ((event = WaitForMultipleObjects(EV_COUNT, g_WaitEventHandles, FALSE, 20)) == WAIT_TIMEOUT && !g_JoinLobbyNow) {
 										WOL_Wait_Callback();
 									}
-									ResetEvent(g_WaitEventHandles[event]);
+									Reset_Wait_Event_At(event);
 									if (event == EV_ABORT) {
 										DebugString("EV_ABORT from Buddy List Guest\n");
 										g_JoinLobbyNow = 1;
@@ -12448,7 +12451,6 @@ int __fastcall Run_Online_Menu(bool first_time) // RA2: 0x00759370, the buddy li
 		}
 	}
 }
-#endif
 
 void __fastcall Set_Match_State(int state, int timeout, int result) // RA2: 0x00759DF0, sets the four values of the match state together (mischa85's name; ra2-decomp's twin, Yuri's Revenge 0x0079FC10, is an ordinary function too). No caller in this game: every caller, earlier and later in the file, expands it, and its out-of-line body stays here
 {

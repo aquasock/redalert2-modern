@@ -54,7 +54,7 @@
 // SYNTHETIC: GAMEMD 0x005D5AA0 SYMBOL
 // _$E41
 
-extern char const * DAT_007EED18;
+static char const * DAT_007EED18 = "MultiplayerDialogSettings";
 extern char DAT_00889F64[];
 
 bool __cdecl FUN_0077D940(void);
@@ -83,24 +83,6 @@ static int Game_Mode_Count(void)
 	return(Game_Modes().Count());
 }
 
-static inline bool Has_Section(CCINIClass * ini)
-{
-	if (ini == NULL) {
-		return(false);
-	}
-	return(ini->GetSection(DAT_007EED18) != NULL);
-}
-
-static inline CCINIClass * New_INI(void)
-{
-	return(new CCINIClass);
-}
-
-static inline bool Must_Ally_Without_Allies(bool must, bool allies)
-{
-	return(must && !allies);
-}
-
 // FUNCTION: GAMEMD 0x005D5B60
 MultiplayerGameMode::MultiplayerGameMode(WideWstring const & title, WideWstring const & tooltip, Wstring const & inifile, Wstring const & mapfilter, bool aiallowed, int modeindex) :
 	MPTeams(),
@@ -117,36 +99,22 @@ MultiplayerGameMode::MultiplayerGameMode(WideWstring const & title, WideWstring 
 	wolClanTourney = true;
 	AlliesAllowed = true;
 	MustAlly = false;
-	INI = New_INI();
-	{
-		CCFileClass file(INIFilename);
-		if (file.Is_Available(false)) {
-			INI->ReadCCFile(file, false, false);
-		}
-	}
-	if (Has_Section(INI)) {
+	FUN_005D67B0();
+	if (INI != NULL && INI->Is_Present(DAT_007EED18)) {
 		wolTourney = INI->Get_Bool(DAT_007EED18, "WonlineTournamentAllowed", wolTourney);
 		wolClanTourney = INI->Get_Bool(DAT_007EED18, "WonlineClanTournamentAllowed", wolClanTourney);
 		AlliesAllowed = INI->Get_Bool(DAT_007EED18, "AlliesAllowed", AlliesAllowed);
 		MustAlly = INI->Get_Bool(DAT_007EED18, "MustAlly", MustAlly);
-		if (Must_Ally_Without_Allies(MustAlly, AlliesAllowed)) {
+		if (MustAlly && !AlliesAllowed) {
 			MustAlly = false;
 		}
-	}
-}
-
-static inline void Delete_Teams(MultiplayerGameMode * mode)
-{
-	for (int i = 0; i < mode->MPTeams.Count(); i++) {
-		delete mode->MPTeams[i];
 	}
 }
 
 // FUNCTION: GAMEMD 0x005D5D20
 MultiplayerGameMode::~MultiplayerGameMode(void)
 {
-	Delete_Teams(this);
-	MPTeams.Clear();
+	FUN_005D6750();
 	delete INI;
 }
 
@@ -382,10 +350,7 @@ void MultiplayerGameMode::DrawTeamDropdown(HWND hwnd, DynamicVectorClass<MultiMi
 void MultiplayerGameMode::PopulateTeamDropdownForPlayer(HWND hwnd, int index)
 {
 	FUN_00623840(hwnd);
-	for (int i = 0; i < MPTeams.Count(); i++) {
-		delete MPTeams[i];
-	}
-	MPTeams.Clear();
+	FUN_005D6750();
 	CreateMPTeams(&MPTeams);
 	if (index >= 0 && index < Session.Players.Count()) {
 		int slot = Session.Players[index]->Slot.SpectatorFlag;
@@ -404,10 +369,7 @@ void MultiplayerGameMode::PopulateTeamDropdownForPlayer(HWND hwnd, int index)
 MultiplayerTeam * MultiplayerGameMode::FUN_005D6620(int index)
 {
 	if (MPTeams.Count() < 3) {
-		for (int i = 0; i < MPTeams.Count(); i++) {
-			delete MPTeams[i];
-		}
-		MPTeams.Clear();
+		FUN_005D6750();
 		CreateMPTeams(&MPTeams);
 	}
 	for (int i = 0; i < MPTeams.Count(); i++) {
@@ -454,7 +416,7 @@ bool MultiplayerGameMode::vt_entry_1C(unsigned a)
 CCINIClass * MultiplayerGameMode::FUN_005D67B0(void)
 {
 	if (INI == NULL) {
-		INI = New_INI();
+		INI = new CCINIClass;
 		CCFileClass file(INIFilename);
 		if (file.Is_Available(false)) {
 			INI->ReadCCFile(file, false, false);
@@ -603,7 +565,7 @@ static inline void Player_Owner_Mask(int & mask)
 }
 
 // FUNCTION: GAMEMD 0x005D6D80
-bool MultiplayerGameMode::FUN_005D6D80(void)
+bool MultiplayerGameMode::Create_Starting_Objects(void)
 {
 	int credits = 0;
 	int amount;

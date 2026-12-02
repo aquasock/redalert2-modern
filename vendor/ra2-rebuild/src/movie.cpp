@@ -251,3 +251,5 @@ void Movie_Audio_Suspend(void)
 		MovieAudioSuspended = true;
 	}
 }
+
+bool MovieAudioSuspended;

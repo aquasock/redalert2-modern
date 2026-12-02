@@ -3,8 +3,6 @@
 // Copyright 2025 Electronic Arts Inc.; 2026 OpenTS contributors
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
-#define NDEBUG
-
 #include "always.h"
 #include "init.h"
 #include "_bench.h"
@@ -764,7 +762,7 @@ BOOL CALLBACK FUN_0052D790(HWND window, UINT message, WPARAM wparam, LPARAM lpar
 extern int DAT_00825C80;
 
 // FUNCTION: GAMEMD 0x0052D870
-BOOL CALLBACK FUN_0052D870(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
+BOOL CALLBACK Movie_List_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
 	bool changed = false;
 	HWND list = GetDlgItem(window, 0x744);
@@ -777,7 +775,7 @@ BOOL CALLBACK FUN_0052D870(HWND window, UINT message, WPARAM wparam, LPARAM lpar
 	switch (message) {
 		case 0x497:
 			if (list) {
-				Options.FUN_005FC000(list);
+				Options.Fill_Movie_List(list);
 				if (SendMessage(list, LB_SETCURSEL, DAT_00825C80, 0) == -1) {
 					SendMessage(list, LB_SETCURSEL, 0, 0);
 				}
@@ -902,7 +900,7 @@ static CampaignType Choose_Campaign(void)
 	}
 
 	FUN_0072D9A0();
-	DAT_00A8F300.FUN_00405BE0();
+	DAT_00A8F300.Init();
 	DAT_00A8F7A0 = 0;
 	DAT_00A8F7A8 = 0;
 	HWND dialog = UI::BeginDialog(0x94, Campaign_Choice_Dialog_Proc, 0);
@@ -1096,7 +1094,7 @@ restart:
 					break;
 
 				case 14: {
-					MovieUnlockableInfo * movie = (MovieUnlockableInfo *)FUN_0060D380(0x129, FUN_0052D870, true);
+					MovieUnlockableInfo * movie = (MovieUnlockableInfo *)FUN_0060D380(0x129, Movie_List_Dialog_Proc, true);
 					if (movie != (MovieUnlockableInfo *)-1 && movie != NULL) {
 						if (CD().Force_Available((DiskID)movie->DiskRequired)) {
 							Play_Movie(movie->Filename, THEME_NONE, 1, 1, 1, 0);
@@ -2414,13 +2412,13 @@ void FUN_005312A0(void)
 	textpt.X = 0;
 	textpt.Y = bounds.Height - 40;
 	if (font) {
-		textpt.X = bounds.Width - font->FUN_00433ED0(text, 0) - 10;
+		textpt.X = bounds.Width - font->String_Pixel_Width(text, 0) - 10;
 	}
 	Fancy_Text_Print_Wide(text, HiddenSurface, &bounds, &textpt, 0xFFFF, 0, (TextPrintType)0x16);
 
 	text = StringTable::LoadString("GUI:WWBrand", NULL, "D:\\ra2mdpost\\Init.CPP", 0x134D);
 	if (font) {
-		textpt.X = bounds.Width - font->FUN_00433ED0(text, 0) - 10;
+		textpt.X = bounds.Width - font->String_Pixel_Width(text, 0) - 10;
 		textpt.Y = textpt.Y + font->field_1C + 3;
 	}
 	Fancy_Text_Print_Wide(text, HiddenSurface, &bounds, &textpt, 0xFFFF, 0, (TextPrintType)0x16);
@@ -2753,13 +2751,13 @@ void FUN_00730F30(void);
 void FUN_00730FE0(void);
 void FUN_007315A0(void);
 void FUN_007318F0(void);
-void FUN_00731A10(void);
+void Delete_Command(void);
 void FUN_00731A30(void);
 void __fastcall FUN_00731A50(bool flag);
 void __fastcall FUN_00731A70(bool flag);
 void __fastcall FUN_00732280(bool flag);
-void FUN_00732CA0(void);
-void FUN_00732CC0(void);
+void Type_Select_Key_Down(void);
+void Type_Select_Key_Up(void);
 void __fastcall FUN_00733380(bool redraw);
 void __fastcall FUN_007336C0(bool redraw);
 void FUN_00734120(void);
@@ -3235,9 +3233,9 @@ class TypeSelectCommandClass : public CommandClass
 		virtual void Execute(int key) const
 		{
 			if (key & WWKEY_RLS_BIT) {
-				FUN_00732CC0();
+				Type_Select_Key_Up();
 			} else {
-				FUN_00732CA0();
+				Type_Select_Key_Down();
 			}
 		}
 };
@@ -4164,7 +4162,7 @@ class DeleteCommandClass : public CommandClass
 		}
 		virtual void Execute(int key) const
 		{
-			FUN_00731A10();
+			Delete_Command();
 		}
 };
 
@@ -4951,7 +4949,7 @@ ObjectClass * __fastcall Best_Selected_Object(Cell const * cell, ObjectClass con
 }
 
 // FUNCTION: GAMEMD 0x005355C0
-ThemeType FUN_005355C0(void)
+ThemeType Fetch_Main_Menu_Theme(void)
 {
 	return(Theme.From_Name("INTRO"));
 }
@@ -4965,7 +4963,7 @@ extern IDirectDraw * DAT_008A0094;
 int DAT_00825C8C = -1;
 int FUN_004E6190(void);
 int FUN_005CAFC0(void);
-char const * FUN_004E62B0(void);
+char const * Get_CPU_Type_Name(void);
 
 // FUNCTION: GAMEMD 0x005355D0
 int FUN_005355D0(void)
@@ -5001,8 +4999,8 @@ int FUN_005355D0(void)
 				cpu_rating = 1;
 				break;
 		}
-		FUN_004068E0("Profile: CPU:%d (%dMhz %s)\n", cpu_rating, mhz, FUN_004E62B0());
-		sprintf(DAT_00A8F314, "CPU: %d Mhz %s", mhz, FUN_004E62B0());
+		FUN_004068E0("Profile: CPU:%d (%dMhz %s)\n", cpu_rating, mhz, Get_CPU_Type_Name());
+		sprintf(DAT_00A8F314, "CPU: %d Mhz %s", mhz, Get_CPU_Type_Name());
 
 		MEMORYSTATUS memory;
 		memory.dwLength = sizeof(memory);

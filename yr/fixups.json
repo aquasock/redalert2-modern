@@ -498,6 +498,18 @@
   },
   {
    "file": "src/ownrdraw.cpp",
+   "old": "\t\t\t\t\t\t\tOwnerDraw::WideToCharString(buffer, data->text, wparam);\n\t\t\t\t\t\t\tif (wparam > 0) {\n",
+   "new": "\t\t\t\t\t\t\tOwnerDraw::WideToCharString(buffer, data->text, wparam - 1);   // NATIVE: gamemd.exe passes wparam and writes one byte past the buffer\n\t\t\t\t\t\t\tif (wparam > 0) {\n",
+   "why": "Lane P90 (re-pin to 5d9f1c00): OwnerDraw::DefaultHandler (0x00610CA0) is matched upstream and the port's draft (glue/ownrdraw_native.inc, lane Y3) is retired; its message 0x4B5 change is carried here: gamemd.exe converts wparam characters into a wparam-byte buffer and its terminator then lands one byte past the end; natively the conversion stops one short, and the terminator below is written as before."
+  },
+  {
+   "file": "src/ownrdraw.cpp",
+   "old": "\t\t\t\t\t\tdata->animState = 3;\n\t\t\t\t\t}\n",
+   "new": "\t\t\t\t\t\tdata->animState = 3;\n\t\t\t\t\t\tUpdateWindow(window);   // NATIVE (as the RA2 tree's draft, Scout1209 r15): see the row\n\t\t\t\t\t}\n",
+   "why": "Lane P90 (re-pin to 5d9f1c00): carried from the retired DefaultHandler draft (lane Y3, glue/ownrdraw_native.inc), as the RA2 port's draft does (Scout1209 r15): when the dialog's slide-in starts, its final update is painted at once, children included, so the copy to the screen that follows shows the strip with them (the port paints a window only when asked)."
+  },
+  {
+   "file": "src/ownrdraw.cpp",
    "old": "int __cdecl (FUN_0072[B-D][0-9A-F]{3})\\(void\\);",
    "regex": true,
    "new": "intptr_t __cdecl \\1(void);",
@@ -587,7 +599,7 @@
   {
    "file": "src/map.cpp",
    "append": "map_zones_native.inc",
-   "why": "MapClass's zone and pathfinding functions, Place_Down/Pick_Up, threat, bridge repair and fog tests, unmatched in the YR tree; TibSun's text, adopted with attribution (lane Y3)."
+   "why": "MapClass's zone and pathfinding functions, Place_Down/Pick_Up, threat, bridge repair and fog tests, unmatched in the YR tree; TibSun's text, adopted with attribution (lane Y3). (Is_Same_Cell_Zone retired by lane P90: matched upstream at 5d9f1c00.)"
   },
   {
    "file": "src/palette.cpp",
@@ -632,19 +644,9 @@
    "why": "The score screen sorts its table of score pointers with an element size of 4 (a 32-bit pointer); natively a pointer is 8 bytes, so the size is the element's (lane Y4)."
   },
   {
-   "file": "src/xsurface.cpp",
-   "append": "xsurface_native.inc",
-   "why": "XSurface::Draw_Ellipse is unmatched in the YR tree; Red Alert 2's draft of its twin (lane N3). (Plot_Line, lane Y4's TibSun text, retired by lane P81: matched upstream at cb43f59e.)"
-  },
-  {
    "file": "src/building.cpp",
    "append": "building_native.inc",
    "why": "BuildingClass::ForceCreate is unmatched in the YR tree; written from gamemd.exe (lane N3). (Exit_Object, lane Y4's TibSun text with P61/P74's fixes, retired by lane P81: matched upstream at cb43f59e.)"
-  },
-  {
-   "file": "src/walk.cpp",
-   "append": "walk_native.inc",
-   "why": "WalkLocomotionClass::Movement_AI is unmatched in the YR tree; TibSun's text (lane Y4)."
   },
   {
    "file": "src/foot.cpp",
@@ -669,7 +671,7 @@
   {
    "file": "src/cell.cpp",
    "append": "cell_native.inc",
-   "why": "CellClass functions unmatched in the YR tree; TibSun's text as native drafts (lane Y3)."
+   "why": "CellClass functions unmatched in the YR tree; TibSun's text as native drafts (lane Y3). (Closest_Free_Spot retired by lane P90: matched upstream at 5d9f1c00.)"
   },
   {
    "file": "src/taction.cpp",
@@ -679,7 +681,19 @@
   {
    "file": "src/tactical.cpp",
    "append": "tactical_native.inc",
-   "why": "Tactical functions unmatched in the YR tree; TibSun's text adjusted to gamemd.exe as native drafts (lane Y3)."
+   "why": "Tactical functions unmatched in the YR tree; TibSun's text adjusted to gamemd.exe as native drafts (lane Y3). (Tactical::Render retired by lane P90: matched upstream at 5d9f1c00; the file keeps the harness's render counters.)"
+  },
+  {
+   "file": "src/tactical.cpp",
+   "old": "\t\t\t\t\t((FootClass *)techno)->FUN_004DC340();\n",
+   "new": "\t\t\t\t\t((FootClass *)techno)->FUN_004DC340();\n\t\t\t\t\t{ extern int Yr_Render_Intent_Draws; Yr_Render_Intent_Draws++; }   // NATIVE (lane P74): glue/tactical_native.inc\n",
+   "why": "Lane P90 (re-pin to 5d9f1c00): Tactical::Render (0x006D3D10) is matched upstream and the port's draft is retired; the harness's `rendercounts` (lane P74, yr/tests/yr_render_steps.py) counted the Psychic Sensor intent lines the draft drew, so upstream's text counts them. Counting only."
+  },
+  {
+   "file": "src/tactical.cpp",
+   "old": "\t\t\t\t\ttechno->FUN_00705860(start, end);\n",
+   "new": "\t\t\t\t\ttechno->FUN_00705860(start, end);\n\t\t\t\t\t{ extern int Yr_Render_Laser_Draws; Yr_Render_Laser_Draws++; }   // NATIVE (lane P74): glue/tactical_native.inc\n",
+   "why": "Lane P90 (re-pin to 5d9f1c00): as the row above, the airstrike designator's laser onto a painted building. Counting only."
   },
   {
    "file": "src/abuffer.cpp",
@@ -755,8 +769,10 @@
   },
   {
    "file": "src/isotype.cpp",
-   "append": "isotype_native.inc",
-   "why": "IsometricTileTypeClass::Draw_Tile is unmatched in the YR tree; the RA2 tree's native draft of its twin with YR names (lane Y3)."
+   "regex": true,
+   "old": "\\(unsigned int\\)(IsoDrawData\\.(?:Depth|Alpha)Ptr\\b)",
+   "new": "(uintptr_t)\\1",
+   "why": "Lane P90 (re-pin to 5d9f1c00): IsometricTileTypeClass::Draw_Tile (0x00547CF0) is matched upstream, so the port's draft (lane Y3, glue/isotype_native.inc, the RA2 tree's draft with its pointer-width changes) is retired. Upstream's text tests the depth and alpha rings' ends and wraps through (unsigned int)IsoDrawData.DepthPtr / AlphaPtr, which natively cut the pointers to 32 bits (RA2's lanes P2/P7 found the same in its twin: the first frame's faults and the depth writes past the buffer); the same casts at pointer width (ABuffer/ZBuffer take uintptr_t natively, rows above)."
   },
   {
    "file": "src/blowfish.cpp",
@@ -1306,11 +1322,6 @@
    "why": "gamemd.exe's table at 0x00823FD4 holds 4 pointers followed by the strings they point to (TXT_WORST_CONNECTION .. TXT_BEST_CONNECTION). Declared without a bound, yr_data.py gave it the extent to the next known global and loaded those strings as pointer slots too, so the elements pointing at the strings reached the converted (doubled) pointer storage instead of the text: the network options' connection label. The bound is the table's own (lane Y15)."
   },
   {
-   "file": "src/dsurface.cpp",
-   "append": "dsurface_native.inc",
-   "why": "Unmatched routines on play paths, drafted from gamemd.exe and Red Alert 2's text (lane Y15)."
-  },
-  {
    "file": "src/init.cpp",
    "old": "qsort(DAT_00B0E840, DAT_00B0E844, 8, FUN_0041C610);",
    "new": "qsort(DAT_00B0E840, DAT_00B0E844, sizeof(TargetEntryStruct), FUN_0041C610);\t// NATIVE (lane Y15): the entry's native size",
@@ -1359,7 +1370,7 @@
   {
    "file": "src/mapgen.cpp",
    "append": "mapgen_native.inc",
-   "why": "lane N8: the random map generator (MapGeneratorClass::Generate_Random_Map and the generator functions only it reaches: Load_Settings, Create_Tiberium, Place_Waterfall, Grow_Water_Region, Generate_Rural_Roads, MapRegionClass::Create_Region_From_Cell, Split_Region, Build_North_Ramp, the start points 0x00594B50) is unmatched in the YR tree and was a link-closure trap: the skirmish Choose Map dialog's Create Random Map stopped the game. NON-EXACT stand-ins from gamemd.exe's instructions in the shape of Red Alert 2's twins, appended to the unit (they use its static helpers)."
+   "why": "lane N8: the random map generator (MapGeneratorClass::Generate_Random_Map and the generator functions only it reaches: Load_Settings, Create_Tiberium, Place_Waterfall, Grow_Water_Region, Generate_Rural_Roads, MapRegionClass::Create_Region_From_Cell, Split_Region, Build_North_Ramp, the start points 0x00594B50) is unmatched in the YR tree and was a link-closure trap: the skirmish Choose Map dialog's Create Random Map stopped the game. NON-EXACT stand-ins from gamemd.exe's instructions in the shape of Red Alert 2's twins, appended to the unit (they use its static helpers). (Split_Region and Load_Settings retired by lane P90: matched upstream at 5d9f1c00.)"
   },
   {
    "file": "src/init.cpp",

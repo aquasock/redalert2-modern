@@ -597,7 +597,7 @@ bool TechnoTypeClass::Is_Two_Shooter(void) const
 	return(false);
 }
 
-int __fastcall FUN_00626DA0(void);
+int __fastcall Palette_Scheme_Count(void);
 void __cdecl FUN_004068E0(char const * format, ...);
 void Exit_Process(int);
 bool FUN_00717AE0(VoxelLibrary * library);
@@ -635,8 +635,8 @@ bool TechnoTypeClass::Read_INI(CCINIClass & ini)
 		WalkRate = ini.Get_Int(Name(), "WalkRate", WalkRate);
 		IdleRate = ini.Get_Int(IniName, "IdleRate", IdleRate);
 		IsMoveToShroud = ini.Get_Bool(Name(), "MoveToShroud", IsMoveToShroud);
-		IsTrain = ini.Get_Bool(IniName, "IsTrain", IsTrain);
-		IsDoubleOwned = ini.Get_Bool(IniName, "DoubleOwned", IsDoubleOwned);
+		IsTrain = ini.Get_Bool(Name(), "IsTrain", IsTrain);
+		IsDoubleOwned = ini.Get_Bool(Name(), "DoubleOwned", IsDoubleOwned);
 		ThreatRange = ini.Get_Lepton(IniName, "GuardRange", ThreatRange);
 		IsExploding = ini.Get_Bool(IniName, "Explodes", IsExploding);
 		DeathWeapon = TGet_Class(ini, IniName, "DeathWeapon", DeathWeapon);
@@ -673,10 +673,7 @@ bool TechnoTypeClass::Read_INI(CCINIClass & ini)
 
 		DebrisTypes = TGet_TypeList<VoxelAnimTypeClass>(ini, IniName, "DebrisTypes", DebrisTypes);
 		DebrisMaximums = ini.Get_IntList(IniName, "DebrisMaximums", DebrisMaximums);
-		{
-			TypeList<AnimTypeClass const *> const & parsed = TGet_TypeList<AnimTypeClass>(ini, IniName, "DebrisAnims", DebrisAnims);
-			DebrisAnims = parsed;
-		}
+		DebrisAnims = TGet_TypeList<AnimTypeClass>(ini, IniName, "DebrisAnims", DebrisAnims);
 
 		HasTurretTooltips = ini.Get_Bool(IniName, "HasTurretTooltips", HasTurretTooltips);
 		TurretCount = ini.Get_Int(IniName, "TurretCount", TurretCount);
@@ -987,7 +984,7 @@ bool TechnoTypeClass::Read_INI(CCINIClass & ini)
 		}
 		ArtINI.Get_String(GraphicName, "Palette", "", PaletteFile, sizeof(PaletteFile));
 		FUN_00717820();
-		if (FUN_00626DA0() > 1) {
+		if (Palette_Scheme_Count() > 1) {
 			FUN_004068E0("You have violated the limit of having only one extra building palette.\n");
 			Exit_Process(-1);
 		}
@@ -1471,13 +1468,13 @@ bool TechnoTypeClass::HasMultipleTurrets(void) const
 }
 
 // FUNCTION: GAMEMD 0x00717890
-void TechnoTypeClass::FUN_00717890(int index, int weapon)
+void TechnoTypeClass::Set_Turret_Weapon(int index, int weapon)
 {
 	TurretWeapon[weapon] = index;
 }
 
 // FUNCTION: GAMEMD 0x007178B0
-int TechnoTypeClass::FUN_007178B0(int weapon) const
+int TechnoTypeClass::Get_Turret_Weapon(int weapon) const
 {
 	return(TurretWeapon[weapon]);
 }

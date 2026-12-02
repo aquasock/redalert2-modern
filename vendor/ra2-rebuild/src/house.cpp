@@ -10661,3 +10661,5 @@ int DynamicVectorClass<DiscreteDistributionClass<BuildingTypeClass>::DIST_OBJ>::
 	}
 	return(-1);
 }
+
+bool ThumbWasActive = true;

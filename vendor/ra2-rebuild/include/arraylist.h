@@ -131,10 +131,10 @@ template <class T>
 char ArrayList<T>::setSize(int newsize, T& filler)
 {
 	int oldEntries = Entries_;
-	Entries_ = newsize;
-
-	if (newsize < 0)
+	if (newsize < 0) // RA2: tested before the size is stored, as gibbo101/ra2-decomp's include/arraylist.h has it (TibSun stores it first)
 		return(false);
+
+	Entries_ = newsize;
 
 	while (newsize > Slots_)
 		growVector();

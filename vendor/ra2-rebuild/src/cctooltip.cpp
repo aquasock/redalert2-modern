@@ -23,11 +23,11 @@
 #include "goptions.h"
 #include "scheme.h"
 #include "wwfont.h"
-#include "bitfont.h" // RA2: text is drawn with BitFont
 #include "bittext.h" // RA2: and BitText
 
 
 #include "color.hh"
+#include "bitfont.h" // RA2: text is drawn with BitFont; include order from ra2-decomp cctooltip.cpp
 #include "globals.h"
 
 

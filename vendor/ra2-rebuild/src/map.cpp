@@ -116,7 +116,6 @@ static inline bool Is_Occupy_Offset(Point2D const & offset) // RA2: an offset is
 {
 	return(offset.X != 0xFFFF || offset.Y != 0xFFFF);
 }
-bool __fastcall Is_Bridge_Span_End(int tile, int kind, CellClass const * cell); // RA2: 0x556B30, defined after its first caller
 
 Cell const MapClass::RadiusOffset[] = {
 	/* 0  */	Cell(0,0),
@@ -306,16 +305,6 @@ double Random_Fraction(void);
 
 
 
-/*
- * Enum for bridge middle tile offsets.
- */
-enum {
-	BRIDGE_MIDDLE_OK,
-	BRIDGE_MIDDLE_DAMAGED_1, /// damaged, connected one way
-	BRIDGE_MIDDLE_DAMAGED_2, /// damaged, connected the other way
-	BRIDGE_MIDDLE_DAMAGED_3, /// damaged, connected both ways
-	BRIDGE_MIDDLE_DESTROYED
-};
 
 
 
@@ -324,15 +313,6 @@ enum {
 
 
 
-
-
-/// <summary>
-/// RA2
-/// </summary>
-static inline void Destroy_Bridge_At(Cell const & cell)
-{
-	Map[cell].Destroy_Bridge();
-}
 
 
 
@@ -413,19 +393,6 @@ static inline unsigned short Cell_Subzone(MapClass * map, Cell const & cell, int
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
 /// <summary>
 /// RA2
 /// </summary>
@@ -433,6 +400,19 @@ static inline Cell Bridge_Start_Cell(Cell const & cell, FacingType facing)
 {
 	return(Adjacent_Cell(cell, facing));
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -1066,33 +1046,25 @@ void MapClass::Init_Cells(void)
  * HISTORY:                                                                                    *
  *   05/14/1994 JLB : Created.                                                                 *
  *=============================================================================================*/
-#ifdef RA2_NON_MATCHING // not exact: 590 bytes differ by position, 29 instruction lines in 12 hunks (stack offsets blind), ours 5,335 B of 5,335, no unbound references (lane O107 prep, 2026-11-28: the draft compiles with this guard open); before: 590 bytes differ against the image-derived bound 005484e0 (5,335 body bytes, 9 padding; ours 5,335 B, 1,411 instructions as the image, four hunks) (lane F76, 2026-11-26: RobinDigitalPro/ra2-1001-decomp 7e84ed4 src/m85/src/map.cpp (its BB2 study) in this tree's names: the saved cells indexed, the shift in its own Cell, freshcalled set ahead of the restore block, the buffer freed through cells, the tube ends through a nested inline (the image's two operator+= calls), the object loop on its own counter; not evidenced and kept only as the best score: cellcount cleared inside the block (TibSun and ra2-decomp clear it at its declaration, which gives the image's store ahead of the branch and its test esi, esi but keeps operator new's result in a register and exchanges ebp and edi from the top, 4,816 B), the two named references. Left: the cellcount store one place late with cmp esi, edi for the image's test; one short bit copy (load, xor in place) at IsCursorHere +0x12C in the restore copy where the image has it at bit 16 of +0x140. Read: the short form is not a count (referenced probes 1 to 62 at the top, 1 to 12 between the copies and inside the restore loop leave it); it moves with the variables the two copies and the bridge loop read through (bridge loop on cptr: bit 11, IsBridgeEastWest, of the save copy; no reference in the restore copy: none, 1,739 B by position, 2 B longer). With the guard open Zone_Reset 0x54EBD0 (count_watch) is exact only with 9 to 19 more referenced locals here, and Close_Object's guard symbol is renumbered (binding only). Was 3,665: 2026-11-22 lane O30, no header form evidenced for either lead; lane O27 main's offset and tube locals; lane O19 TibSun cells and cells_base kept apart; was 3842)
-static inline void Shift_Tube(TubeClass * tube, Cell const & offset) // RA2: RobinDigitalPro/ra2-1001-decomp's inferred helper: the image loads Tubes[i] once and calls TPoint2D<short>::operator+= 0x56AA20 for both ends
-{
-	tube->Enter += offset;
-	tube->Exit += offset;
-}
-
-
-void MapClass::Set_Map_Dimensions(Rect const & rect, bool reset_cells, int cell_height, bool refresh_map)
+void MapClass::Set_Map_Dimensions(Rect const & rect, bool reset_cells, int cell_height, bool refresh_map) // RA2: 0x005484E0; ra2-decomp's matched text of its twin (Yuri's Revenge 0x00565C10, dk8827's 655045e2, recorded in 1ca278c7) in this tree's names, less the twin's Yuri's Revenge Houses loop; the bridge test as the TibSun archive writes it (the twin's reversed !Is_Overlay_Bridge() arms take the Coord constructor out of line here); TubeClass::Shift as the twin's include/tube.h defines it; [compiler-local] (lane O149): four loops on their own counters and every In_Radar test held in a named bool (the twin text alone has one bit copy of the restore copy in the long form, 1,722 B by position, and turns Zone_Reset)
 {
 	int i = 0;
 
 	int w = PlayRect.Width;
-	int h;
 	CellClass *cptr;
 	CellClass *cells = NULL;
 	CellClass *cells_base = NULL;
-	h = 2 * Map.PlayRect.Height + 8;
+	int h = 2 * Map.PlayRect.Height + 8;
 
 	Cell cell(CELL_NONE);
 
-	for (int object_index = 0; object_index < Objects.Count(); object_index++) {
-		Objects[object_index]->Mark(MARK_UP);
+	for (i = 0; i < Objects.Count(); i++) {
+		Objects[i]->Mark(MARK_UP);
 	}
 
 	for (i = 0; i < Array.Length(); i++) {
-		if (!In_Radar(Cell(i % MAP_CELL_W, i / MAP_CELL_H))) {
+		bool inside = In_Radar(Cell(i % MAP_CELL_W, i / MAP_CELL_H));
+		if (!inside) { // RA2: [compiler-local] every In_Radar test of this function is held in a named bool
 			CellClass *c = Array[i];
 			if (c != NULL) {
 				c->Height = cell_height;
@@ -1100,18 +1072,16 @@ void MapClass::Set_Map_Dimensions(Rect const & rect, bool reset_cells, int cell_
 		}
 	}
 
-	int cellcount;
+	int cellcount = 0;
 
 	if (!reset_cells) {
-		cellcount = 0;
-		cells = (CellClass *) new char[sizeof(CellClass) * w * h];//new CellClass[w * h];
+		cells = (CellClass *) new char[sizeof(CellClass) * w * h];
 		cells_base = cells;
 		Reset_Iterator();
 		cptr = Iterate();
-		cell = cptr->Fetch_CellID();
+		cell = cptr->CellID;
 		while (cptr != NULL) {
-			CellClass const & source = *cptr;
-			cells[cellcount] = source;
+			cells[cellcount] = *cptr;
 			cells[cellcount].BridgeDeckCell = NULL;
 			cells[cellcount].UnusedCell = NULL;
 			cptr = Iterate();
@@ -1139,15 +1109,15 @@ void MapClass::Set_Map_Dimensions(Rect const & rect, bool reset_cells, int cell_
 	for (int y = 0; y < 2 * MapRect.Height + 2; y++) {
 		for (int x = 0; x < MapRect.Width + 2; x++) {
 			Cell cell(x, y);
-			if (In_Radar(cell)) {
+			bool inside = In_Radar(cell);
+			if (inside) { // RA2: [compiler-local] as every In_Radar test here
 				int idx = (MAP_CELL_H * y) + x;
-				CellClass *c = Array[idx];
-				if (c == NULL) {
+				if (Array[idx] == NULL) {
 					CellClass *cc = new CellClass;
 					cc->Set_CellID(cell);
 					Array[idx] = cc;
 				} else {
-					c = new(c) CellClass;
+					CellClass *c = new(Array[idx]) CellClass;
 					c->Set_CellID(cell);
 				}
 				Array[idx]->Height = cell_height;
@@ -1156,27 +1126,24 @@ void MapClass::Set_Map_Dimensions(Rect const & rect, bool reset_cells, int cell_
 	}
 
 	bool freshcalled = false;
-
 	if (!reset_cells) {
 		Reset_Iterator();
-		Cell icell(Iterate()->Fetch_CellID());
-		Cell cellpos = Cell(rect.Y + rect.X, rect.Y - rect.X);
-		Cell offset = (icell - cell) - cellpos;
+		Cell icell = Iterate()->Fetch_CellID();
+		Cell offset = Cell((icell - cell) - Cell(rect.Y + rect.X, rect.Y - rect.X));
 
-		for (i = 0; i < cellcount; i++) {
-			CellClass * saved = cells_base + i;
-			Cell scell = saved->Fetch_CellID();
-			Cell shifted = scell + offset;
-			cptr = saved;
+		for (int j = 0; j < cellcount; j++) {
+			CellClass & saved = cells_base[j];
+			Cell scell = saved.Fetch_CellID();
+			Cell shifted = Cell(scell + offset);
 
 			CellClass *c = &(*this)[shifted];
 
 			Cell dcell = c->Fetch_CellID();
 			if (c != NULL) {
-				CellClass const & from = *cptr; // RA2: a named reference (not evidenced; without it the restore copy has no short bit copy at all)
-				*c = from;
+				*c = saved;
 				c->Set_CellID(dcell);
 			}
+
 		}
 
 		Reset_Iterator();
@@ -1210,14 +1177,15 @@ void MapClass::Set_Map_Dimensions(Rect const & rect, bool reset_cells, int cell_
 			}
 		}
 
-		for (i = 0; i < Tubes.Count(); i++) {
-			Shift_Tube(Tubes[i], offset);
+		for (int tube_index = 0; tube_index < Tubes.Count(); tube_index++) { // RA2: [compiler-local] its own counter: the fewest loops of the restore block on their own counters that give the image's code, first in file order (lane O149)
+			TubeClass * tube = Tubes[tube_index];
+			tube->Shift(offset);
 		}
 
 		Coord coord = Coord(offset, 0) - Coord(CELL_LEPTON_W / 2, CELL_LEPTON_H / 2, 0);
 
-		for (i = 0; i < Objects.Count(); i++) {
-			ObjectClass *obj = Objects[i];
+		for (int object_index = 0; object_index < Objects.Count(); object_index++) { // RA2: [compiler-local] its own counter, as above
+			ObjectClass * obj = Objects[object_index];
 			if (obj->RTTI != RTTI_ANIM) {
 				obj->Set_Coord(obj->Get_Coord() + coord);
 			}
@@ -1232,16 +1200,17 @@ void MapClass::Set_Map_Dimensions(Rect const & rect, bool reset_cells, int cell_
 
 		ScenarioInit++;
 
-		for (i = 0; i < Objects.Count(); i++) {
-			if (Objects[i]->RTTI != RTTI_PARTICLESYSTEM || ((ParticleSystemClass *)Objects[i])->Class->Behaves_Like() != PSYS_BEHAVIOR_GAS) {
-				Cell cell = Objects[i]->PositionCell;
-				const Cell *list = Objects[i]->Occupy_List();
+		for (int occupy_index = 0; occupy_index < Objects.Count(); occupy_index++) { // RA2: [compiler-local] its own counter, as above
+			if (Objects[occupy_index]->RTTI != RTTI_PARTICLESYSTEM || ((ParticleSystemClass *)Objects[occupy_index])->Class->Behaves_Like() != PSYS_BEHAVIOR_GAS) {
+				Cell cell = Objects[occupy_index]->PositionCell;
+				const Cell * list = Objects[occupy_index]->Occupy_List();
 				while (*list != REFRESH_EOL) {
 					Cell ncell = cell + *list;
-					if (!In_Radar(ncell)) {
-						Objects[i]->Limbo();
-						delete Objects[i];
-						i--;
+					bool inside = In_Radar(ncell);
+					if (!inside) { // RA2: [compiler-local] as every In_Radar test here
+						Objects[occupy_index]->Limbo();
+						delete Objects[occupy_index];
+						occupy_index--;
 						break;
 					}
 					list++;
@@ -1255,7 +1224,8 @@ void MapClass::Set_Map_Dimensions(Rect const & rect, bool reset_cells, int cell_
 			CellClass *c1 = Array[i];
 			CellClass **c2 = &Array[i];
 			if (c1 != NULL) {
-				if (!In_Radar(Cell(i % MAP_CELL_W, i / MAP_CELL_H))) {
+				bool inside = In_Radar(Cell(i % MAP_CELL_W, i / MAP_CELL_H));
+				if (!inside) { // RA2: [compiler-local] as every In_Radar test here
 					*c2 = NULL;
 					delete c1;
 				}
@@ -1263,17 +1233,17 @@ void MapClass::Set_Map_Dimensions(Rect const & rect, bool reset_cells, int cell_
 		}
 
 		Reset_Iterator();
-		CellClass * iter = Iterate(); // RA2: its own pointer (not evidenced; on cptr the short bit copy moves into the save loop)
-		while (iter) {
-			if (iter->IsBridgeDeck && iter->BridgeDeckCell == NULL) {
-				FacingType facing = iter->IsBridgeEastWest ? FACING_N : FACING_E;
-				if (iter->Overlay == OVERLAY_BRIDGE1 || iter->Overlay == OVERLAY_BRIDGE2) {
-					iter->Set_Under_Bridge(facing);
+		cptr = Iterate();
+		while (cptr != NULL) {
+			if (cptr->IsBridgeDeck && cptr->BridgeDeckCell == NULL) {
+				FacingType facing = cptr->IsBridgeEastWest ? FACING_N : FACING_E;
+				if (cptr->Overlay == OVERLAY_BRIDGE1 || cptr->Overlay == OVERLAY_BRIDGE2) { // RA2: the TibSun archive's test (map.cpp:707); the twin's !cptr->Is_Overlay_Bridge() with the arms reversed is other code here
+					cptr->Set_Under_Bridge(facing);
 				} else {
-					iter->Set_Under_Rail_Bridge(facing);
+					cptr->Set_Under_Rail_Bridge(facing);
 				}
 			}
-			iter = Iterate();
+			cptr = Iterate();
 		}
 
 		if (refresh_map) {
@@ -1281,11 +1251,12 @@ void MapClass::Set_Map_Dimensions(Rect const & rect, bool reset_cells, int cell_
 			freshcalled = true;
 		}
 
-		for (i = 0; i < Objects.Count(); i++) {
-			Objects[i]->Mark(MARK_DOWN);
+		for (int mark_index = 0; mark_index < Objects.Count(); mark_index++) { // RA2: [compiler-local] its own counter, as above
+			Objects[mark_index]->Mark(MARK_DOWN);
 		}
 
 		Map.Flag_To_Redraw(GS_REDRAW_ALL);
+
 	}
 
 	if (!freshcalled && refresh_map) {
@@ -1293,9 +1264,8 @@ void MapClass::Set_Map_Dimensions(Rect const & rect, bool reset_cells, int cell_
 	}
 
 	new(&BlubCell) CellClass;
-	delete (void *)cells; /// operator delete is called directly here.
+	operator delete(cells);
 }
-#endif
 
 
 /// <summary>
@@ -4312,6 +4282,16 @@ bool MapClass::Base_Region(Cell const & cell, HousesType & house, ZoneType & zon
 }
 
 
+/*
+ * Enum for bridge middle tile offsets.
+ */
+enum {
+	BRIDGE_MIDDLE_OK,
+	BRIDGE_MIDDLE_DAMAGED_1, /// damaged, connected one way
+	BRIDGE_MIDDLE_DAMAGED_2, /// damaged, connected the other way
+	BRIDGE_MIDDLE_DAMAGED_3, /// damaged, connected both ways
+	BRIDGE_MIDDLE_DESTROYED
+};
 /// <summary>
 /// Marks a bridge end as damaged or whole.
 /// A bridge end is drawn from several cells sharing one tile piece, so this routine spreads
@@ -4636,6 +4616,14 @@ void MapClass::Internal_Damage_Train_Bridge_NS_TopRight(Cell const & cell, Facin
 	}
 }
 
+
+/// <summary>
+/// RA2
+/// </summary>
+static inline void Destroy_Bridge_At(Cell const & cell)
+{
+	Map[cell].Destroy_Bridge();
+}
 
 /// <summary>
 /// Destroys the bottom-left half of a north-south train bridge.
@@ -6077,6 +6065,8 @@ void MapClass::Repair_Bridge(Cell const & cell)
 	}
 }
 
+
+bool __fastcall Is_Bridge_Span_End(int tile, int kind, CellClass const * cell); // RA2: 0x556B30, defined after its first caller
 
 void MapClass::Destroy_Bridge2_Near(Cell const & cell)
 {
