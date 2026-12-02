@@ -2720,7 +2720,7 @@ Calibration used: no.
 
 `vendor/ra2-decomp` is gibbo101/ra2-decomp `5d9f1c00ea36c1940f561b749f33e3e930092176` (128 commits after cb43f59e),
 copied by `tools/update_yr_vendor.sh` from a redalert2-decomp commit on top of 3ff0a779cd that moves yr/ra2-decomp
-(66becbbbe8 in the lane's scratch clone; the PINs name it until the owner lands it, then the landed hash, as a2f8ac7
+(5cb1058596 in the lane's scratch clone; the PINs name it until the owner lands it, then the landed hash, as a2f8ac7
 did). vendor/tibsun unchanged (upstream still pins dbfbfbfa); licences unchanged. Upstream has 19,345 of 19,353.
 
 **Retired** (matched upstream): CellClass::Closest_Free_Spot, DSurface::Draw_Depth_Antialiased_Line,

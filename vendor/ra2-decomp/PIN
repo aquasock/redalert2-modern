@@ -2,7 +2,7 @@
 # tools/update_yr_vendor.sh. Never edit these files: port changes go in yr/fixups.json and yr/glue.
 # tools/check_tree.py checks this list.
 upstream 5d9f1c00ea36c1940f561b749f33e3e930092176
-redalert2-decomp 66becbbbe8e8598ec13dd55d60a605d436aaf5aa
+redalert2-decomp 5cb10585962dffd04c8a3836bf1a9f1d77ee8543
 sha256 fd7645bad8b7d14054e755269aa574d6c2c5e0fe5461a8f189e49e1e8de2982d COPYING.md
 sha256 78de4b6d2436e6d8526685cf2f8f9785e91eb1af2954aebdaf36c3f55f7fab0e LICENSE
 sha256 e48ba00c13153d670a54134eb5ba1fbb3d160ed497bb9afd54d55cfe0a70395f README.md
