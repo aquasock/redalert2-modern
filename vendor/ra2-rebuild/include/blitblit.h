@@ -2489,3 +2489,50 @@ again:
 #endif
 
 #pragma optimize("", on)
+
+
+#if defined(_MSC_VER)
+
+/*
+**	RA2: a sixth assembly specialization, written in the archive's form beside the five above (binary-derived:
+**	no TibSun text has it; the body is read from the image at 0x00487080, lane O140; RobinDigitalPro/ra2-1001-decomp
+**	writes the same block out of line, src/ra2/templates/BLIT_INSTANCES.cpp at b389f3b). Binary-derived inline
+**	assembly (user, 2026-11-29; inline_asm: binary-derived in the catalog row). Optimization stays on, as the image
+**	shows (the count lives in the length's own stack slot), and the block is one __asm statement: the archive's
+**	spelling with C labels between three blocks compiles unoptimized here and leaves 85 of 90 bytes different.
+*/
+template<>
+inline void BlitTransLucent50<unsigned short>::BlitForward(void * dest, void const * source, int len, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset) const
+{
+	int count = len;
+	unsigned int mask = Mask;
+	unsigned short const * xlator = TranslateTable;
+
+	__asm {
+		mov	esi,[source]
+		mov	edi,[dest]
+		mov	ecx,[mask]
+		mov	edx,[xlator]
+again:
+		xor	eax,eax
+		mov	al,[esi]
+		test	eax,eax
+		jz		skip
+		mov	ax,[edx+eax*2]
+		xor	ebx,ebx
+		shr	eax,1
+		mov	bx,[edi]
+		shr	ebx,1
+		and	ebx,ecx
+		and	eax,ecx
+		add	eax,ebx
+		mov	[edi],ax
+skip:
+		inc	esi
+		add	edi,2
+		dec	[count]
+		jg		again
+	}
+}
+
+#endif

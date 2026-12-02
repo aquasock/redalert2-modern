@@ -557,3 +557,4 @@ int IPXInterfaceClass::Message_Handler(HWND , UINT message, UINT , LONG lParam)
 	return(0);
 }
 
+bool IsMalformedIPXPacketReported;

@@ -609,3 +609,36 @@ int MissionClass::Timer_Value(void) const
 {
 	return Timer.Value();
 }
+
+char const * Missions[MISSION_COUNT] = {
+	"Sleep",
+	"Attack",
+	"Move",
+	"QMove",
+	"Retreat",
+	"Guard",
+	"Sticky",
+	"Enter",
+	"Capture",
+	"Eaten",
+	"Harvest",
+	"Area Guard",
+	"Return",
+	"Stop",
+	"Ambush",
+	"Hunt",
+	"Unload",
+	"Sabotage",
+	"Construction",
+	"Selling",
+	"Repair",
+	"Rescue",
+	"Missile",
+	"Harmless",
+	"Open",
+	"Patrol",
+	"Paradrop Approach",
+	"Paradrop Overfly",
+	"Wait",
+	"Attack Move",
+};

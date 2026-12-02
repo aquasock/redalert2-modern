@@ -1715,3 +1715,5 @@ void Print_MP_Stats(void)
 		}
 	}
 }
+
+int ProbeDelay = 1200;

@@ -31,6 +31,11 @@ class TypeList : public DynamicVectorClass<T>
 		using BASECLASS::Count;
 		using BASECLASS::Add;
 
+		// RA2: an unsigned index, as Red Alert 1's VectorClass takes; the pair hides the inherited int pair, so a
+		// TypeList index converts its int as Dropship_Screen's 16 TypeList indexes need (no RA2 reference has it)
+		T & operator[](unsigned index) { return(Vector[index]); };
+		T const & operator[](unsigned index) const { return(Vector[index]); };
+
 		TypeList(void) {}
 		TypeList(const NoInitClass & x) : BASECLASS(x) {}
 		TypeList(const TypeList & that) : BASECLASS(that) {}

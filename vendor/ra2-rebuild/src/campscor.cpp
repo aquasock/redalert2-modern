@@ -22,11 +22,13 @@
 #include "geometry.h" // RA2: the geometry constants come before the rectangle of rect.h (the executable initializes them first)
 #include "always.h" // RA2: the includes this file needs
 #include "campscor.h" // RA2: the score screens' classes
+#include "conquer.h" // RA2: Call_Back; moved from the appended tail to its alphabetical place: archive convention, no reference lists it for this unit, the image cannot confirm
 #include "dbgprint.h" // RA2: DebugString
 #include "globals.h" // RA2: Houses
 #include "houstype.h" // RA2: HouseTypeClass::IsMultiplayPassive
 #include "ipxmgr.h" // RA2: Ipx
 #include "mplayerscore.h" // RA2: MPlayerScoreType
+#include "msgloop.h" // RA2: Windows_Message_Handler; moved from the appended tail to its alphabetical place: archive convention, no reference lists it for this unit, the image cannot confirm
 #include "netdlg2.h" // RA2: Net2Callback, Process_Global_Packet
 #include "ownrdraw.h" // RA2: OwnerDraw::Default_Dialog_Proc
 #include "scenario.h" // RA2: Scen
@@ -37,8 +39,6 @@
 #include <stdlib.h> // RA2: qsort
 #include <stdio.h> // RA2: swprintf
 #include <wchar.h> // RA2: wcscpy, wcscmp
-#include "conquer.h" // RA2: Call_Back
-#include "msgloop.h" // RA2: Windows_Message_Handler
 
 char * __fastcall Wide_To_Narrow(wchar_t const * text); // RA2: 0x006FA120, static buffer (netdlg2.cpp declares it the same way)
 void __fastcall Darken_Surface(Surface * surface, bool update); // RA2: 0x005159B0 (init.cpp)

@@ -1715,3 +1715,5 @@ int __fastcall AudioTypeApplyKeyword(unsigned int * type, char const * name)
 /// <summary>
 /// The release executable's debug print: nothing is printed, but the calls and their format strings stay.
 /// </summary>
+
+AudioIDXData * AudioIDXData::Instance = NULL;

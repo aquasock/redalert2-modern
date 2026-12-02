@@ -520,39 +520,34 @@ class ScenarioClass {
 		 * These are the color tints applied to the scenario's lighting, expressed in
 		 * hundredths where 100 leaves the color untouched.
 		 */
-		int RedTint;
-		int GreenTint;
-		int BlueTint;
+		struct LightingStruct {
+				int RedTint;
+				int GreenTint;
+				int BlueTint;
+				int GroundLight;
+				int LevelLight;
+		};
 
 		/*
 		 * These bias a cell's brightness by its height -- LevelLight is added for every
 		 * level the cell stands above the ground and GroundLight is subtracted outright.
 		 * Both are expressed in thousandths, where NORMAL_LIGHT is full strength.
 		 */
-		int GroundLight;
-		int LevelLight;
+		LightingStruct NormalLighting;
 
 		/*
 		 * These are the lighting values that take the place of the normal ones while an ion
 		 * storm is raging. They are expressed just as their counterparts are.
 		 */
 		int IonAmbientLight;
-		int IonRedTint;
-		int IonGreenTint;
-		int IonBlueTint;
-		int IonGroundLight;
-		int IonLevelLight;
+		LightingStruct IonLighting;
 
 		/*
 		**	RA2: the lighting a nuke flash fades to. Only the change rate is read from the
 		**	scenario; the rest keep the constructor's values.
 		*/
 		int NukeAmbient; // RA2: +0x22E0
-		int NukeRedTint;
-		int NukeGreenTint;
-		int NukeBlueTint;
-		int NukeGroundLight;
-		int NukeLevelLight;
+		LightingStruct NukeLighting;
 		int NukeAmbientChangeRate; // RA2: +0x22F8
 
 		/*
@@ -589,10 +584,8 @@ class ScenarioClass {
 		char OverParMessage[31];
 		char LSLoadMessage[31];
 		char LSBrief[31];
-		int LS640BriefLocX;
-		int LS640BriefLocY;
-		int LS800BriefLocX;
-		int LS800BriefLocY;
+		Point2D LS640BriefLoc;
+		Point2D LS800BriefLoc;
 		char LS640BkgdName[64];
 		char LS800BkgdName[64]; // RA2: the class ends here (0x2460); no LS800BkgdPal
 };
@@ -605,8 +598,10 @@ int Scan_Place_Object(ObjectClass * obj, Cell const & cell, int start); // RA2: 
 void Assign_Houses(void);
 
 void Post_Load_Game(void);
+bool End_Game(void);
 bool Read_Scenario(char const * root);
 bool Start_Scenario(char const * name, bool briefing, CampaignType campaign);
+HousesType Select_House(void);
 void Clear_Scenario(void);
 void Do_Lose(void);
 void Do_Win(void);

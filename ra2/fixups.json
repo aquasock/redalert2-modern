@@ -542,6 +542,12 @@
    "why": "Lane P2 (pointer width, as YR's lane Y3 for its twin): the unit reaches some WinData fields at their 32-bit offsets ((char *)data + 0x24, 0x30, 0x50, 0x1E8..0x1FC), others by name. Natively the record's pointers are 8 bytes, so a raw offset lands on another field (+0x24 inside Image: the skirmish dialog's teardown then hit a corrupted heap). Each raw offset is taken from the named field that holds it on VC6 (Reserved_24, IsAsciiOnly, Excluded, Reserved_1D8); the saved font handle stays a 32-bit word there (port GDI handles are small tokens), as the next word is the background mode."
   },
   {
+   "file": "src/ownrdraw.cpp",
+   "old": "(*(HFONT *)((char *)data + 0x1E8)) = (HFONT)wparam;",
+   "new": "(*(int *)((char *)data->Reserved_1D8 + 0x10)) = (int)(intptr_t)(HFONT)wparam; /* native: +0x1E8 */",
+   "why": "Lane P90 (re-pin): the parked List_Proc draft's WM_SETFONT (lane O193) now keeps the font in the record's slot at the i686 offset +0x1E8, which Control_Proc's OD_SAVEDC/OD_RESTOREDC fill and read through the two rows above; natively the record is laid out wider and +0x1E8 is another field, so the store goes to the same slot as those rows (Reserved_1D8 + 0x10), in the same int form."
+  },
+  {
    "regex": true,
    "old": "\\(char \\*\\)data \\+ 0x1(E[C-F]|F[0-9A-F])\\)",
    "new": "(char *)data->Reserved_1D8 - 0x1D8 + 0x1\\1)",
@@ -635,23 +641,23 @@
    "why": "Lane P65 (re-pin to 782562d93c; was in glue/alphashp_native.inc's draft since lane P2): AlphaShapeClass::Draw_All 0x0041F5E0 is the rebuild's exact text now; its alpha-buffer wrap passes the pointer through a 32-bit unsigned, which cuts it natively; pointer width (as the ABuffer rows)."
   },
   {
+   "file": "src/cell.cpp",
+   "old": "\t\t__asm {\n\t\t\tmov\tesi, [shapeptr]\n\t\t\tmov\tedi, [alphaptr]\n\t\t\tmov\tedx, [height]\n\t\t\tmov\tebx, [alpha_skip]\n\t\t\tadd\tebx, ebx\n\t\trowloop:\n\t\t\tmov\tecx, [width]\n\t\tcolloop:\n\t\t\txor\teax, eax\n\t\t\tmov\tal, [esi]\n\t\t\tinc\tesi\n\t\t\tcmp\teax, [ShroudTransparent]\n\t\t\tje\tskip\n\t\t\tmov\t[edi], ax\n\t\tskip:\n\t\t\tadd\tedi, 2\n\t\t\tdec\tecx\n\t\t\tjg\tcolloop\n\t\t\tadd\tesi, [shape_skip]\n\t\t\tadd\tedi, ebx\n\t\t\tdec\tedx\n\t\t\tjg\trowloop\n\t\t}\n",
+   "new": "\t\t{\t/* NATIVE (lane P90): the image's inline-assembly loop (0x004744CB-0x004744FA) in C, see the row */\n\t\t\tunsigned char * src = shapeptr;\n\t\t\tunsigned short * dst = alphaptr;\n\t\t\tint rows = height;\n\t\t\tdo {\n\t\t\t\tint cols = width;\n\t\t\t\tdo {\n\t\t\t\t\tunsigned int pixel = *src++;\n\t\t\t\t\tif (pixel != (unsigned int)ShroudTransparent) {\n\t\t\t\t\t\t*dst = (unsigned short)pixel;\n\t\t\t\t\t}\n\t\t\t\t\tdst++;\n\t\t\t\t} while (--cols > 0);\n\t\t\t\tsrc += shape_skip;\n\t\t\t\tdst += alpha_skip;\n\t\t\t} while (--rows > 0);\n\t\t}\n",
+   "why": "Lane P90 (re-pin; redalert2-decomp's lane O140, binary-derived inline assembly): CellClass::Draw_Shroud_Or_Fog_Shape (0x00474260) copies an unwrapped shroud shape into the alpha buffer through an x86 __asm loop, which clang refuses on arm64 (and which would not be pointer width on x86_64). The same loop in C: per row, per column a source byte is read and stored as a word unless it is ShroudTransparent (0xFE), the destination steps one word; after each row the source skips shape_skip bytes and the destination alpha_skip words. dec/jg loops, so both are do-while (at least one pass), as in the image."
+  },
+  {
+   "file": "src/cell.cpp",
+   "old": "Wrap_Overflow\\(\\(unsigned\\)(alphaptr|depth)\\)",
+   "new": "Wrap_Overflow((uintptr_t)\\1)",
+   "regex": true,
+   "why": "Lane P90 (pointer width, as alphashp.cpp's row above and P7's isotype.cpp row): Draw_Shroud_Or_Fog_Shape and Draw_Fog_Shape wrap their alpha-buffer pointer through Wrap_Overflow((unsigned)ptr), cutting it to 32 bits natively on the wrapping path (a span reaching the ring's end). Found when the re-pin's new text of the first function was read; the same cast at pointer width (ABuffer::Wrap_Overflow takes uintptr_t natively)."
+  },
+  {
    "file": "src/alphashp.cpp",
    "old": "\t\t\t\t\tshape = AlphaShapes[i]->ImageData;\n\t\t\t\t}\n\t\t\t\tRect shape_rect = shape->Get_Rect(0);\n",
    "new": "\t\t\t\t\tshape = AlphaShapes[i]->ImageData;\n\t\t\t\t}\n\t\t\t\tif (shape == NULL) continue;   /* native: no image in the type either (the original reads through null) */\n\t\t\t\tRect shape_rect = shape->Get_Rect(0);\n",
    "why": "Lane P65 (as the row above; the draft's guard): a light whose owner's type has no alpha image either is skipped; the original reads its rectangle through a null pointer (a fault). Every shape with an image draws as the original."
-  },
-  {
-   "file": "src/isotype.cpp",
-   "old": "struct IsoBlitState {\n\tint SrcPixel;\n\tint SrcDepth;",
-   "new": "struct IsoBlitState {\n\tintptr_t SrcPixel; /* native: pointer width */\n\tintptr_t SrcDepth;",
-   "why": "Lane P2 (pointer width): IsoBlitState keeps the running source pixel and depth pointers as ints (SrcPixel, SrcDepth; shared with the unused asm blitters on VC6); natively the tile image's address was cut to 32 bits and the first skirmish frame's Draw_Tile faulted. Pointer width natively, with the casts that store into them."
-  },
-  {
-   "file": "src/isotype.cpp",
-   "regex": true,
-   "old": "IsoDrawData\\.(SrcPixel|SrcDepth) = \\(int\\)",
-   "new": "IsoDrawData.\\1 = (intptr_t)",
-   "why": "Lane P2 (pointer width): IsoBlitState keeps the running source pixel and depth pointers as ints (SrcPixel, SrcDepth; shared with the unused asm blitters on VC6); natively the tile image's address was cut to 32 bits and the first skirmish frame's Draw_Tile faulted. Pointer width natively, with the casts that store into them."
   },
   {
    "file": "src/blit.cpp",
@@ -990,9 +996,9 @@
   {
    "file": "src/isotype.cpp",
    "regex": true,
-   "old": "\\(unsigned int\\)(&IsoDrawData\\.(?:Depth|Alpha)Ptr\\[)",
+   "old": "\\(unsigned int\\)(&?IsoDrawData\\.(?:Depth|Alpha)Ptr\\b)",
    "new": "(uintptr_t)\\1",
-   "why": "Lane P7 (pointer width): Draw_Tile decides whether a tile's span reaches the end of the depth or alpha ring (Get_Buffer_End, uintptr_t natively) through the span's last address cut to 32 bits; natively the cut address was always below the end, the wrapping path was never taken, and tiles crossing the ring's end wrote past the depth surface (ASan: WRITE at the depth store, 1.7 KB past the 856x736 BSurface). The heap damage surfaced later and at random: the intermittent SIGBUS in Draw_Voxel_Regular_Normals_Lighting at frame 20 of an ALL02S load, AStarClass::Find_Path_Hierarchical, a Metal completion handler. Pointer width; the same comparison."
+   "why": "Lane P7 (pointer width): Draw_Tile decides whether a tile's span reaches the end of the depth or alpha ring (Get_Buffer_End, uintptr_t natively) through the span's last address cut to 32 bits; natively the cut address was always below the end, the wrapping path was never taken, and tiles crossing the ring's end wrote past the depth surface (ASan: WRITE at the depth store, 1.7 KB past the 856x736 BSurface). The heap damage surfaced later and at random: the intermittent SIGBUS in Draw_Voxel_Regular_Normals_Lighting at frame 20 of an ALL02S load, AStarClass::Find_Path_Hierarchical, a Metal completion handler. Pointer width; the same comparison. Lane P90 (re-pin): exact Draw_Tile now spells the ring tests and every Wrap_Overflow argument as (unsigned int)IsoDrawData.DepthPtr / AlphaPtr; the same cast, now also without the &...[] form, widened to uintptr_t (ABuffer/ZBuffer take uintptr_t natively, rows above)."
   },
   {
    "file": "src/audevent.cpp",
@@ -1112,9 +1118,9 @@
   {
    "file": "src/ownrdraw.cpp",
    "regex": true,
-   "old": "= \\(int\\)(sel_states|row_colors|columns);",
+   "old": "= \\(int\\)(sel_states|row_colors|columns|selections);",
    "new": "= (intptr_t)\\1;",
-   "why": "Lane P7 (pointer width, the clang -Wpointer-to-int-cast/-Wint-to-pointer-cast sweep over every unit): as ownrdraw.h, the stores."
+   "why": "Lane P7 (pointer width, the clang -Wpointer-to-int-cast/-Wint-to-pointer-cast sweep over every unit): as ownrdraw.h, the stores. Lane P90 (re-pin): the List_Proc draft's LB_SETSEL case now stores its new selection array as data->RangeMax = (int)selections; the same widening."
   },
   {
    "file": "src/mainopt.cpp",
@@ -1339,12 +1345,6 @@
    "old": "(Options.IsSidebarOnRight ? TacticalRect.Width : 0)",
    "new": "(Options.IsSidebarOnRight ? RB_Sidebar_X(TacticalRect.Width) : 0)",
    "why": "Lane P8 (the feature audit): Map zoom (main's lane C4 rows, link/native_map_zoom.cpp; glue/zoom_native.inc): SidebarClass::Blit_Sidebar's five copies of the sidebar surface to the screen."
-  },
-  {
-   "file": "src/sidebar.cpp",
-   "old": "\t\tint right_edge = TacticalRect.X + TacticalRect.Width;\n\t\tSidebarRect.X = right_edge;\n",
-   "new": "\t\tint right_edge = RB_Sidebar_X(TacticalRect.X + TacticalRect.Width);   /* native (C4) */\n\t\tSidebarRect.X = right_edge;\n",
-   "why": "Lane P8 (the feature audit): Map zoom (main's lane C4 rows, link/native_map_zoom.cpp; glue/zoom_native.inc): Reposition_Sidebar 0x006819A0's sidebar rectangle."
   },
   {
    "file": "src/sidebar.cpp",
@@ -1665,12 +1665,6 @@
    "why": "Lane P35 (the ASan sweep; found as a replay that went another way under ASan, not as a report): MissionClass::Current_Mission_Control (exact) returns MissionControl[CurrentMission], and an object whose CurrentMission is MISSION_NONE (-1; a paratrooper falling, an object just made) reads the record before the table. Evaluate_Object asks it IsNoThreat, and the delays and other flags are read the same way (Normal_Delay at the end of Do_MISSION_ENTER and many mission handlers). In the original the 32 bytes before MissionControl (0x00A403B0) are COORD_NONE's Z (0, 0x00A40390), four zero bytes of .bss padding (0x00A40394, no reference in the code), then the Aircraft vector (0x00A40398: vtable 0x007A23A4, Vector, VectorMax, IsValid=1 and IsAllocated, ActiveCount, GrowthStep=10; its initialiser at 0x004D3490). So IsNoThreat, IsZombie, IsRecruitable and IsParalyzed read false, IsRetaliate and IsScatter read the vtable's low bytes (true), and Rate and AARate are doubles whose high word is at most 0x101, subnormal, so Normal_Delay() and AA_Delay() are 0. The port read whatever its linker put there: in the Mac release build part of the MoveFlashes vector (IsNoThreat false by luck), under ASan the TibSunFactory pointer's high bytes (IsNoThreat true: falling paratroopers were not shot in Allied 1, frame 2548, and the replay went another way). The row returns that record for MISSION_NONE, the same on every platform and build, with the original's values (owner's ruling, lane P35). The Mac build had read IsRetaliate and IsScatter false (its bytes there are MoveFlashes' VectorMax, 0 while that vector stays empty); with the original's true, Allied 1's old recording went another way about tick 2,650 (the landed paratroopers, still MISSION_NONE), so all01.replay was re-recorded (docs/regressions.md); the other 17 recorded wins hold at their ticks. Every other mission reads the table as before."
   },
   {
-   "file": "src/tactical.cpp",
-   "old": "\tstatic bool _pattern[8] = {\n\t\ttrue,\n\t\ttrue,\n\t\ttrue,\n\t\ttrue,\n\t\ttrue,\n\t\tfalse,\n\t\tfalse,\n\t\tfalse\n\t};",
-   "new": "\tstatic bool _pattern[16] = {   /* native (lane P35): 16, the original's bytes at 0x007F6954 (ra2/fixups.json) */\n\t\ttrue,\n\t\ttrue,\n\t\ttrue,\n\t\ttrue,\n\t\ttrue,\n\t\tfalse,\n\t\tfalse,\n\t\tfalse,\n\t\ttrue, true, true, true, true, false, false, false\n\t};",
-   "why": "Lane P35 (the ASan sweep, Soviet 4; global-buffer-overflow read): Tactical::Draw_Rally_Points passes its static _pattern[8] (0x007F6954) to DSurface::Draw_Masked_Dashed_Line, which steps its offset through 16 entries (offset wraps at 16), so half of every rally line's dashes read the 8 bytes after the array. In the original those bytes (0x007F695C..0x007F6963, before Draw_WaypointPoint_Line_Style at 0x007F6964) are the same pattern again, 01 01 01 01 01 00 00 00, so the dashes repeat every 8 pixels along the whole line. The array is 16 entries natively, the original's 16 bytes; the line drawn is the original's."
-  },
-  {
    "file": "src/voxlib.cpp",
    "old": "\t\t\t\t\tint pixel = surface->Get_Pixel(Point2D(screen_x, screen_y));\n\t\t\t\t\tint next = surface->Get_Pixel(Point2D(screen_x + 1, screen_y));",
    "new": "\t\t\t\t\t/* native (lane P35): a point outside the surface reads 0, the surface's empty fill (ra2/fixups.json) */\n\t\t\t\t\tint pixel = (screen_x < surface->Get_Width() && screen_y < surface->Get_Height()) ? surface->Get_Pixel(Point2D(screen_x, screen_y)) : 0;\n\t\t\t\t\tint next = (screen_x + 1 < surface->Get_Width() && screen_y < surface->Get_Height()) ? surface->Get_Pixel(Point2D(screen_x + 1, screen_y)) : 0;",
@@ -1766,10 +1760,22 @@
    "why": "Lane P8 (the width sweep, item 5: main's width rows checked one by one against the rebuild text): As above, the caller."
   },
   {
+   "file": "src/netshare.cpp",
+   "old": "Select_List_Item_By_Data(window, (int)Session.Scenarios[Session.Options.ScenarioIndex]);",
+   "new": "Select_List_Item_By_Data(window, (intptr_t)Session.Scenarios[Session.Options.ScenarioIndex]);",
+   "why": "Lane P90 (re-pin; pointer width, found by the re-pin's pointer-width sweep): Scenario_DlgProc's twin text now selects the current scenario's list row by its MultiMission pointer, cast to int; natively the pointer was cut to 32 bits and no row matched. Pointer width, as the row above."
+  },
+  {
    "file": "src/netdlg2.cpp",
    "old": "int node = Combo_Selected_Data(window, LOWORD(wparam), -1);",
    "new": "intptr_t node = Combo_Selected_Data(window, LOWORD(wparam), -1);",
    "why": "Lane P8 (the width sweep, item 5: main's width rows checked one by one against the rebuild text): Pointer width: the slot entry handed to Change_Slot_Type."
+  },
+  {
+   "file": "src/netdlg2.cpp",
+   "old": "int node = Combo_Selected_Data(window, id, request->Item);",
+   "new": "intptr_t node = Combo_Selected_Data(window, id, request->Item);",
+   "why": "Lane P90 (re-pin; pointer width, found by the re-pin's pointer-width sweep): the tool tip request now keeps the combo's selected data (a NodeNameType pointer, Combo_Selected_Data's intptr_t natively) in an int before Entry_Type_Name reads it; natively the pointer was cut to 32 bits. Pointer width, as the row above."
   },
   {
    "file": "src/gdlgsupp.cpp",
@@ -1876,9 +1882,9 @@
   },
   {
    "file": "src/ownrdraw.cpp",
-   "old": "\t\t\t\t\tRemove_Entry(::Control_Table, dropdown_window);\n\t\t\t\t\tdata->IsEditFocus = 0;\n\t\t\t\t}\n\t\t\t\tbreak;\n",
-   "new": "\t\t\t\t\tRemove_Entry(::Control_Table, dropdown_window);\n\t\t\t\t\tdata->IsEditFocus = 0;\n\t\t\t\t\tCallWindowProcA(proc, window, CB_SHOWDROPDOWN, FALSE, 0);   /* NATIVE (lane P12): see the row */\n\t\t\t\t\tInvalidateRect(GetParent(window), NULL, FALSE);\n\t\t\t\t}\n\t\t\t\tbreak;\n",
-   "why": "Lane P12 (the user's Duo report 2026-11-24, the Enhancements menu; main's behaviour row native/link/behaviour_m14_ownerdraw.cpp case 0x14F): Combo_Proc is a parked draft in the rebuild (not exact). When its drop list closed, nothing repainted the dialog under it, so the list's rows stayed on the screen over the rows below (an Enhancements dropdown left '1.25x' over Map zoom), and the box's own Win32 state stayed dropped, so its arrow kept the dropped look. Main closes it the same way and repaints the parent (InvalidateRect, behaviour; the original's trigger is not identified) and tells the box's previous procedure (the port's combo state, which answers CB_GETDROPPEDSTATE for the paint's arrow). Lane P65 (re-pin): the draft's close path now ends in Remove_Entry and break; its previous procedure is proc."
+   "old": "\t\t\t\t\t::Control_Table.remove((unsigned int const &)dropdown_window);\n\t\t\t\t\tdata->IsEditFocus = 0;\n\t\t\t\t}\n\t\t\t\tbreak;\n",
+   "new": "\t\t\t\t\t::Control_Table.remove((unsigned int const &)dropdown_window);\n\t\t\t\t\tdata->IsEditFocus = 0;\n\t\t\t\t\tCallWindowProcA(proc, window, CB_SHOWDROPDOWN, FALSE, 0);   /* NATIVE (lane P12): see the row */\n\t\t\t\t\tInvalidateRect(GetParent(window), NULL, FALSE);\n\t\t\t\t}\n\t\t\t\tbreak;\n",
+   "why": "Lane P12 (the user's Duo report 2026-11-24, the Enhancements menu; main's behaviour row native/link/behaviour_m14_ownerdraw.cpp case 0x14F): Combo_Proc is a parked draft in the rebuild (not exact). When its drop list closed, nothing repainted the dialog under it, so the list's rows stayed on the screen over the rows below (an Enhancements dropdown left '1.25x' over Map zoom), and the box's own Win32 state stayed dropped, so its arrow kept the dropped look. Main closes it the same way and repaints the parent (InvalidateRect, behaviour; the original's trigger is not identified) and tells the box's previous procedure (the port's combo state, which answers CB_GETDROPPEDSTATE for the paint's arrow). Lane P65 (re-pin): the draft's close path now ends in Remove_Entry and break; its previous procedure is proc. Lane P90 (re-pin): Combo_Proc is exact upstream and closes the list the same way (no repaint either), so the port's repaint stays, re-anchored on the exact text's ::Control_Table.remove."
   },
   {
    "file": "src/ownrdraw.cpp",
@@ -1900,27 +1906,15 @@
   },
   {
    "file": "src/ownrdraw.cpp",
-   "old": "\t\t\t\tint item = CallWindowProcA(item_proc, owner, 0x199, sel, 0);",
-   "new": "\t\t\t\tLRESULT item = CallWindowProcA(item_proc, owner, 0x199, sel, 0);",
-   "why": "Lane P67 (pointer width; found by ra2-main-shell-options, ra2-native-skirmish and ra2-main-zoom-menu: signal 11 at Combo_Proc+3796): the parked Combo_Proc draft's paint of a drop-down list's selection keeps CB_GETITEMDATA's answer (a TextNode pointer) in an int, as Get_Item_Text did (lane P8's row above) and YR's ComboDropWindowHandler (lane P66); natively the pointer was cut to 32 bits and sign-extended. Kept at pointer width (LRESULT); the -1 and 0 tests compare the same."
-  },
-  {
-   "file": "src/ownrdraw.cpp",
    "old": "\t\t\t\t} else if (style & WS_DISABLED) {\n\t\t\t\t\ttext_color = Disabled_Text_Color;\n\t\t\t\t}\n\n\t\t\t\tif (data->IsItemFilled && sel >= 0",
    "new": "\t\t\t\t} else if (style & WS_DISABLED) {\n\t\t\t\t\ttext_color = Light_Grey_Color;   /* NATIVE (lane P12): main's port's grey; see the row */\n\t\t\t\t}\n\n\t\t\t\tif (data->IsItemFilled && sel >= 0",
    "why": "Lane P12 (the user's Duo report 2026-11-24, owner: match the old port): a disabled drop list's selected text (the Enhancements page's Fullscreen 'Automatic' on a touch host) is drawn in Light_Grey_Color (0x00A7363C, 0x8F8F8F), as main's behaviour row native/link/behaviour_m14_ownerdraw.cpp draws it; the parked draft drew Disabled_Text_Color (0x9F, dark red), unreadable on the page. NOT the original's choice: the original's paint (0x005F5389-0x005F53A7) takes Light_Grey only with the alternate colours (+0xCD) and Disabled_Text_Color (0x00A737EC) otherwise; this is the old port's look, kept by the owner's ruling, reversible by dropping the row. Lane P65 (re-pin): the draft's paint now has the alternate-colours branch as the original's; this row changes only the plain disabled colour."
   },
   {
    "file": "src/ownrdraw.cpp",
-   "old": "\t\t\tRECT update_rect;\n\t\t\tif (!GetUpdateRect(window, &update_rect, FALSE)) {\n\t\t\t\tbreak;\n\t\t\t}",
-   "new": "\t\t\tRECT update_rect;\n\t\t\tif (!GetUpdateRect(window, &update_rect, FALSE)) {\n\t\t\t\t/* NATIVE (lane P12): the port keeps no update regions (its GetUpdateRect answers none), and every\n\t\t\t\t   WM_PAINT it sends repaints the whole window: the rows are drawn over the whole client area. */\n\t\t\t\tGetClientRect(window, &update_rect);\n\t\t\t}",
-   "why": "Lane P12 (found by the new shell-frames check, ra2/tests/ra2_shell_frames.py: the Load Mission list and Options > Keyboard's commands list were empty in this port while main's port lists the saves and commands): List_Proc is a parked draft in the rebuild, and its WM_PAINT stops when GetUpdateRect reports no update region. The port's GetUpdateRect (port/src/user32.cpp) always answers none, because the port keeps no update regions and repaints a window whole on every WM_PAINT, so no list box row was ever drawn (the frame and backing were). With no region reported, the client rectangle is the region; main's behaviour row (native/link/behaviour_m14_ownerdraw.cpp, 0x005F6690) draws every visible row the same way."
-  },
-  {
-   "file": "src/ownrdraw.cpp",
-   "old": "\t\t\t\t\t\t\t\tOD_Draw_Text(text_color, font, text_rect, string, wcslen(string), 0, 0, NULL, 0);\n\t\t\t\t\t\t\t} else if (cell->type == CellData::SURFACE) {",
-   "new": "\t\t\t\t\t\t\t\ttext_rect.Width = max_width;   /* NATIVE (lane P12): see the row */\n\t\t\t\t\t\t\t\ttext_rect.Height = item_rect.bottom - item_rect.top;\n\t\t\t\t\t\t\t\tOD_Draw_Text(text_color, font, text_rect, string, wcslen(string), 0, 0, NULL, 0);\n\t\t\t\t\t\t\t} else if (cell->type == CellData::SURFACE) {",
-   "why": "Lane P12 (found by ra2/tests/ra2_shell_frames.py: the Load Mission list showed its selection bar with no text, main's port lists '(Original) Operation: ...'): in the parked List_Proc draft a column list's text cell is drawn with a 0x0 rectangle, and OD_Draw_Text clips the font to that rectangle (BitFont Set_Clip/Set_Bounds), so nothing of a column list's text was drawn (the Load, Save and Delete lists, which have columns). The cell's rectangle is the column's width (the draft's max_width, already clipped to the list) by the row's height, as main's behaviour row draws a column (native/link/behaviour_m14_ownerdraw.cpp, 0x005F6690's columns)."
+   "old": "\t\t\tRECT update_rect;\n\t\t\tif (GetUpdateRect(window, &update_rect, FALSE)) {\n\t\t\t\tint count = SendMessage(window, LB_GETCOUNT, 0, 0);",
+   "new": "\t\t\tRECT update_rect;\n\t\t\t/* NATIVE (lane P12): the port keeps no update regions (its GetUpdateRect answers none), and every\n\t\t\t   WM_PAINT it sends repaints the whole window: with no region the client area is the region. */\n\t\t\tif (GetUpdateRect(window, &update_rect, FALSE) || GetClientRect(window, &update_rect)) {\n\t\t\t\tint count = SendMessage(window, LB_GETCOUNT, 0, 0);",
+   "why": "Lane P12 (found by the new shell-frames check, ra2/tests/ra2_shell_frames.py: the Load Mission list and Options > Keyboard's commands list were empty in this port while main's port lists the saves and commands): List_Proc is a parked draft in the rebuild, and its WM_PAINT stops when GetUpdateRect reports no update region. The port's GetUpdateRect (port/src/user32.cpp) always answers none, because the port keeps no update regions and repaints a window whole on every WM_PAINT, so no list box row was ever drawn (the frame and backing were). With no region reported, the client rectangle is the region; main's behaviour row (native/link/behaviour_m14_ownerdraw.cpp, 0x005F6690) draws every visible row the same way. Lane P90 (re-pin): the draft's paint now draws its rows inside if (GetUpdateRect(...)); the client rectangle is taken when no region is reported."
   },
   {
    "file": "*",
@@ -2162,6 +2156,18 @@
    "why": "Lane P11 (P10's field-alias sweep: every catalog-bound name against the i686 extent of every class-typed global): the rebuild declares these as globals of their own at addresses that lie inside Map (0x008324E0, MouseClass, i686 sizeof 0x4F3C) or Ipx (0x00A40978); the original reaches the same storage by the global's address and as the member. Natively they were separate storage (the data binder gave each undefined name zero storage of its own), so a write through one never reached the other. Each global is a reference to its member natively, as lane P9's rows. PacketRouterConnection's definition."
   },
   {
+   "file": "src/globals.cpp",
+   "old": "\nConnectionClass * PacketRouterConnection;\n",
+   "new": "\n/* native: PacketRouterConnection is the reference to Ipx.LobbyChannel defined above (lane P11) */\n",
+   "why": "Lane P90 (re-pin; redalert2-decomp's lane O220 defines the unit's data): globals.cpp now defines PacketRouterConnection, which natively is the reference to Ipx's LobbyChannel member that P11's rows define (connect.h, the row above); the second definition is dropped."
+  },
+  {
+   "file": "src/globals.cpp",
+   "old": "\nint LParam;\n",
+   "new": "\nintptr_t LParam; /* native: pointer width (the radio's default parameter) */\n",
+   "why": "Lane P90 (re-pin; redalert2-decomp's lane O220 defines the unit's data): globals.cpp now defines LParam, which globals.h declares intptr_t natively (lane P2's radio row); the definition at the same width."
+  },
+  {
    "file": "src/_map.cpp",
    "old": "MouseClass Map;\n#endif\n",
    "new": "MouseClass Map;\n#endif\nint & MapSizeX = Map.PlayRect.Width; // native: lane P11, Map + 0xF0\nint & MapSizeY = Map.PlayRect.Height; // native: Map + 0xF4\nint & SidebarMovieX = Map.RadHeight; // native: Map + 0x11EC\nint & SidebarMovieY = Map.RadOffX; // native: Map + 0x11F0\nSuperWeaponType & CurrentSuperWeaponType = Map.IsTargettingMode; // native: Map + 0x11B4\nRect & SidebarClass::DirtyRect = Map.LastDrawRect; // native: Map + 0x1208\n",
@@ -2198,8 +2204,9 @@
   },
   {
    "file": "src/ownrdraw.cpp",
-   "cut_function": "^template<>\\nchar Dictionary<OwnerDraw::MessageKey, bool>::remove\\(OwnerDraw::MessageKey const & key, bool & value\\)",
-   "why": "Lane P65 (re-pin): as map.cpp's constructor: the explicit specialisation of the control-message dictionary's remove comes after its instantiation, which ISO C++ refuses; its body is dict.h's generic Dictionary<K,V>::remove word for word, which natively provides it."
+   "old": "\tstruct PictureAnimation {\n\t\t\tint PictureMode;\n\t\t\tint Drawer;\n\t\t\tControlAnimationState State;\n\t};\n\tPictureAnimation * picture = (PictureAnimation *)&record->PictureMode;\n",
+   "new": "\tstruct PictureAnimation {   /* native: the record's own members by reference (see the row) */\n\t\tint & PictureMode;\n\t\tControlAnimationState & State;\n\t};\n\tPictureAnimation picture_view = { record->PictureMode, *(ControlAnimationState *)record->Animation };\n\tPictureAnimation * picture = &picture_view;\n",
+   "why": "Lane P90 (re-pin; found by every played check: signal 11 in Static_Proc at the main menu): the parked Init_Control_Animation draft (0x005E8130, lane O202) now reaches the picture mode and the animation state through a local view laid over the record from PictureMode: int PictureMode, int Drawer, then ControlAnimationState, the i686 offsets +0x70, +0x74, +0x78. Natively Drawer is pointer width (the WinData row above) and the state is WinData's Animation member at its native offset, so the view's State fell beside the record's Animation, and Static_Proc, which reads the state through data->Animation as the earlier draft wrote it, found a garbage AnimationShape. The view natively names the record's own PictureMode and Animation by reference; every picture-> use reads and writes the same fields as on VC6."
   },
   {
    "file": "src/ownrdraw.cpp",

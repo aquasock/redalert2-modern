@@ -93,7 +93,7 @@ LightConvertClass::LightConvertClass(PaletteClass const & artpalette, PaletteCla
 				NormalGreenTint = green_tint;
 				NormalBlueTint = blue_tint;
 			}
-			Apply_Tint(NORMAL_LIGHT * Scen->IonRedTint / 100, NORMAL_LIGHT * Scen->IonGreenTint / 100, NORMAL_LIGHT * Scen->IonBlueTint / 100, true);
+			Apply_Tint(NORMAL_LIGHT * Scen->IonLighting.RedTint / 100, NORMAL_LIGHT * Scen->IonLighting.GreenTint / 100, NORMAL_LIGHT * Scen->IonLighting.BlueTint / 100, true);
 		} else if (NukeFlash::IsFadingIn()) { // RA2: a nuke flash tints with the scenario's nuke lighting
 			if (red_tint == -1) {
 				NormalRedTint = NORMAL_LIGHT;
@@ -104,7 +104,7 @@ LightConvertClass::LightConvertClass(PaletteClass const & artpalette, PaletteCla
 				NormalGreenTint = green_tint;
 				NormalBlueTint = blue_tint;
 			}
-			Apply_Tint(NORMAL_LIGHT * Scen->NukeRedTint / 100, NORMAL_LIGHT * Scen->NukeGreenTint / 100, NORMAL_LIGHT * Scen->NukeBlueTint / 100, true);
+			Apply_Tint(NORMAL_LIGHT * Scen->NukeLighting.RedTint / 100, NORMAL_LIGHT * Scen->NukeLighting.GreenTint / 100, NORMAL_LIGHT * Scen->NukeLighting.BlueTint / 100, true);
 		} else {
 			Apply_Tint(red_tint, green_tint, blue_tint, false);
 		}

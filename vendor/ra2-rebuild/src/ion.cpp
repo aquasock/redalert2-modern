@@ -322,9 +322,9 @@ void IonStormClass::Ion_Storm_Begin(int duration, int deferment, Cell cell, Hous
 	}
 	if (NukeFlashState != 1) {
 		Scen->DesiredAmbientLight = Scen->IonAmbientLight;
-		Set_Lighting(Scen->IonRedTint * 1000 / 100,
-			Scen->IonGreenTint * 1000 / 100,
-			Scen->IonBlueTint * 1000 / 100, true);
+		Set_Lighting(Scen->IonLighting.RedTint * 1000 / 100,
+			Scen->IonLighting.GreenTint * 1000 / 100,
+			Scen->IonLighting.BlueTint * 1000 / 100, true);
 	}
 	if (Rule->LightningPrintText) {
 		int color = 3;
@@ -598,15 +598,15 @@ void IonStormClass::Apply_Secondary_Effect(void) // RA2: puts the lighting of a 
 {
 	if (NukeFlashState == 1) {
 		Scen->DesiredAmbientLight = Scen->NukeAmbient;
-		Set_Lighting(Scen->NukeRedTint * 1000 / 100,
-			Scen->NukeGreenTint * 1000 / 100,
-			Scen->NukeBlueTint * 1000 / 100, true);
+		Set_Lighting(Scen->NukeLighting.RedTint * 1000 / 100,
+			Scen->NukeLighting.GreenTint * 1000 / 100,
+			Scen->NukeLighting.BlueTint * 1000 / 100, true);
 	} else if (IsActive) {
 		PlayerPtr->RecalcRadar = true;
 		Scen->DesiredAmbientLight = Scen->IonAmbientLight;
-		Set_Lighting(Scen->IonRedTint * 1000 / 100,
-			Scen->IonGreenTint * 1000 / 100,
-			Scen->IonBlueTint * 1000 / 100, true);
+		Set_Lighting(Scen->IonLighting.RedTint * 1000 / 100,
+			Scen->IonLighting.GreenTint * 1000 / 100,
+			Scen->IonLighting.BlueTint * 1000 / 100, true);
 	}
 }
 
@@ -618,9 +618,9 @@ void IonStormClass::Start_Nuke_Flash(void) // RA2: nuke lighting for 30 frames (
 	NukeFlashStart = Frame;
 	Scen->AmbientChangeTimer = 1;
 	Scen->DesiredAmbientLight = Scen->NukeAmbient;
-	Set_Lighting(Scen->NukeRedTint * 1000 / 100,
-		Scen->NukeGreenTint * 1000 / 100,
-		Scen->NukeBlueTint * 1000 / 100, true);
+	Set_Lighting(Scen->NukeLighting.RedTint * 1000 / 100,
+		Scen->NukeLighting.GreenTint * 1000 / 100,
+		Scen->NukeLighting.BlueTint * 1000 / 100, true);
 	Map.Flag_To_Redraw(GS_REDRAW_TACTICAL);
 }
 
@@ -632,9 +632,9 @@ void IonStormClass::End_Nuke_Flash(void) // RA2: back to the storm light or the 
 	NukeFlashDelay = 15;
 	if (IsActive) {
 		Scen->DesiredAmbientLight = Scen->IonAmbientLight;
-		Set_Lighting(Scen->IonRedTint * 1000 / 100,
-			Scen->IonGreenTint * 1000 / 100,
-			Scen->IonBlueTint * 1000 / 100, true);
+		Set_Lighting(Scen->IonLighting.RedTint * 1000 / 100,
+			Scen->IonLighting.GreenTint * 1000 / 100,
+			Scen->IonLighting.BlueTint * 1000 / 100, true);
 	} else {
 		Scen->DesiredAmbientLight = Scen->AmbientLight;
 		Set_Lighting(-1, -1, -1, false);

@@ -4573,7 +4573,6 @@ static inline Rect Target_Laser_Rect(Point2D const & point)
  *   07/03/1995 JLB : Moving platforms fire inaccurate projectiles.                            *
  *   02/22/1996 JLB : Handles camera "weapon" case.                                            *
  *=============================================================================================*/
-#ifdef RA2_NON_MATCHING // not exact: 6 bytes differ by position, 6 instruction lines in 3 hunks (stack offsets blind), ours 6,019 B of 6,019, no unbound references (lane O107 prep, 2026-11-28: the draft compiles with this guard open); before: 6 bytes differ (6019-byte body; previously 3479; ra2-decomp's matched twin text (2e5b2c1) for the velocity scaling (Nonzero_Check and operator *=), the flak block (TPoint3D<float> copy-initialised, a named scatter angle in both arms), the muzzle animation's zadjust in one expression with min, the firing direction assigned straight from atan2 and the reveal test through As_Object: every call, the frame and all but one site are the image's with no added local. Left: the flak sum of squares, where the image adds Z, X, Y and ours X, Y, Z. It does not follow the local count (lane F60), live stores ahead of it, the written order of the sum (Z*Z + X*X + Y*Y compiles to X, Y, Z) or eighteen named-double forms; Yuri's Revenge sums X, Y, Z under the twin's text (lanes F59, F62). The radial turret facing is left as it was: the twin's form follows a reference not cleared here (lane F62, 2026-11-25). Lane F93 (2026-11-27): the radial angle's constant is the image's pi (the draft divided two pi; 8 -> 6 by position on today's tree). The flak sum's order is a rotation of X, Y, Z, as every other order VC6 gives this sum: it follows the function's symbol count in steps of 32, not within them (referenced locals at the top: +0 to +28 X, Y, Z; +32 to +60 Y, Z, X; from +64 X, Y, Z; the rest of the function is the image's only at +0 to +8 of each 32), and Z, X, Y was reached at no count from +4 to +260; lane F97 (2026-11-27): the count is the function's own referenced locals of any type, wherever they are declared (file-scope declarations, unreferenced locals and repeated stores to one local do not move it; ra2-decomp's include order does not either); the turned window is +31 to +62 exactly; with the suicide block or the spawner block taken out no count to +296 turns the sum, so the turn is not a count alone; Length_YZX at the site is another shape (6,016 B))
 BulletClass * TechnoClass::Fire_At(AbstractClass * target, int which)
 {
 	WeaponTypeClass * weapon = Get_Class_Weapon_Data(which)->Weapon;
@@ -4623,13 +4622,13 @@ BulletClass * TechnoClass::Fire_At(AbstractClass * target, int which)
 	}
 	Coord fire_coord = Fire_Coord(which);
 	DirType dir;
-	if (btype->ROT == 0 && !btype->IsDropping) {
-		dir = fastmath::atan2((double)fire_coord.Y - (double)target_coord.Y, (double)target_coord.X - (double)fire_coord.X);
-	} else {
+	if (btype->ROT != 0 || btype->IsDropping) {
 		dir = Fire_Direction();
 		if (btype->IsDropping) {
 			fire_coord = Center_Coord();
 		}
+	} else {
+		dir = ::Direction(fire_coord, target_coord);
 	}
 	int attack = weapon->Attack;
 	int firepower = attack;
@@ -4642,9 +4641,8 @@ BulletClass * TechnoClass::Fire_At(AbstractClass * target, int which)
 			firepower = (int)(firepower * Rule->VeteranCombat);
 		}
 	}
-	Point2D delta = Point2D(target_coord.X, target_coord.Y) - Point2D(fire_coord.X, fire_coord.Y);
-	int distance = (int)fastmath::sqrt((double)(delta.X * delta.X + delta.Y * delta.Y));
-	int speed = weapon->Get_Speed(distance);
+	Point2D delta = Point2D(target_coord) - Point2D(fire_coord);
+	int speed = weapon->Get_Speed(fastmath::sqrt(delta.X * delta.X + delta.Y * delta.Y));
 	BulletClass * bullet = weapon->Bullet->Create_Bullet(target, this, firepower, weapon->WarheadPtr, speed, weapon->IsBright);
 	if (bullet != 0) {
 		bullet->Set_Weapon_Type(weapon);
@@ -4690,8 +4688,7 @@ BulletClass * TechnoClass::Fire_At(AbstractClass * target, int which)
 		}
 		// RA2: Successive radial shots advance around the current turret facing.
 		int segments = TClass->RadialFireSegments;
-		BulletTypeClass const * projectile = weapon->Bullet;
-		if (projectile->ROT > 0 || projectile->Vertical) {
+		if (weapon->Bullet->ROT > 0 || weapon->Bullet->Vertical) {
 			if (segments == 0) {
 				speed = 1;
 			}
@@ -4712,7 +4709,7 @@ BulletClass * TechnoClass::Fire_At(AbstractClass * target, int which)
 			velocity.Set_Yaw(dir);
 		}
 		int height = displacement.Z;
-		DirType pitch(DirType(DIR_E).As_Int() - 1); // RA2: one raw direction unit below level flight
+		DirType pitch((DirType(DIR_E) - DirType(1)).As_Int()); // RA2: one raw direction unit below level flight
 		bool valid = true;
 		if (bullet->Class->IsArcing) {
 			double gravity = (double)Rule->Gravity;
@@ -4782,15 +4779,13 @@ BulletClass * TechnoClass::Fire_At(AbstractClass * target, int which)
 				Arm = delay;
 				BurstIndex %= weapon->Burst;
 				AnimTypeClass const * anim_type = 0;
-				int anim_count = weapon->Anim.Count();
-				if (anim_count == 8) {
+				if (weapon->Anim.Count() == 8) {
 					anim_type = weapon->Anim[(Fire_Direction().As_Dir8() + 1) % 8];
-				} else if (anim_count > 0) {
+				} else if (weapon->Anim.Count() > 0) {
 					anim_type = weapon->Anim[0];
 				}
 				if (weapon->Sound.Count() > 0) {
-					int voc = weapon->Sound.Pick((unsigned short)SoundRandomSeed);
-					VocClass::PlayAt(voc, fire_coord, 0);
+					VocClass::PlayAt(weapon->Sound.Pick(SoundRandomSeed), fire_coord);
 				}
 				if (anim_type != 0) {
 					AnimClass * anim = new AnimClass(anim_type, fire_coord);
@@ -4865,17 +4860,11 @@ BulletClass * TechnoClass::Fire_At(AbstractClass * target, int which)
 	}
 	// RA2: A limbo launch preserves selection and team membership for the returning firer.
 	if (weapon->LimboLaunch) {
-		if (TClass->ReselectIfLimboed && IsSelected) {
-			HouseClass * house = Owner_HouseClass();
-			if (house->Is_Player_Control() && target->RTTI == RTTI_INFANTRY) {
-				ShouldBeReselectOnUnlimbo = true;
-			}
+		if (TClass->ReselectIfLimboed && IsSelected && Owner_HouseClass()->Is_Player_Control() && target->RTTI == RTTI_INFANTRY) {
+			ShouldBeReselectOnUnlimbo = true;
 		}
-		if (TClass->RejoinTeamIfLimboed) {
-			FootClass * foot = ::As_Foot(this);
-			if (foot != NULL && foot->Team != NULL && target->RTTI == RTTI_INFANTRY) {
-				OldTeam = ::As_Foot(this)->Team;
-			}
+		if (TClass->RejoinTeamIfLimboed && ::As_Foot(this) != NULL && ::As_Foot(this)->Team != NULL && target->RTTI == RTTI_INFANTRY) {
+			OldTeam = ::As_Foot(this)->Team;
 		}
 		Limbo();
 		if (weapon->WarheadPtr->Parasite) {
@@ -4901,7 +4890,6 @@ BulletClass * TechnoClass::Fire_At(AbstractClass * target, int which)
 	}
 	return bullet;
 }
-#endif
 
 
 /// <summary>
@@ -5390,7 +5378,8 @@ bool TechnoClass::Can_Deploy_Now(void) const
 						north != NULL && north->IsUnderBridge) return(false);
 				}
 				if (House->IsHuman && hereptr->Land_Type() == LAND_WATER) return(false);
-				return(Get_Cell_Ptr()->Cell_Building() == NULL ? true : false); // RA2: no bunker exception (YR adds one); the archive's ? true : false idiom, the image's sete (judgment flag)
+				if (Get_Cell_Ptr()->Cell_Building() != NULL) return false;
+				return true;
 			}
 			break;
 		}

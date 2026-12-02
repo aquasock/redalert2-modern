@@ -74,6 +74,7 @@
 #include "incdec.h"
 #include "inline.h"
 #include "lightcon.h"
+#include "overtype.h" // RA2: Unlimbo reads OverlayTypes; include order from ra2-decomp terrain.cpp
 #include "rect.h"
 #include "rules.h"
 #include "scenario.h"
@@ -84,7 +85,6 @@
 #include "terrtype.h"
 #include "tracker.h"
 #include "warhead.h"
-#include "overtype.h" // RA2: Unlimbo reads OverlayTypes
 
 #include "draw.hh"
 

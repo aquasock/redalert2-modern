@@ -783,3 +783,4 @@ unsigned short UDPInterfaceClass::Get_Port (void)
 	return(Port);
 }
 
+bool IsMalformedPacketReported;

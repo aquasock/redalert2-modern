@@ -97,10 +97,6 @@ void __fastcall Reload_Art_Set(void); // RA2: 0x006F31B0; frees and loads again 
 void __fastcall Send_Port_Unreachable(void); // RA2: 0x0062E840
 void __fastcall Planning_Update(void); // RA2: 0x00614010; the planning mode's per frame update
 void __fastcall Planning_Free_Nodes(void); // RA2: 0x006142F0; deletes the planning items
-static inline const CommandClass * Hotkey_Command(KeyNumType key) // RA2: Keyboard_Process looks the second key up through an inline copy of its own
-{
-	return HotkeyCommands[key];
-}
 enum {
 	SCROLL_UP = 0x0001, // RA2: bits of ScrollKeys
 	SCROLL_DOWN = 0x0010,
@@ -755,7 +751,7 @@ void Keyboard_Process(KeyNumType & input)
 	if (cmd == NULL) {
 		cmd = HotkeyCommands[key];
 	} else if (!cmd->PreventCombinationOverride(key)) {
-		cmd = Hotkey_Command(key);
+		cmd = HotkeyCommands[key]; // RA2: the table read directly and each scroll arm below one conditional assignment, as gibbo101/ra2-decomp's Yuri's Revenge Keyboard_Process does (src/mainloop.cpp)
 	}
 
 	if (cmd != NULL && (!IgnoreInput || _wcsicmp((wchar_t const *)cmd->Get_Category(), L"Debug") == 0)) { // RA2 0x005406E0: Message_Input first, then the commands through the three extra CommandClass slots
@@ -781,29 +777,13 @@ void Keyboard_Process(KeyNumType & input)
 	} else if (plain == KN_TAB) {
 		Map.Zoom_Mode_Control();
 	} else if (plain == KN_LEFT) {
-		if (input & KN_RLSE_BIT) {
-			ScrollKeys &= ~SCROLL_LEFT;
-		} else {
-			ScrollKeys |= SCROLL_LEFT;
-		}
+		ScrollKeys = (input & KN_RLSE_BIT) ? (ScrollKeys & ~SCROLL_LEFT) : (ScrollKeys | SCROLL_LEFT);
 	} else if (plain == KN_RIGHT) { // RA2 0x005406E0: Message_Input first, then the commands through the three extra CommandClass slots
-		if (input & KN_RLSE_BIT) {
-			ScrollKeys &= ~SCROLL_RIGHT;
-		} else {
-			ScrollKeys |= SCROLL_RIGHT;
-		}
+		ScrollKeys = (input & KN_RLSE_BIT) ? (ScrollKeys & ~SCROLL_RIGHT) : (ScrollKeys | SCROLL_RIGHT);
 	} else if (plain == KN_UP) {
-		if (input & KN_RLSE_BIT) {
-			ScrollKeys &= ~SCROLL_UP;
-		} else {
-			ScrollKeys |= SCROLL_UP;
-		}
+		ScrollKeys = (input & KN_RLSE_BIT) ? (ScrollKeys & ~SCROLL_UP) : (ScrollKeys | SCROLL_UP);
 	} else if (plain == KN_DOWN) {
-		if (input & KN_RLSE_BIT) {
-			ScrollKeys &= ~SCROLL_DOWN;
-		} else {
-			ScrollKeys |= SCROLL_DOWN;
-		}
+		ScrollKeys = (input & KN_RLSE_BIT) ? (ScrollKeys & ~SCROLL_DOWN) : (ScrollKeys | SCROLL_DOWN);
 	}
 }
 
@@ -1330,3 +1310,11 @@ static void Check_For_Focus_Loss(void)
 	return;
 }
 
+int ScrollSpeed = 21;
+
+float ScrollBoost = 2.5f;
+
+int LastNetFrameTimer;
+bool ScenarioSaveNameSet;
+int ScrollKeys;
+int ChatTarget;

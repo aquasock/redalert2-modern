@@ -521,6 +521,14 @@ class DynamicVectorClass : public VectorClass<T>
 		virtual int ID(T const * ptr) override {return(BASECLASS::ID(ptr));};
 		virtual int ID(T const & ptr) override;
 
+		// RA2: the copy assignment as Renegade's wwlib vector.h writes it out, at its place there (after the two ID functions)
+		DynamicVectorClass<T> & operator =(DynamicVectorClass<T> const & rvalue) {
+			VectorClass<T>::operator = (rvalue);
+			ActiveCount = rvalue.ActiveCount;
+			GrowthStep = rvalue.GrowthStep;
+			return(*this);
+		}
+
 		// Uninitialized Add - does everything an Add does, except copying an
 		// object into the 'new' spot in the array. It returns a pointer to
 		// the 'new' spot. (NULL if the Add failed). NOTE - you must then fill

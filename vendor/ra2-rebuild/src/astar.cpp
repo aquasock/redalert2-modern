@@ -813,33 +813,6 @@ void AStarClass::Update_Map_Dimensions(Rect const & dimensions)
 
 
 /// <summary>
-/// Fetches the cell one step of a path leads to; a tunnel step leads to the exit of the
-/// tube under the cell.
-/// </summary>
-inline Cell Blocker_Path_Cell(Cell const & cell, FacingType facing)
-{
-	if (facing == TUNNEL) {
-		TubeType tube = (TubeType)Map[cell].Tube;
-		if (tube != TUBE_NONE) {
-			return(Cell(Tubes[tube]->Exit));
-		}
-		return(Cell(0,0));
-	}
-	return(AdjacentCell[facing] + cell);
-}
-
-
-/// <summary>
-/// Fetches the cell next to a cell in the direction given.
-/// </summary>
-static inline Cell Forward_Cell(Cell const & cell, DirType const & dir)
-{
-	FacingType facing = dir.As_Dir8();
-	return Cell(cell + AdjacentCell[facing]);
-}
-
-
-/// <summary>
 /// Toggles the predicted path marks used for collision avoidance.
 /// This routine flags the cells that objects in the way are themselves about to walk
 /// through, so the search prices those cells up and steers around them. Find_Path_Regular
@@ -854,7 +827,7 @@ void AStarClass::Apply_Path_Collision_Avoidance(FootClass * foot)
 	if (IsAvoidPathCollision) {
 		Cell current_cell = foot->Get_Cell();
 		CellClass * current_cell_ptr = &Map[current_cell];
-		CellClass * next_cell_ptr = &Map[Forward_Cell(current_cell, foot->PrimaryFacing.Current())];
+		CellClass * next_cell_ptr = &Map[::Adjacent_Cell(current_cell, foot->PrimaryFacing.Current().As_Dir8())]; // RA2: TibSun's adjacent-cell expression, a facing per Next_Cell argument and an explicitly converted cell below, as gibbo101/ra2-decomp's Yuri's Revenge Apply_Path_Collision_Avoidance does (src/astar.cpp)
 
 		FootClass * blocker;
 		bool on_bridge;
@@ -898,7 +871,8 @@ void AStarClass::Apply_Path_Collision_Avoidance(FootClass * foot)
 
 				marked_path = true;
 				while (blocker->Path[index] != FACING_NONE && index < ARRAY_SIZE(blocker->Path)) {
-					blocker_cell = Blocker_Path_Cell(blocker_cell, blocker->Path[index]);
+					FacingType facing = blocker->Path[index];
+					blocker_cell = Next_Cell(blocker_cell, facing);
 					Map[blocker_cell].IsPredictedPath = !Map[blocker_cell].IsPredictedPath;
 					index++;
 				}
@@ -913,7 +887,8 @@ void AStarClass::Apply_Path_Collision_Avoidance(FootClass * foot)
 
 		for (int x = -2; x < 3; x++) {
 			for (int y = -2; y < 3; y++) {
-				CellClass * cellptr = &Map[next_cell_ptr->Fetch_CellID() + Cell(x, y)];
+				Cell cell = Cell(next_cell_ptr->Fetch_CellID() + Cell(x, y));
+				CellClass * cellptr = &Map[cell];
 				if (cellptr->Flag.Composite && cellptr->Fetch_CellID() != current_cell) {
 					cellptr->IsPredictedPath = !cellptr->IsPredictedPath;
 				}

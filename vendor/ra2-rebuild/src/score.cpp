@@ -410,8 +410,9 @@ int ScoreClass::Alloc_Object(ScoreAnimClass *obj)
 /// <returns>bool; Is the object gone from the animation list?</returns>
 bool ScoreClass::Score_Object_Not_Present(ScoreAnimClass * obj)
 {
-	bool done = ScoreObjs.ID(obj) == -1 ? true : false;
-	return(done);
+	int index = ScoreObjs.ID(obj);
+	bool absent = index == -1;
+	return(absent);
 }
 
 

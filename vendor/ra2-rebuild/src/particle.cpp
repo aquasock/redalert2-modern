@@ -29,6 +29,7 @@
 #include "convert.h"
 #include "draw.h"
 #include "dsurface.h"
+#include "ftimer.h" // RA2: Draw_It reads Frame; moved from the appended tail to its alphabetical place: archive convention, no reference lists it for this unit, the image cannot confirm
 #include "globals.h"
 #include "goptions.h"
 #include "house.h"
@@ -51,7 +52,6 @@
 #include "zbuffer.h"
 
 #include "draw.hh"
-#include "ftimer.h" // RA2: Draw_It reads Frame
 
 namespace FPSCounter { extern unsigned CurrentFrameRate; } // RA2: declared as RA2's code uses it
 namespace Detail { unsigned GetMinFrameRate(void); } // RA2: declared as RA2's code uses it

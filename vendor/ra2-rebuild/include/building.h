@@ -655,7 +655,7 @@ class BuildingClass : public TechnoClass
 };
 
 void Adjust_House_Power(HouseClass * house);
-void Draw_Radial_Ellipse(unsigned radius, bool sweep, Coord center, RGBClass color, bool faded, bool in_pixels); // RA2: 0x451BF0
+void Draw_Radial_Ellipse(Coord center, RGBClass color, unsigned radius, bool sweep, bool faded, bool in_pixels); // RA2: 0x451BF0
 BuildingClass * Find_Unit_Repair_Facility(HouseClass * house, TechnoClass * obj);
 
 

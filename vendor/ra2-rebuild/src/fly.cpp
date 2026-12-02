@@ -1095,7 +1095,16 @@ bool FlyLocomotionClass::Process_Landing(void)
 /// </summary>
 /// <param name="stage_approach">Should the approach speed and turret aim be staged for arrival?</param>
 /// <returns>Returns with the distance remaining to the destination.</returns>
-#ifdef RA2_NON_MATCHING // not exact: 547 bytes differ by position, 87 instruction lines in 32 hunks (stack offsets blind), ours 1,633 B of 1,633, no unbound references (lane O107 prep, 2026-11-28: the draft compiles with this guard open); before: 547 bytes differ against the image bound 004be720 (1633 body bytes; the building kept as a BuildingClass pointer and the aircraft through As_Aircraft before New_LZ, as ra2-decomp (PR339) has it, same code; 1456 before TibSun's strafe block at its place: the Coord here local, Point2D(here).Distance_To and DIR_STEP_8 from its fly.cpp): DirType's operator>= inline where the original calls it (0x4be97d); frame 0x34 against 0x2c, 2026-11-23 (lane F35): the first direction through Red Alert's inline ObjectClass::Direction(Coord const &), from which the image calls DirType::Direction 0x423EF0 as it does here
+static inline int _Distance(FootClass * object, Coord const & to) // ra2-decomp's file-local helper (src/fly.cpp, the matched Yuri's Revenge twin 0x4CEFB0)
+{
+	return(object->Center_Coord().TPoint2D<int>::Distance_To(to)); // RA2: the planar distance through the base class (flagged variation, kind spelling: the twin names a Point2D difference and takes its Length; same code, a smaller inline charge)
+}
+
+static inline DirType _Direction(FootClass * object, Coord const & to) // ra2-decomp's file-local helper, as above
+{
+	return(DirType().Direction(object->Center_Coord(), to));
+}
+
 int FlyLocomotionClass::Nearing_Target(bool stage_approach, CoordStruct coord)
 {
 	LinkedTo->Get_Cell(); // RA2: the cell is fetched and not used
@@ -1113,13 +1122,14 @@ int FlyLocomotionClass::Nearing_Target(bool stage_approach, CoordStruct coord)
 	 * Determine the distance to the target. If there is a building sitting on the target
 	 * cell (and this isn't a hunter-seeker), measure to the center of that building instead.
 	 */
-	Coord aim = coord;
+	Coord aim;
+	aim = coord;
 	BuildingClass * building = Map[Coord(coord).As_Cell()].Cell_Building();
 	if (building != NULL && !LinkedTo->TClass->IsHunterSeeker) {
 		if (!LinkedTo->ContainsLink(building)) { // RA2: a building the aircraft is not linked to is no aim point; an aircraft heads for a landing zone near it instead
-			AircraftClass * aircraft = As_Aircraft(LinkedTo);
-			if (aircraft != NULL) {
-				AbstractClass * dock = aircraft->New_LZ(building);
+			FootClass * foot = LinkedTo;
+			if (foot != NULL && foot->Fetch_RTTI() == RTTI_AIRCRAFT) {
+				AbstractClass * dock = ((AircraftClass *)foot)->New_LZ(building);
 				if (dock == NULL) {
 					aim = COORD_NONE;
 				} else {
@@ -1133,25 +1143,24 @@ int FlyLocomotionClass::Nearing_Target(bool stage_approach, CoordStruct coord)
 
 	LinkedTo->Get_Height();
 
-	int dist = Distance(Point2D(LinkedTo->Center_Coord()), Point2D(aim));
+	int dist = _Distance(LinkedTo, aim);
 
 	/*
 	 * Turn the body of the aircraft to face the destination coordinate.
 	 */
 	if (flyctrl == NULL || !flyctrl->Is_Locked()) {
-		DirType dir = LinkedTo->Direction(coord); // RA2: ObjectClass::Direction (the image calls DirType::Direction 0x423EF0 from it)
+		DirType dir = _Direction(LinkedTo, coord);
 
-		bool turn = true;
+		bool turn = true; // the TibSun archive's structure (fly.cpp 1106)
 		if (flyctrl != NULL && flyctrl->Is_Strafe()) {
-			Coord here = LinkedTo->Center_Coord(); // RA2: the center used by the three-cell strafe test
-			if (!(Point2D(here).Distance_To(Coord(coord)) > CELL_LEPTON * 3 ||
+			if (!(_Distance(LinkedTo, coord) > CELL_LEPTON * 3 ||
 					dir.Is_Complete_Turn(LinkedTo->PrimaryFacing.Current(), DIR_STEP_8))) {
 				turn = false;
 			}
 		}
 
 		if (turn) {
-			LinkedTo->PrimaryFacing.Set_Desired(LinkedTo->Direction(coord)); // RA2: ObjectClass::Direction
+			LinkedTo->PrimaryFacing.Set_Desired(_Direction(LinkedTo, coord));
 		}
 	}
 
@@ -1180,7 +1189,7 @@ int FlyLocomotionClass::Nearing_Target(bool stage_approach, CoordStruct coord)
 
 	} else {
 		if (flyctrl == NULL || !flyctrl->Is_Locked()) {
-			LinkedTo->SecondaryFacing.Set_Desired(Direction(LinkedTo->Center_Coord(), coord));
+			LinkedTo->SecondaryFacing.Set_Desired(DirType(Direction(LinkedTo->Center_Coord(), coord)));
 		}
 	}
 
@@ -1195,7 +1204,8 @@ int FlyLocomotionClass::Nearing_Target(bool stage_approach, CoordStruct coord)
 			FlightLevel = LinkedTo->TClass->Flight_Level();
 		} else {
 			float frac = (float)(dist / LinkedTo->TClass->SlowdownDistance);
-			FlightLevel = (int)(LinkedTo->TClass->Flight_Level() * frac + (1.0f - frac) * (LinkedTo->TClass->Flight_Level() / 3)); // RA2: the ratio multiplies the flight level, the remainder the third of it
+			TechnoTypeClass const * ttype = LinkedTo->TClass; // ra2-decomp's twin text (reference-borne: used once)
+			FlightLevel = (int)((1.0f - frac) * (LinkedTo->TClass->Flight_Level() / 3) + ttype->Flight_Level() * frac); // RA2: the ratio multiplies the flight level, the remainder the third of it
 		}
 	} else {
 		FlightLevel = LinkedTo->TClass->Flight_Level();
@@ -1238,7 +1248,6 @@ int FlyLocomotionClass::Nearing_Target(bool stage_approach, CoordStruct coord)
 
 	return(dist);
 }
-#endif
 
 
 

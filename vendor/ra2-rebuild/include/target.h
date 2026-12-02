@@ -88,7 +88,7 @@ class CCINIClass;
 class xTargetClass
 {
 	friend class CCINIClass;
-	protected:
+	public:
 
 		/*
 		 * This specifies what kind of thing the target names, and so how the ID is to be
@@ -103,8 +103,6 @@ class xTargetClass
 		 * by ID rather than by pointer so the target survives the object being reallocated.
 		 */
 		unsigned char RTTI; // RA2: a byte; the packed class is 5 bytes
-
-	public:
 
 		// conversion operator to RTTIType
 		operator RTTIType (void) const {return(RTTIType(RTTI));}

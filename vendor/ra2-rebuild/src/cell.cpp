@@ -104,6 +104,7 @@
 #include "dsurface.h"
 #include "fog.h"
 #include "globals.h"
+#include "goptions.h" // RA2: Options.DetailLevel is the detail level a light is tested against; include order from ra2-decomp cell.cpp
 #include "houstype.h"
 #include "incdec.h"
 #include "infatype.h"
@@ -143,7 +144,6 @@
 #include "tube.hh"
 
 
-#include "goptions.h" // RA2: Options.DetailLevel is the detail level a light is tested against
 #include "_theater.h"
 
 
@@ -1867,8 +1867,8 @@ bool CellClass::Draw_Placement_Cursor(Point2D const & xpoint, Rect const & clipr
 /// <param name="drawpoint">The pixel position to draw the shape at.</param>
 /// <param name="cliprect">The clipping rectangle to draw within.</param>
 /// <param name="shapenum">The shroud shape to draw.</param>
-#ifdef RA2_NON_MATCHING // not exact: against the image bound (675 B) 646 bytes differ (was 721; the clipped extents named, the contiguous raster as counted loops; left: the ebp frame and the full-width compare at 0x79DAD0: the contiguous raster is the author's own assembly, an ebp frame in an /O2 unit, the loop registers loaded from named locals, `cmp eax, dword ptr [0x79DAD0]` and `dec / jg` latches; the archive has no __asm here and ra2-decomp rebuilds the function as MASM in src/ra2asm/cell.asm, so this draft cannot become exact as C++, lane F58), 2026-11-23; handwritten: the range 0x474260-0x474503 is in status.py HANDWRITTEN (author `__asm` block 0x4744CB-0x4744FA; out of the in-scope tail, behaviour draft only, lane O72), 2026-11-24
-void CellClass::Draw_Shroud_Or_Fog_Shape(Point2D const & drawpoint, Rect const & cliprect, int shapenum)
+static int const ShroudTransparent = 0xFE; // RA2: 0x0079DAD0, the constant the inline-assembly copy loop compares against (cell's own .rdata, after ONE_RAD)
+void CellClass::Draw_Shroud_Or_Fog_Shape(Point2D const & drawpoint, Rect const & cliprect, int shapenum) // RA2: 0x00474260; RobinDigitalPro/ra2-1001-decomp's text (src/m85/src/cell.cpp at b389f3b, 1.001) in this tree's names. Inline assembly with no archive __asm here (TibSun cell.cpp has no fast path): binary-derived inline assembly (user, 2026-11-29; lane O140, landed by lane O141)
 {
 	static bool shapes_loaded = false;
 	static ShapeSet const * shadow_shapes = NULL;
@@ -1900,19 +1900,15 @@ void CellClass::Draw_Shroud_Or_Fog_Shape(Point2D const & drawpoint, Rect const &
 
 	int inter_left = MAX(cliprect.X, drawpoint.X + shaperect.X);
 	int src_x = inter_left - drawpoint.X - shaperect.X;
-	int inter_right = MIN(drawpoint.X + shaperect.X + shaperect.Width, cliprect.X + cliprect.Width);
+	int inter_right = MIN(cliprect.X + cliprect.Width, drawpoint.X + shaperect.X + shaperect.Width); // RA2: clip edge first
 
-	int width = inter_right - inter_left;
-	int height = inter_bottom - inter_top;
+	int shape_skip = drawpoint.X - inter_right + shaperect.X + shaperect.Width + src_x;
+	int alpha_skip = inter_left - inter_right + AlphaBuffer->Get_Buffer_Width();
 
-	int shape_skip = shaperect.Width - width;
-	int alpha_skip = AlphaBuffer->Get_Buffer_Width() - width;
-
-	unsigned char const * shapeptr = (unsigned char const *)shapes->Get_Data(shapenum);
+	unsigned char * shapeptr = (unsigned char *)shapes->Get_Data(shapenum);
 	unsigned short * alphaptr = (unsigned short *)AlphaBuffer->Get_Buffer_Offset(Point2D(inter_left, inter_top - TacticalRect.Y));
-
-	shapeptr += src_x + src_y * shaperect.Width;
-	if (&alphaptr[width + height * AlphaBuffer->Get_Buffer_Width() + 2] >= (unsigned short *)AlphaBuffer->Get_Buffer_End()) {
+	shapeptr += src_x + src_y * shaperect.Width; // RA2: pointer advanced in place
+	if (&alphaptr[inter_right - inter_left + (inter_bottom - inter_top) * AlphaBuffer->Get_Buffer_Width() + 2] >= (unsigned short *)AlphaBuffer->Get_Buffer_End()) {
 		for (int i = inter_top; i < inter_bottom; i++) {
 			for (int j = inter_left; j < inter_right; j++) {
 				unsigned char pixel = *shapeptr++;
@@ -1927,20 +1923,35 @@ void CellClass::Draw_Shroud_Or_Fog_Shape(Point2D const & drawpoint, Rect const &
 			alphaptr = (unsigned short *)AlphaBuffer->Wrap_Overflow((unsigned)alphaptr);
 		}
 	} else {
-		for (int rows = height; rows > 0; --rows) {
-			for (int columns = width; columns > 0; --columns) {
-				unsigned int pixel = *shapeptr++;
-				if (pixel != 0xFE) {
-					*alphaptr = (unsigned short)pixel;
-				}
-				++alphaptr;
-			}
-			shapeptr += shape_skip;
-			alphaptr += alpha_skip;
+		// RA2: the unwrapped copy is an inline-assembly loop (0x004744CB-0x004744FA)
+		int height = inter_bottom - inter_top;
+		int width = inter_right - inter_left;
+		__asm {
+			mov	esi, [shapeptr]
+			mov	edi, [alphaptr]
+			mov	edx, [height]
+			mov	ebx, [alpha_skip]
+			add	ebx, ebx
+		rowloop:
+			mov	ecx, [width]
+		colloop:
+			xor	eax, eax
+			mov	al, [esi]
+			inc	esi
+			cmp	eax, [ShroudTransparent]
+			je	skip
+			mov	[edi], ax
+		skip:
+			add	edi, 2
+			dec	ecx
+			jg	colloop
+			add	esi, [shape_skip]
+			add	edi, ebx
+			dec	edx
+			jg	rowloop
 		}
 	}
 }
-#endif
 
 
 /// <summary>
@@ -4559,9 +4570,9 @@ void CellClass::Init_Light(int & intensity, int & ambient, int & brightness, int
 	if (CellID != Cell(0, 0) && CellID != Cell(-1, -1)) {
 
 		brightness = NORMAL_LIGHT * Scen->CurrentAmbientLight / 100;
-		red_tint = NORMAL_LIGHT * Scen->RedTint / 100;
-		green_tint = NORMAL_LIGHT * Scen->GreenTint / 100;
-		blue_tint = NORMAL_LIGHT * Scen->BlueTint / 100;
+		red_tint = NORMAL_LIGHT * Scen->NormalLighting.RedTint / 100;
+		green_tint = NORMAL_LIGHT * Scen->NormalLighting.GreenTint / 100;
+		blue_tint = NORMAL_LIGHT * Scen->NormalLighting.BlueTint / 100;
 		ambient = 0;
 
 		for (int i = 0; i < LightSources.Count(); i++) {
@@ -4590,14 +4601,14 @@ void CellClass::Init_Light(int & intensity, int & ambient, int & brightness, int
 		alt_brightness = brightness;
 
 		if (IonStormClass::Is_Ion_Storm_Active()) {
-			brightness += Height * Scen->IonLevelLight - Scen->IonGroundLight;
-			alt_brightness += (Height + BRIDGE_CELL_HEIGHT) * Scen->IonLevelLight - Scen->IonGroundLight;
+			brightness += Height * Scen->IonLighting.LevelLight - Scen->IonLighting.GroundLight;
+			alt_brightness += (Height + BRIDGE_CELL_HEIGHT) * Scen->IonLighting.LevelLight - Scen->IonLighting.GroundLight;
 		} else if (NukeFlash::IsFadingIn()) { // RA2: a nuke flash lights the cell with the scenario's nuke values
-			brightness += Height * Scen->NukeLevelLight - Scen->NukeGroundLight;
-			alt_brightness += (Height + BRIDGE_CELL_HEIGHT) * Scen->NukeLevelLight - Scen->NukeGroundLight;
+			brightness += Height * Scen->NukeLighting.LevelLight - Scen->NukeLighting.GroundLight;
+			alt_brightness += (Height + BRIDGE_CELL_HEIGHT) * Scen->NukeLighting.LevelLight - Scen->NukeLighting.GroundLight;
 		} else {
-			brightness += Height * Scen->LevelLight - Scen->GroundLight;
-			alt_brightness += (Height + BRIDGE_CELL_HEIGHT) * Scen->LevelLight - Scen->GroundLight;
+			brightness += Height * Scen->NormalLighting.LevelLight - Scen->NormalLighting.GroundLight;
+			alt_brightness += (Height + BRIDGE_CELL_HEIGHT) * Scen->NormalLighting.LevelLight - Scen->NormalLighting.GroundLight;
 		}
 
 		brightness = MIN(brightness, 2000); // RA2: the brightness is capped before the tile brightness is taken from it
@@ -4638,14 +4649,14 @@ void CellClass::Recalc_Light(void)
 	AltBrightness = Brightness;
 
 	if (IonStormClass::Is_Ion_Storm_Active()) {
-		Brightness += Height * Scen->IonLevelLight - Scen->IonGroundLight;
-		AltBrightness += (Height + BRIDGE_CELL_HEIGHT) * Scen->IonLevelLight - Scen->IonGroundLight;
+		Brightness += Height * Scen->IonLighting.LevelLight - Scen->IonLighting.GroundLight;
+		AltBrightness += (Height + BRIDGE_CELL_HEIGHT) * Scen->IonLighting.LevelLight - Scen->IonLighting.GroundLight;
 	} else if (NukeFlash::IsFadingIn()) { // RA2: a fading-in nuke flash lights the cell with the scenario's nuke values
-		Brightness += Height * Scen->NukeLevelLight - Scen->NukeGroundLight;
-		AltBrightness += (Height + BRIDGE_CELL_HEIGHT) * Scen->NukeLevelLight - Scen->NukeGroundLight;
+		Brightness += Height * Scen->NukeLighting.LevelLight - Scen->NukeLighting.GroundLight;
+		AltBrightness += (Height + BRIDGE_CELL_HEIGHT) * Scen->NukeLighting.LevelLight - Scen->NukeLighting.GroundLight;
 	} else {
-		Brightness += Height * Scen->LevelLight - Scen->GroundLight;
-		AltBrightness += (Height + BRIDGE_CELL_HEIGHT) * Scen->LevelLight - Scen->GroundLight;
+		Brightness += Height * Scen->NormalLighting.LevelLight - Scen->NormalLighting.GroundLight;
+		AltBrightness += (Height + BRIDGE_CELL_HEIGHT) * Scen->NormalLighting.LevelLight - Scen->NormalLighting.GroundLight;
 	}
 
 	TileBrightness = (Brightness * Intensity) >> 16;

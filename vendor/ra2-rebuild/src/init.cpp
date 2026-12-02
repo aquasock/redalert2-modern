@@ -58,18 +58,23 @@
 #include "rect.h" // RA2: the header statics, in the order of the unit's initializer table
 #include "geometry.h"
 #include "init.h"
+#include "_command.h" // RA2: AllCommands, HotkeyCommands; include order from ra2-decomp init.cpp
+#include "_convert.h" // RA2: Bootstrap: the drawers; include order from ra2-decomp init.cpp
 #include "bitfont.h" // RA2: Draw_Loading_Screen measures its text with a BitFont
 #include "_keyboar.h"
 #include "_palette.h"
 #include "_pk.h"
 #include "_rand.h"
 #include "_surface.h"
+#include "_tactica.h" // RA2: TacticalMap; include order from ra2-decomp init.cpp
+#include "_theater.h" // RA2: Init_Theater: Theaters; include order from ra2-decomp init.cpp
 #include "airctype.h"
 #include "anim.h"
 #include "builtype.h"
 #include "bullettype.h"
 #include "cd.h"
 #include "cell.h"
+#include "command.h" // RA2: the keyboard commands Init_Commands creates; include order from ra2-decomp init.cpp
 #include "conquer.h"
 #include "dbgprint.h"
 #include "audtimer.h" // RA2: AudioGetTime, for the loading screen hold time
@@ -77,6 +82,7 @@
 #include "msgloop.h" // RA2: Get_Input_Record_Mode, which Init_Random asks
 #include "shapeset.h" // RA2: the loading screen picture is a ShapeSet
 #include "stringtable.h" // RA2: StringTable::LoadString, with RA2's source file and line
+#include "tactical.h" // RA2: Tactical; include order from ra2-decomp init.cpp
 #include "dialog.h"
 #include "dsurface.h"
 #include "gamedlg.h"
@@ -96,21 +102,26 @@
 #include "rndstraw.h"
 #include "rules.h"
 #include "scenario.h"
+#include "scheme.h" // RA2: as above: ColorSchemes; include order from ra2-decomp init.cpp
 #include "smudtype.h"
 #include "theme.h"
+#include "tracker.h" // RA2: Delete_All_Objects: ObjectsToDelete, TargetTracker, Process_Deferred_Deletion; include order from ra2-decomp init.cpp
 #include "unittype.h"
 #include "vein.h"
 #include "campaign.h" // RA2: CampaignClass::From_Name, Campaigns
 #include "voc.h" // RA2: VocClass::PlayGlobal
+#include "volinfo.h" // RA2: Init_CDROM_Access: VolumeCheck; include order from ra2-decomp init.cpp
 #include "audioctl.h" // RA2: AudioController
 #include "queue.h" // RA2: DoList and OutList
 #include "_tooltip.h" // RA2: ToolTips
+#include "_voxel.h" // RA2: Bootstrap: Set_Voxel_Light_Angle; include order from ra2-decomp init.cpp
 #include "cctooltip.h" // RA2: CCToolTip::Activate
 #include "movie.h" // RA2: Movies, Play_Movie
 #include "enviro.h" // RA2: Environment
 #include "misc.h" // RA2: Set_Palette
 #include "skirmish.h" // RA2: Skirmish_Mode_Dialog
 #include "modemhst.h" // RA2: ModemHost
+#include "mono.h" // RA2: Bootstrap clears mono page 4; include order from ra2-decomp init.cpp
 #include "modemgst.h" // RA2: ModemGuest
 #include "wspipx.h" // RA2: IPXInterfaceClass
 #include "netdlg2.h" // RA2: Net2Init_Network
@@ -133,17 +144,12 @@
 #include "obscure.h" // RA2: Obfuscate
 #include "wsproto.h" // RA2: Set_Packet_Loss_Percent, for -DROP=
 #include "firewall.h" // RA2: FirewallHelper.Port
-#include "command.h" // RA2: the keyboard commands Init_Commands creates
-#include "_command.h" // RA2: AllCommands, HotkeyCommands
-#include "tactical.h" // RA2: Tactical
-#include "_tactica.h" // RA2: TacticalMap
-#include "building.h" // RA2: the tab commands place the building they are given
-#include "unit.h" // RA2: Center_Base_View looks through Units
-#include "tracker.h" // RA2: Delete_All_Objects: ObjectsToDelete, TargetTracker, Process_Deferred_Deletion
 #include "bullet.h"
 #include "trigger.h"
 #include "tube.h"
+#include "unit.h" // RA2: Center_Base_View looks through Units; include order from ra2-decomp init.cpp
 #include "blight.h"
+#include "building.h" // RA2: the tab commands place the building they are given; include order from ra2-decomp init.cpp
 #include "overlay.h"
 #include "partsys.h"
 #include "wave.h"
@@ -164,17 +170,11 @@
 #include "ebolt.h"
 #include "laser.h"
 #include "beacon.h"
-#include "_theater.h" // RA2: Init_Theater: Theaters
-#include "scheme.h" // RA2: as above: ColorSchemes
 #include "mpu.h" // RA2: Get_Performance_Profile: Get_RDTSC_CPU_Speed
-#include "mono.h" // RA2: Bootstrap clears mono page 4
 #include "bittext.h" // RA2: Bootstrap creates the BitText
-#include "volinfo.h" // RA2: Init_CDROM_Access: VolumeCheck
 #include "wolopt.h" // RA2: Init_CDROM_Access: WOLOptionsClass
 #include "voxdrsys.h" // RA2: Bootstrap: VoxelDrawSystem::Load_VPL_File
-#include "_voxel.h" // RA2: Bootstrap: Set_Voxel_Light_Angle
 #include "voxel.h" // RA2: Bootstrap: Init_Voxel_Matrices
-#include "_convert.h" // RA2: Bootstrap: the drawers
 #include "convert.h"
 
 
@@ -5846,3 +5846,14 @@ int Get_Performance_Profile(void)
 	return(PerformanceProfile);
 }
 
+int AudioAllowed = 1;
+
+AudioController SideSound;
+int RecordPlayRequest;
+TimeStamp LoadingScreenHoldUntil;
+TimeStamp SideSoundTime;
+int HoveredSideButton;
+bool NoExceptionHandler;
+bool CampaignListShown;
+HWND PressedSideButton;
+int TrailerMovieIndex;

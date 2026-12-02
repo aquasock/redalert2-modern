@@ -90,6 +90,7 @@
 #include "_surface.h"
 #include "_tooltip.h"
 #include "bench.h"
+#include "bittext.h" // RA2: the includes this file needs; moved from the appended tail to its alphabetical place: archive convention, no reference lists it for this unit, the image cannot confirm
 #include "building.h"
 #include "cctooltip.h"
 #include "conquer.h"
@@ -100,6 +101,7 @@
 #include "event.h"
 #include "factory.h"
 #include "font.h"
+#include "ftimer.h" // RA2: the includes this file needs; moved from the appended tail to its alphabetical place: archive convention, no reference lists it for this unit, the image cannot confirm
 #include "globals.h"
 #include "goptions.h"
 #include "house.h"
@@ -126,8 +128,6 @@
 
 #include "bench.hh"
 #include "color.hh"
-#include "bittext.h" // RA2: the includes this file needs
-#include "ftimer.h" // RA2: the includes this file needs
 
 inline int Bottom_Extra(void) // RA2: the strips leave this much room for the scroll buttons, inline in the strip's Draw_It (0x67F800)
 {
@@ -139,7 +139,6 @@ inline int Max_Visible_Rows(void) // RA2: the rows that fit, inline in Draw_It (
 }
 PaletteClass * Get_Game_Palette(void); // RA2: 0x6F45E0, the pointer at 0xAC11A0 (the sidebar layout's module)
 void Set_Tab_Building(BuildingClass * building); // RA2: 0x6F8A00; the structure or defense tab (by the building type's build category) shows this building
-void Clear_Sidebar_Tab_Object(TechnoClass * techno); // RA2: 0x6F8A20 (scenario.cpp), forgets techno in the sidebar tab slots
 namespace Unsorted { extern bool ArmageddonMode; }
 namespace Game { extern bool IsActive; extern HWND hWnd; }
 namespace Unsorted { extern bool ScenarioStarted; }
@@ -355,7 +354,7 @@ void SidebarClass::Init_Clear(void)
  * HISTORY:                                                                                    *
  *   12/24/1994 JLB : Created.                                                                 *
  *=============================================================================================*/
-void SidebarClass::Recalc_Layout()
+void SidebarClass::Recalc_Layout(void)
 {
 	SidebarRect.Width = SidebarWidth;
 	SidebarRect.Y = 0x9E;
@@ -395,7 +394,7 @@ void SidebarClass::Recalc_Layout()
 }
 
 
-void SidebarClass::Recalc_Horizontal_Layout()
+void SidebarClass::Recalc_Horizontal_Layout(void)
 {
 	if (Options.IsSidebarOnRight) {
 		SidebarRect.X = TacticalRect.X + TacticalRect.Width;
@@ -415,7 +414,7 @@ void SidebarClass::Recalc_Horizontal_Layout()
 }
 
 
-void SidebarClass::Init_IO()
+void SidebarClass::Init_IO(void)
 {
 	RadarClass::Init_IO();
 	Recalc_Layout();
@@ -497,7 +496,7 @@ void SidebarClass::Init_IO()
 }
 
 
-void SidebarClass::Init_For_House()
+void SidebarClass::Init_For_House(void)
 {
 	PowerClass::Init_For_House();
 	PaletteClass palette = *Get_Game_Palette();
@@ -543,7 +542,7 @@ void SidebarClass::Init_For_House()
 }
 
 
-void SidebarClass::DisposeOfArt()
+void SidebarClass::DisposeOfArt(void)
 {
 	PowerClass::DisposeOfArt();
 	if (SidebarShapeAllocated[SBSHAPE_TOP]) {
@@ -588,7 +587,7 @@ void SidebarClass::DisposeOfArt()
 }
 
 
-void SidebarClass::Request_Redraw()
+void SidebarClass::Request_Redraw(void)
 {
 	IsToRedraw = true;
 	Column[ActiveTabIndex].IsToRedraw = true;
@@ -801,7 +800,7 @@ bool SidebarClass::Add(RTTIType type, int id)
  * HISTORY:                                                                                    *
  *   10/28/94   JLB : Created.                                                                 *
  *=============================================================================================*/
-void SidebarClass::Update_Build_Buttons()
+void SidebarClass::Update_Build_Buttons(void)
 {
 	if (Column[ActiveTabIndex].BuildableCount > Get_Doubled_Row_Count()) {
 		if (!ScrollDownButton.Is_Enabled()) {
@@ -842,25 +841,24 @@ void SidebarClass::Update_Column_Availability(int index)
 {
 	if (Column[index].BuildableCount > 0) {
 		Update_Build_Buttons();
-	} else {
-		TabButton[index].Disable();
-		int first = -1;
-		for (int i = 0; i < 4; i++) {
-			if (Column[i].BuildableCount > 0) {
-				first = i;
-				break;
-			}
-		}
-		if (first == -1) {
-			Update_Build_Buttons();
-			if (SidebarShapes[SBSHAPE_SHUTTER_BACK]) {
-				ShutterStep = -1;
-				ShutterFrame = (SidebarShapes[SBSHAPE_SHUTTER_BACK])->Get_Count();
-			}
-		} else {
-			Select_Tab(first);
-		}
+		return;
 	}
+	TabButton[index].Disable();
+	int first, i;
+	first = i = -1;
+	while (++i < 4)
+		if (Column[i].BuildableCount > 0) {
+			first = i;
+			break;
+		}
+	if (first == -1) {
+		Update_Build_Buttons();
+		if (!SidebarShapes[SBSHAPE_SHUTTER_BACK]) return;
+		ShutterStep = -1;
+		ShutterFrame = (SidebarShapes[SBSHAPE_SHUTTER_BACK])->Count; // RA2: Count read directly (shapeset.h friend line); through Get_Count() the member is 2 IL units over the inline limit and StripClass::Recalc calls it where the image expands it
+		return;
+	}
+	Select_Tab(first);
 }
 
 
@@ -1090,11 +1088,14 @@ void SidebarClass::Blit_Sidebar(bool complete)
  *   12/31/1994 JLB : Uses mouse coordinate parameters.                                        *
  *   06/27/1995 JLB : <TAB> key toggles sidebar.                                               *
  *=============================================================================================*/
+// RA2: the named button and strip follow Select_Tab and RobinDigitalPro's 1.001 Activate_Tab.
 void SidebarClass::Activate_Tab(int index)
 {
 	ActiveTabIndex = index;
-	TabButton[index].Turn_On();
-	Column[ActiveTabIndex].Activate();
+	ShapeButtonClass & button = TabButton[index];
+	button.Turn_On();
+	StripClass & current = Column[ActiveTabIndex];
+	current.Activate();
 	Update_Build_Buttons();
 }
 
@@ -1268,13 +1269,19 @@ void SidebarClass::Recalc(void)
  * HISTORY:                                                                                    *
  *   12/09/1994 JLB : Created.                                                                 *
  *=============================================================================================*/
-#ifdef RA2_NON_MATCHING // not exact: 58 bytes differ by position, 6 instruction lines in 5 hunks (stack offsets blind), ours 1,067 B of 1,067, no unbound references (lane O107 prep, 2026-11-28: the draft compiles with this guard open); before: 58 bytes differ against the image-derived bound 0067e210 (1067 B): three instructions in the else arm's expanded Remove_Buttons (the side's extra subtracted before StripTop, StripTop in a scratch register). The order follows the number of locals the function holds, its expanded members' locals included: exact with seven to ten more referenced locals in the function now that the uncalled Activate_Tab is called here (its parameter is one unit; lane F72), and seven is the only count that leaves SelectClass::Action exact; or three to six more in Max_Visible (probes, never a landing form); ra2-decomp's written-out loops with `Max_Visible() * 2` move the window the other way (lane F48, 2026-11-23); main: best 99.04
+// RA2: the four tabs follow gibbo101/ra2-decomp's YR SidebarClass::Activate (0x6A7D70).
+// RA2 1.006 removes only the active strip's visible buttons when closing the sidebar.
 bool SidebarClass::Activate(int control)
 {
 	bool old = IsSidebarActive;
 
-	if (Session.Play && Session.Type != GAME_NORMAL && Session.Type != GAME_SKIRMISH)
-		return(old);
+	if (Session.Play) {
+		GameType type = Session.Type;
+		bool multiplayer = type != GAME_NORMAL && type != GAME_SKIRMISH;
+		if (multiplayer) {
+			return(old);
+		}
+	}
 
 	/*
 	**	Determine the new state of the sidebar.
@@ -1310,8 +1317,9 @@ bool SidebarClass::Activate(int control)
 			Add_A_Button(Upgrade);
 			for (int tab = 0; tab < STRIPS; tab++) {
 				TabButton[tab].Zap();
-				TabButton[tab].IsPressed = false; // RA2: the exe clears the byte at +0x2C of the button (IsPressed), not IsOn at +0x2D
-				Add_A_Button(TabButton[tab]);
+				ShapeButtonClass & button = TabButton[tab];
+				button.IsPressed = false; // RA2: the exe clears the byte at +0x2C of the button (IsPressed), not IsOn at +0x2D
+				Add_A_Button(button);
 			}
 			ScrollDownButton.Zap();
 			Map.Add_A_Button(ScrollDownButton);
@@ -1323,7 +1331,8 @@ bool SidebarClass::Activate(int control)
 			Add_A_Button(RadarButton);
 			for (int index = 0; index < STRIPS; index++) {
 				Column[index].TopIndex = 0;
-				if (Column[index].BuildableCount > 0) {
+				bool has_buildables = Column[index].Has_Buildables();
+				if (has_buildables) {
 					TabButton[index].Enable();
 				}
 			}
@@ -1334,11 +1343,13 @@ bool SidebarClass::Activate(int control)
 			Remove_A_Button(Upgrade);
 			Remove_A_Button(Background);
 			for (int tab = 0; tab < STRIPS; tab++) {
-				Remove_A_Button(TabButton[tab]);
+				ShapeButtonClass & button = TabButton[tab];
+				Remove_A_Button(button);
 			}
 			Remove_A_Button(ScrollDownButton);
 			Remove_A_Button(ScrollUpButton);
-			Column[ActiveTabIndex].Remove_Buttons();
+			StripClass & current = Column[ActiveTabIndex];
+			current.Remove_Buttons();
 			Remove_A_Button(RadarButton);
 		}
 
@@ -1350,7 +1361,6 @@ bool SidebarClass::Activate(int control)
 	}
 	return changed;
 }
-#endif
 
 
 /***********************************************************************************************
@@ -1461,7 +1471,7 @@ ShapeSet const * SidebarClass::StripClass::Get_Special_Cameo(SuperWeaponType typ
  * HISTORY:                                                                                    *
  *   12/24/1994 JLB : Created.                                                                 *
  *=============================================================================================*/
-void SidebarClass::StripClass::Clear_Buildables()
+void SidebarClass::StripClass::Clear_Buildables(void)
 {
 	IsScrollingDown = false;
 	IsScrolling = false;
@@ -1532,7 +1542,7 @@ void SidebarClass::StripClass::Init_Buttons(int id)
  * HISTORY:                                                                                    *
  *   01/19/1995 JLB : Created.                                                                 *
  *=============================================================================================*/
-void SidebarClass::StripClass::Add_Buttons()
+void SidebarClass::StripClass::Add_Buttons(void)
 {
 
 	int max = Map.Get_Doubled_Row_Count();
@@ -1544,7 +1554,7 @@ void SidebarClass::StripClass::Add_Buttons()
 }
 
 
-void SidebarClass::StripClass::Remove_Buttons()
+void SidebarClass::StripClass::Remove_Buttons(void)
 {
 	int max = Map.Get_Doubled_Row_Count();
 	for (int index = 0; index < max; index++) {
@@ -2063,14 +2073,14 @@ wchar_t const * SidebarClass::StripClass::Help_Text(int gadget_index)
 }
 
 
-void SidebarClass::StripClass::Activate()
+void SidebarClass::StripClass::Activate(void)
 {
 	AllowedToDraw = true;
 	Add_Buttons();
 }
 
 
-void SidebarClass::StripClass::Deactivate()
+void SidebarClass::StripClass::Deactivate(void)
 {
 	AllowedToDraw = false;
 	Remove_Buttons();
@@ -2111,7 +2121,6 @@ int SidebarClass::StripClass::Get_Progress(int index)
  *   12/31/1994 JLB : Created.                                                                 *
  *   08/06/1995 JLB : Handles multi factory tracking in same strip.                            *
  *=============================================================================================*/
-#ifdef RA2_NON_MATCHING // not exact: 6 bytes differ by position, 9 instruction lines in 3 hunks (stack offsets blind), ours 2,760 B of 2,760, no unbound references (lane O107 prep, 2026-11-28: the draft compiles with this guard open); before: 6 bytes differ (outline pixel channel shifts: the image packs Blue, Red, Green from the by-value copy, ours Blue, Green, Red; the text colour below is the image's. ra2-decomp's matched twin (2e5b2c1) measured, lane F62, 2026-11-25: its named print styles change nothing here (in Yuri's Revenge they meet a count for the observer rows, which RA2 lacks), its colour copy with the three-value call turns the text colour instead (48); neither pixel follows the local count, and distinct live globals turn them only to orders the image does not have) (lane F100, 2026-11-27: the outline's order is a count of this function's own referenced locals, but only while the pixel is written as Draw_Rect's argument beside the Rect temporary; with a named pixel or a named Rect it is the draft's order at every count. With the pixel as the argument, ra2-decomp's four named print styles (two units each) and two more locals (any two simple conditions held in bools) the function is exact, and Reposition_Sidebar 0x6819A0 then turns by 6 B (its six named ints are a window of the unit's count, and this function's locals move it; exact again only with ten more of its own). With Activate's draft compiled ahead all rows of the unit are exact with that form, so the three parked functions and the two count rows are one set: not landed. Patch: private/dossiers/fable/f100_tools/sidebar_draw_it_candidate.patch)
 void SidebarClass::StripClass::Draw_It(bool complete)
 {
 	if (AllowedToDraw && (IsToRedraw || complete)) { // RA2: only an active strip is drawn
@@ -2170,10 +2179,12 @@ void SidebarClass::StripClass::Draw_It(bool complete)
 				**	Fetch the shape number for the object type located at this current working
 				**	slot. This shape pointer is used to draw the underlying graphic there.
 				*/
-				if (index < BuildableCount) {
+				bool occupied = index < BuildableCount; // RA2: the slot holds an entry
+				if (occupied) {
 					hover = button->Is_Hovered(); // RA2: the mouse is over the button and input is on (Is_Hovered 0x681690: nothing in the image calls it, so it is expanded here; same code)
 
-					if (Buildables[index].BuildableType != RTTI_SPECIAL) {
+					bool isobject = Buildables[index].BuildableType != RTTI_SPECIAL; // RA2: an object type, not a superweapon
+					if (isobject) {
 
 						obj = Fetch_Techno_Type(Buildables[index].BuildableType, Buildables[index].BuildableID);
 						if (obj != NULL) {
@@ -2288,8 +2299,7 @@ void SidebarClass::StripClass::Draw_It(bool complete)
 					*/
 					RGBClass const & color = TooltipColor; // RA2: shared by the outline and the text below.
 					if (hover) {
-						int outline = DSurface::Build_Hicolor_Pixel(RGBClass(color));
-						SidebarSurface->Draw_Rect(window, Rect(x, y, 60, 48), outline);
+						SidebarSurface->Draw_Rect(window, Rect(x, y, 60, 48), DSurface::Build_Hicolor_Pixel(RGBClass(color)));
 					}
 
 					/*
@@ -2320,10 +2330,11 @@ void SidebarClass::StripClass::Draw_It(bool complete)
 							if (total > 1 || total > 0 && !queue->Is_Currently_Producing(obj)) {
 								wchar_t buffer[256]; // RA2: the queued count, with a dimmed box behind it
 								swprintf(buffer, L"%d", total);
+								TextPrintType style = TextPrintType(0x242);
 								Point2D point(x + QUEUE_COUNT_X_OFFSET, y + 1);
-								Rect rect = Text_Rect(buffer, point, 0x242, 2, 1);
+								Rect rect = Text_Rect(buffer, point, style, 2, 1);
 								Blend_Rect(&rect, SidebarSurface, 0, 175);
-								Fancy_Text_Print(L"%d", *SidebarSurface, cliprect, point, pixel, 0, TextPrintType(0x242), total);
+								Fancy_Text_Print(L"%d", *SidebarSurface, cliprect, point, pixel, 0, style, total);
 								hasqueuecount = true;
 							}
 						}
@@ -2339,10 +2350,11 @@ void SidebarClass::StripClass::Draw_It(bool complete)
 						**	Display text showing that the object is ready to place.
 						*/
 						if (state != NULL) {
+							TextPrintType style = TextPrintType(0x142);
 							Point2D point(x + TEXT_X_OFFSET, y + 1); // RA2: the readout sits on a dimmed box
-							Rect rect = Text_Rect(state, point, 0x142, 2, 1);
+							Rect rect = Text_Rect(state, point, style, 2, 1);
 							Blend_Rect(&rect, SidebarSurface, 0, 175);
-							Fancy_Text_Print(state, *SidebarSurface, cliprect, point, pixel, 0, TextPrintType(0x142));
+							Fancy_Text_Print(state, *SidebarSurface, cliprect, point, pixel, 0, style);
 						}
 
 						if (!completed) {
@@ -2355,15 +2367,17 @@ void SidebarClass::StripClass::Draw_It(bool complete)
 							if (factory && !factory->Is_Building() || Buildables[index].Unknown_10 == 2) { // RA2: also an entry on hold (2)
 								wchar_t const * hold = StringTable::LoadString("TXT_HOLD", NULL, "D:\\Ra2\\Sidebar.CPP", 3070); // RA2: wide text
 								if (hasqueuecount) {
+									TextPrintType style = TextPrintType(0x42);
 									Point2D point(x + 2, y + 1); // RA2: left aligned next to the count
-									Rect rect = Text_Rect(hold, point, 0x42, 2, 1);
+									Rect rect = Text_Rect(hold, point, style, 2, 1);
 									Blend_Rect(&rect, SidebarSurface, 0, 175);
-									Fancy_Text_Print(hold, *SidebarSurface, cliprect, point, pixel, 0, TextPrintType(0x42));
+									Fancy_Text_Print(hold, *SidebarSurface, cliprect, point, pixel, 0, style);
 								} else {
+									TextPrintType style = TextPrintType(0x142);
 									Point2D point(x + TEXT_X_OFFSET, y + 1);
-									Rect rect = Text_Rect(hold, point, 0x142, 2, 1);
+									Rect rect = Text_Rect(hold, point, style, 2, 1);
 									Blend_Rect(&rect, SidebarSurface, 0, 175);
-									Fancy_Text_Print(hold, *SidebarSurface, cliprect, point, pixel, 0, TextPrintType(0x142));
+									Fancy_Text_Print(hold, *SidebarSurface, cliprect, point, pixel, 0, style);
 								}
 							}
 						}
@@ -2376,7 +2390,6 @@ void SidebarClass::StripClass::Draw_It(bool complete)
 
 	}
 }
-#endif
 
 
 /***********************************************************************************************
@@ -2398,7 +2411,6 @@ void SidebarClass::StripClass::Draw_It(bool complete)
  *   01/19/1995 JLB : Created.                                                                 *
  *   06/26/1995 JLB : Doesn't collapse sidebar when buildables removed.                        *
  *=============================================================================================*/
-#ifdef RA2_NON_MATCHING // not exact: 1660 bytes differ by position, 301 instruction lines in 96 hunks (stack offsets blind), ours 1,472 B of 1,732, no unbound references (lane O107 prep, 2026-11-28: the draft compiles with this guard open); before: 1660 bytes differ by position against the image-derived bound 006802d0 (1732 B; ours 1472 B, the frame the image's): ra2-decomp's twin statements (the named type, id and last entry; BuildType's constructor clears IsAlt, sidebar.h). The image expands the plain member Update_Column_Availability here with its loop, first Update_Build_Buttons and the tab lookup, and calls the second Update_Build_Buttons and Select_Tab inside it; ours calls the member: it is over the plain-function limit by its shutter block (without that block, or declared inline, it expands and 10 to 16 instructions are left: the scratch registers of the old-position search); written with First_Used_Column() it expands but First_Used_Column is then called (327 bytes) and the member's own exact row is lost (lane F33, 2026-11-23)
 bool SidebarClass::StripClass::Recalc(void)
 {
 	int ok;
@@ -2495,18 +2507,19 @@ bool SidebarClass::StripClass::Recalc(void)
 		bool got_old = false;
 		bool got_new = false;
 
-		int oldpos;
-		for (oldpos = 0; oldpos < max_visible; oldpos++) {
-			if (previous[oldpos] != BuildType(0, RTTI_NONE)) {
+		int pos; // RA2: one scan position for both searches, the old list and then the new one (RobinDigitalPro/ra2-1001-decomp's form)
+		for (pos = 0; pos < max_visible; pos++) {
+			if (previous[pos] != BuildType(0, RTTI_NONE)) {
 				got_old = true;
 				break;
 			}
 		}
 
-		int newpos;
+		int oldpos;
 		if (got_old && BuildableCount != 0) {
-			for (newpos = 0; newpos < BuildableCount; newpos++) {
-				if (Buildables[newpos] == previous[oldpos]) {
+			oldpos = pos; // RA2: the old position is kept while pos walks the new list
+			for (pos = 0; pos < BuildableCount; pos++) {
+				if (Buildables[pos] == previous[oldpos]) {
 					got_new = true;
 					break;
 				}
@@ -2514,7 +2527,7 @@ bool SidebarClass::StripClass::Recalc(void)
 		}
 
 		if (got_old && got_new) {
-			TopIndex -= (oldpos - newpos) / 2;
+			TopIndex -= (oldpos - pos) / 2;
 			TopIndex = MAX(0, MIN(TopIndex, (BuildableCount - max_visible) / 2));
 		} else {
 			TopIndex = 0;
@@ -2525,7 +2538,6 @@ bool SidebarClass::StripClass::Recalc(void)
 	delete[] unshifted;
 	return(redraw);
 }
-#endif
 
 
 /***********************************************************************************************
@@ -2608,14 +2620,13 @@ int SidebarClass::StripClass::SelectClass::Action(unsigned flags, KeyNumType & k
 		return(1);
 	}
 
-	TechnoTypeClass const * choice = NULL;
-	int spc = SUPER_NONE;
-
 	int index = Strip->TopIndex * 2 + Index; // RA2: two cameo columns
 	RTTIType otype = Strip->Buildables[index].BuildableType;
 	int oid = Strip->Buildables[index].BuildableID;
 	int category = Strip->Buildables[index].IsAlt;
 	FactoryClass * factory = Strip->Buildables[index].Factory;
+	TechnoTypeClass const * choice = NULL; // TibSun reads the selected build entry before declaring the resolved type and special weapon.
+	int spc = SUPER_NONE;
 
 	Map.Override_Mouse_Shape(MOUSE_NORMAL);
 
@@ -3080,6 +3091,8 @@ static inline BuildingClass * As_Building(TechnoClass * object) // RA2: as in te
 }
 
 
+void Clear_Sidebar_Tab_Object(TechnoClass * techno); // RA2: 0x6F8A20 (scenario.cpp), forgets techno in the sidebar tab slots
+
 /***********************************************************************************************
  * SidebarClass::StripClass::Abandon_Produ -- Abandons production associated with sidebar.     *
  *                                                                                             *
@@ -3193,7 +3206,7 @@ int Sidebar_Which_Tab_By_Category(RTTIType type, int category, bool naval) // RA
 /// and then the mode buttons, scroll arrows, cameo buttons and their tooltip regions are
 /// moved to suit.
 /// </summary>
-int SidebarClass::First_Used_Column()
+int SidebarClass::First_Used_Column(void)
 {
 	for (int index = 0; index < 4; index++) {
 		if (Column[index].BuildableCount > 0) {
@@ -3204,29 +3217,14 @@ int SidebarClass::First_Used_Column()
 }
 
 
-void SidebarClass::Reposition_Sidebar()
+void SidebarClass::Reposition_Sidebar(void)
 {
 	PowerClass::Reposition_Sidebar();
 
 	/*
 	 * Position the sidebar.
 	 */
-	if (Options.IsSidebarOnRight) {
-		int right_edge = TacticalRect.X + TacticalRect.Width;
-		SidebarRect.X = right_edge;
-	} else {
-		SidebarRect.X = 0;
-	}
-	StripLeft = SidebarRect.X + 0x16;
-	if (Scen->IsGDI) {
-		TopButtonX = SidebarRect.X + 0x14;
-		TabButtonX = SidebarRect.X + 0x1A;
-		PowerBarLeft = SidebarRect.X + 0x27;
-	} else {
-		TopButtonX = SidebarRect.X + 0x21;
-		TabButtonX = SidebarRect.X + 0x14;
-		PowerBarLeft = SidebarRect.X + 0x27;
-	}
+	Recalc_Horizontal_Layout(); // RA2: the shared layout calculation is also called here in the matched YR Reposition_Sidebar.
 
 	/*
 	 * Position the sidebar's buttons.
@@ -3237,8 +3235,7 @@ void SidebarClass::Reposition_Sidebar()
 		SidebarShapes[SBSHAPE_BOTTOM] = (ShapeSet const *)MixFileClass::Retrieve("SIDEGDI3.SHP");
 	}
 
-	int background_x = SidebarRect.X + 0x10;
-	Background.Set_Position(background_x, TacticalRect.Y);
+	Background.Set_Position(SidebarRect.X + 0x10, TacticalRect.Y);
 	Background.Flag_To_Redraw();
 	int x = 0;
 	int y = RadarButton.Y + RadarButton.Height;
@@ -3280,12 +3277,11 @@ void SidebarClass::Reposition_Sidebar()
 	int rows = Max_Visible();
 	int count = rows * 2;
 	for (int column = 0; column < 4; column++) {
-		int first = column * 60;
-		StripClass::SelectClass * button = &StripClass::SelectButton[first];
 		for (int row = 0; row < rows; row++) {
-			for (int side = 0; side < 2; side++, button++) {
-				int row_y = CameoHeight * row;
-				int cameo_y = StripTop + row_y + 1;
+			for (int side = 0; side < 2; side++) {
+				int slot = column * 60 + row * 2 + side;
+				StripClass::SelectClass * button = &StripClass::SelectButton[slot];
+				int cameo_y = StripTop + CameoHeight * row + 1;
 				int cameo_x = StripLeft + CameoWidth * side;
 				button->Set_Position(cameo_x, cameo_y);
 				button->Flag_To_Redraw();
@@ -3402,7 +3398,7 @@ int SidebarClass::Max_Visible(void)
 }
 
 
-int SidebarClass::Get_Doubled_Row_Count()
+int SidebarClass::Get_Doubled_Row_Count(void)
 {
 	int const rows = Max_Visible();
 	int const count = rows + rows;
@@ -3600,3 +3596,5 @@ found:
 	Column[column].Set_Flash(index, frames);
 	RedrawUntilFrame = Frame + 1 + frames;
 }
+
+int PowerBarHeight;

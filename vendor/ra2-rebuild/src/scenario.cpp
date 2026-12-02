@@ -135,6 +135,7 @@
 #include "script.h"
 #include "session.h"
 #include "smudge.h"
+#include "stlscore.h" // RA2: the single player score screen (0x69A640); moved from the appended tail to its alphabetical place: archive convention, no reference lists it for this unit, the image cannot confirm
 #include "surface.h"
 #include "swizzle.h"
 #include "tactical.h"
@@ -179,7 +180,6 @@
 #include "wstring.h"
 #include "mpscore.h"
 #include "narrow.h" // RA2: Narrow_Text, ra2-decomp 61ba2ad
-#include "stlscore.h" // RA2: the single player score screen (0x69A640)
 
 void Audio_Pause_All(void);
 void Audio_Resume_All(void);
@@ -269,7 +269,6 @@ ScenarioClass::ScenarioClass(void)
 /// This constructor is used by the load process, which is about to overwrite the object
 /// with the data it reads from the save game stream.
 /// </summary>
-#ifdef RA2_NON_MATCHING // not exact: 12 bytes longer (103 by position); the text is ra2-decomp's twin (Yuri's Revenge 0x00683560). One inline budget decision differs: the executable calls the DynamicVectorClass<int> constructor for AllowableUnitMaximums where ours expands it (both call it for AllowableUnitCounts). Scratch: one more inline call site, or one charged spend, in the body gives the executable's calls; five spellings of the label test and the conversion do not. Lane F103: a member with an empty inline constructor after the type lists is that site: with the briefing positions declared as Point2D (either pair, or both) this text is exact; both pairs turn three count rows (SelectClass::Action, WinMain, wonline 0x744090), one pair turns none; no reference declares them so, held (variation_candidates.csv; private/dossiers/fable/patches/f103_scenario_noinit_point2d_*.patch)
 ScenarioClass::ScenarioClass(NoInitClass const & x) :
 	ElapsedTimer(x), // RA2: the elapsed timer is left alone (no system timer read for it)
 	MissionTimer(x),
@@ -287,7 +286,6 @@ ScenarioClass::ScenarioClass(NoInitClass const & x) :
 		MissionTimerTextCSF = L"";
 	}
 }
-#endif
 
 
 /// <summary>
@@ -355,23 +353,23 @@ void ScenarioClass::Reset(void)
 	AmbientLight = 100;
 	CurrentAmbientLight = 100;
 	DesiredAmbientLight = 100;
-	RedTint = 100;
-	GreenTint = 100;
-	BlueTint = 100;
-	GroundLight = 100; // RA2: the ground and level light are plain numbers here
-	LevelLight = 16;
+	NormalLighting.RedTint = 100;
+	NormalLighting.GreenTint = 100;
+	NormalLighting.BlueTint = 100;
+	NormalLighting.GroundLight = 100; // RA2: the ground and level light are plain numbers here
+	NormalLighting.LevelLight = 16;
 	IonAmbientLight = 100;
-	IonRedTint = 0;
-	IonGreenTint = 0;
-	IonBlueTint = 0;
-	IonGroundLight = 100;
-	IonLevelLight = 16;
+	IonLighting.RedTint = 0;
+	IonLighting.GreenTint = 0;
+	IonLighting.BlueTint = 0;
+	IonLighting.GroundLight = 100;
+	IonLighting.LevelLight = 16;
 	NukeAmbient = 200; // RA2: the nuclear flash light set (not in TibSun)
-	NukeRedTint = 175;
-	NukeGreenTint = 150;
-	NukeBlueTint = 125;
-	NukeGroundLight = 100;
-	NukeLevelLight = 100;
+	NukeLighting.RedTint = 175;
+	NukeLighting.GreenTint = 150;
+	NukeLighting.BlueTint = 125;
+	NukeLighting.GroundLight = 100;
+	NukeLighting.LevelLight = 100;
 	NukeAmbientChangeRate = 1;
 	InitTime = 10000;
 	Stage = 0;
@@ -386,10 +384,10 @@ void ScenarioClass::Reset(void)
 	OverParMessage[0] = '\0';
 	LSLoadMessage[0] = '\0';
 	LSBrief[0] = '\0';
-	LS640BriefLocX = 0;
-	LS640BriefLocY = 0;
-	LS800BriefLocX = 0;
-	LS800BriefLocY = 0;
+	LS640BriefLoc.X = 0;
+	LS640BriefLoc.Y = 0;
+	LS800BriefLoc.X = 0;
+	LS800BriefLoc.Y = 0;
 	LS640BkgdName[0] = '\0';
 	LS800BkgdName[0] = '\0';
 
@@ -2127,16 +2125,16 @@ bool Read_Scenario_INI(CCINIClass const & ini, bool is_mapgen)
 			}
 
 			if (mini.Is_Present(Scen->ScenarioName, "LS640BriefLocX")) {
-				Scen->LS640BriefLocX = mini.Get_Int(Scen->ScenarioName, "LS640BriefLocX", Scen->LS640BriefLocX);
+				Scen->LS640BriefLoc.X = mini.Get_Int(Scen->ScenarioName, "LS640BriefLocX", Scen->LS640BriefLoc.X);
 			}
 			if (mini.Is_Present(Scen->ScenarioName, "LS640BriefLocY")) {
-				Scen->LS640BriefLocY = mini.Get_Int(Scen->ScenarioName, "LS640BriefLocY", Scen->LS640BriefLocY);
+				Scen->LS640BriefLoc.Y = mini.Get_Int(Scen->ScenarioName, "LS640BriefLocY", Scen->LS640BriefLoc.Y);
 			}
 			if (mini.Is_Present(Scen->ScenarioName, "LS800BriefLocX")) {
-				Scen->LS800BriefLocX = mini.Get_Int(Scen->ScenarioName, "LS800BriefLocX", Scen->LS800BriefLocX);
+				Scen->LS800BriefLoc.X = mini.Get_Int(Scen->ScenarioName, "LS800BriefLocX", Scen->LS800BriefLoc.X);
 			}
 			if (mini.Is_Present(Scen->ScenarioName, "LS800BriefLocY")) {
-				Scen->LS800BriefLocY = mini.Get_Int(Scen->ScenarioName, "LS800BriefLocY", Scen->LS800BriefLocY);
+				Scen->LS800BriefLoc.Y = mini.Get_Int(Scen->ScenarioName, "LS800BriefLocY", Scen->LS800BriefLoc.Y);
 			}
 
 			Scen->LS640BkgdName[0] = '\0';
@@ -3611,17 +3609,17 @@ bool ScenarioClass::Read_INI(CCINIClass const & ini)
 	char const * const LIGHTING = "Lighting";
 
 	DesiredAmbientLight = CurrentAmbientLight = AmbientLight = (int)(ini.Get_Float(LIGHTING, "Ambient", AmbientLight * 0.01) * 100.0); // RA2: the lighting reads (and its defaults) default to the current value times 0.01, the ground and level ones to an integer division by 1000
-	RedTint = (int)(ini.Get_Float(LIGHTING, "Red", RedTint * 0.01) * 100.0);
-	GreenTint = (int)(ini.Get_Float(LIGHTING, "Green", GreenTint * 0.01) * 100.0);
-	BlueTint = (int)(ini.Get_Float(LIGHTING, "Blue", BlueTint * 0.01) * 100.0);
-	GroundLight = (int)(ini.Get_Float(LIGHTING, "Ground", GroundLight / 1000) * 1000.0);
-	LevelLight = (int)(ini.Get_Float(LIGHTING, "Level", LevelLight / 1000) * 1000.0);
+	NormalLighting.RedTint = (int)(ini.Get_Float(LIGHTING, "Red", NormalLighting.RedTint * 0.01) * 100.0);
+	NormalLighting.GreenTint = (int)(ini.Get_Float(LIGHTING, "Green", NormalLighting.GreenTint * 0.01) * 100.0);
+	NormalLighting.BlueTint = (int)(ini.Get_Float(LIGHTING, "Blue", NormalLighting.BlueTint * 0.01) * 100.0);
+	NormalLighting.GroundLight = (int)(ini.Get_Float(LIGHTING, "Ground", NormalLighting.GroundLight / 1000) * 1000.0);
+	NormalLighting.LevelLight = (int)(ini.Get_Float(LIGHTING, "Level", NormalLighting.LevelLight / 1000) * 1000.0);
 	IonAmbientLight = (int)(ini.Get_Float(LIGHTING, "IonAmbient", AmbientLight * 0.01) * 100.0);
-	IonRedTint = (int)(ini.Get_Float(LIGHTING, "IonRed", RedTint * 0.01) * 100.0);
-	IonGreenTint = (int)(ini.Get_Float(LIGHTING, "IonGreen", GreenTint * 0.01) * 100.0);
-	IonBlueTint = (int)(ini.Get_Float(LIGHTING, "IonBlue", BlueTint * 0.01) * 100.0);
-	IonGroundLight = (int)(ini.Get_Float(LIGHTING, "IonGround", GroundLight / 1000) * 1000.0);
-	IonLevelLight = (int)(ini.Get_Float(LIGHTING, "IonLevel", LevelLight / 1000) * 1000.0);
+	IonLighting.RedTint = (int)(ini.Get_Float(LIGHTING, "IonRed", NormalLighting.RedTint * 0.01) * 100.0);
+	IonLighting.GreenTint = (int)(ini.Get_Float(LIGHTING, "IonGreen", NormalLighting.GreenTint * 0.01) * 100.0);
+	IonLighting.BlueTint = (int)(ini.Get_Float(LIGHTING, "IonBlue", NormalLighting.BlueTint * 0.01) * 100.0);
+	IonLighting.GroundLight = (int)(ini.Get_Float(LIGHTING, "IonGround", NormalLighting.GroundLight / 1000) * 1000.0);
+	IonLighting.LevelLight = (int)(ini.Get_Float(LIGHTING, "IonLevel", NormalLighting.LevelLight / 1000) * 1000.0);
 	NukeAmbientChangeRate = ini.Get_Float(LIGHTING, "NukeAmbientChangeRate", NukeAmbientChangeRate);
 
 	Session.Update_Progress(55);
@@ -3749,27 +3747,27 @@ bool ScenarioClass::Write_INI(CCINIClass & ini, bool mplayer) const
 	ini.Clear("Lighting");
 	double ambient = AmbientLight * 0.01;
 	ini.Put_Float("Lighting", "Ambient", ambient);
-	double red = RedTint * 0.01;
+	double red = NormalLighting.RedTint * 0.01;
 	ini.Put_Float("Lighting", "Red", red);
-	double green = GreenTint * 0.01;
+	double green = NormalLighting.GreenTint * 0.01;
 	ini.Put_Float("Lighting", "Green", green);
-	double blue = BlueTint * 0.01;
+	double blue = NormalLighting.BlueTint * 0.01;
 	ini.Put_Float("Lighting", "Blue", blue);
-	double ground = GroundLight * 0.001;
+	double ground = NormalLighting.GroundLight * 0.001;
 	ini.Put_Float("Lighting", "Ground", ground);
-	double level = LevelLight * 0.001;
+	double level = NormalLighting.LevelLight * 0.001;
 	ini.Put_Float("Lighting", "Level", level);
 	double ionambient = IonAmbientLight * 0.01;
 	ini.Put_Float("Lighting", "IonAmbient", ionambient);
-	double ionred = IonRedTint * 0.01;
+	double ionred = IonLighting.RedTint * 0.01;
 	ini.Put_Float("Lighting", "IonRed", ionred);
-	double iongreen = IonGreenTint * 0.01;
+	double iongreen = IonLighting.GreenTint * 0.01;
 	ini.Put_Float("Lighting", "IonGreen", iongreen);
-	double ionblue = IonBlueTint * 0.01;
+	double ionblue = IonLighting.BlueTint * 0.01;
 	ini.Put_Float("Lighting", "IonBlue", ionblue);
-	double ionground = IonGroundLight * 0.001;
+	double ionground = IonLighting.GroundLight * 0.001;
 	ini.Put_Float("Lighting", "IonGround", ionground);
-	double ionlevel = IonLevelLight * 0.001;
+	double ionlevel = IonLighting.LevelLight * 0.001;
 	ini.Put_Float("Lighting", "IonLevel", ionlevel);
 	return(true);
 }
@@ -3855,15 +3853,15 @@ void ScenarioClass::Compute_CRC(CRCEngine & crc) const
 	crc((long)Difficulty);
 	crc((long)CDifficulty);
 	crc((long)Theater);
-	crc((long)GroundLight);
-	crc((long)LevelLight);
+	crc((long)NormalLighting.GroundLight);
+	crc((long)NormalLighting.LevelLight);
 	crc(IsFreeRadar);
 	crc((long)IonAmbientLight);
-	crc((long)IonRedTint);
-	crc((long)IonGreenTint);
-	crc((long)IonBlueTint);
-	crc((long)IonGroundLight);
-	crc((long)IonLevelLight);
+	crc((long)IonLighting.RedTint);
+	crc((long)IonLighting.GreenTint);
+	crc((long)IonLighting.BlueTint);
+	crc((long)IonLighting.GroundLight);
+	crc((long)IonLighting.LevelLight);
 	crc((long)AmbientLight);
 	crc((long)CurrentAmbientLight);
 	crc((long)DesiredAmbientLight);
@@ -4067,3 +4065,5 @@ int Required_CD_Number(void) // RA2: ra2-decomp's twin is YR's 0x68BFE0
 	}
 	return(result);
 }
+
+int SavedSpeechVolume = AUDIO_VOLUME_MAX;

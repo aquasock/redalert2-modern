@@ -26,3 +26,6 @@ CCINIClass UIINI;
 CCINIClass AIINI;
 CCINIClass EditorINI;
 CCINIClass ConfigINI;
+
+CCINIClass *RuleINI;
+RulesClass *Rule;

@@ -982,8 +982,9 @@ int BuildingTypeClass::Cost_Of(HouseClass * house) const
 {
 	int cost = BASECLASS::Cost_Of(house);
 
-	if (this == Rule->PadAircraft[0]->Dock[0] && !Rule->IsSeparate) {
-		cost += (Rule->PadAircraft[0]->Cost_Of(house) + Rule->PadAircraft[1]->Cost_Of(house))/2;
+	AircraftTypeClass const * pad = Rule->PadAircraft[0]; // RA2: the first landing pad aircraft, looked up once for its dock and its cost (flagged variation, kind compiler-local)
+	if (this == pad->Dock[0] && !Rule->IsSeparate) {
+		cost += (pad->Cost_Of(house) + Rule->PadAircraft[1]->Cost_Of(house)) / 2;
 	}
 	if (FreeUnit != NULL) {
 		cost += FreeUnit->Cost_Of(house);

@@ -141,6 +141,40 @@ int __fastcall Key_To_Hotkey(unsigned short key)
 }
 
 
+MovieEntry IntroMovieEntry = { "A00_F00E", "Name:IntroMovie", -1 };
+
+MovieEntry AlliedMovieList[] = {
+	{ "A01_F00e", "Name:All01", 0 },
+	{ "A02_F00e", "Name:All02", 0 },
+	{ "A03_F00e", "Name:All03", 0 },
+	{ "A04_F00e", "Name:All04", 0 },
+	{ "A05_F00e", "Name:All05", 0 },
+	{ "A06_F00e", "Name:All06", 0 },
+	{ "A07_F00e", "Name:All07", 0 },
+	{ "A08_F00e", "Name:All08", 0 },
+	{ "A09_F00e", "Name:All09", 0 },
+	{ "A10_F00e", "Name:All10", 0 },
+	{ "A11_F00e", "Name:All11", 0 },
+	{ "A12_F00e", "Name:All12", 0 },
+	{ NULL, NULL, 0 },
+};
+
+MovieEntry SovietMovieList[] = {
+	{ "S01_F00e", "Name:Sov01", 1 },
+	{ "S02_F00e", "Name:Sov02", 1 },
+	{ "S03_F00e", "Name:Sov03", 1 },
+	{ "S04_F00e", "Name:Sov04", 1 },
+	{ "S05_F00e", "Name:Sov05", 1 },
+	{ "S06_F00e", "Name:Sov06", 1 },
+	{ "S07_F00e", "Name:Sov07", 1 },
+	{ "S08_F00e", "Name:Sov08", 1 },
+	{ "S09_F00e", "Name:Sov09", 1 },
+	{ "S10_F00e", "Name:Sov10", 1 },
+	{ "S11_F00e", "Name:Sov11", 1 },
+	{ "S12_F00e", "Name:Sov12", 1 },
+	{ NULL, NULL, 0 },
+};
+
 /***********************************************************************************************
  * OptionsClass::OptionsClass -- The default constructor for the options class.                *
  *                                                                                             *

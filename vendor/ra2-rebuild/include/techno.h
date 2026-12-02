@@ -753,7 +753,7 @@ class TechnoClass :	public RadioClass,
 		virtual void Do_Cloak(bool silent=false);
 		virtual int Apparent_Brightness(int brightness = 1000) const;
 		virtual unsigned DisguiseAs(AbstractClass * target);
-		virtual bool IsDisguised(void) const override {return(Disguised);} // RA2: inline (one copy, 0x41B410)
+		virtual bool IsDisguised(void) const override; // RA2: inline (one copy, 0x41B410), defined after the class as ra2-decomp's techno.h has it
 		virtual bool IsDisguisedAs(HouseClass * house) const override {return(Disguised);} // RA2: inline (one copy, 0x41B420)
 		virtual void ClearDisguise(void);
 		virtual bool Is_Ready_To_Random_Animate(void) const;
@@ -972,6 +972,7 @@ class TechnoClass :	public RadioClass,
 
 inline bool TechnoClass::Is_Allowed_To_Leave_Map(void) const { return(false); }
 inline bool TechnoClass::Is_Renovator(void) const { return(false); }
+inline bool TechnoClass::IsDisguised(void) const { return(Disguised); }
 inline bool TechnoClass::Is_Turret_Equipped(void) const { return(TClass->IsTurretEquipped); }
 inline bool TechnoClass::Is_Move_Override(void) const { return(false); }
 inline bool TechnoClass::Is_In_Team(void) const { return(false); }

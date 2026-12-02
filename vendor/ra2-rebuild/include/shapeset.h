@@ -48,6 +48,8 @@
 #pragma pack(push, 4)
 class ShapeSet
 {
+		friend class SidebarClass; // RA2: no reference has this line (Count is protected in the TibSun archive, ra2-decomp and RobinDigitalPro); SidebarClass::Update_Column_Availability reads Count directly, which keeps that member small enough to expand inline in StripClass::Recalc as the image does
+
 	public:
 		/*
 		**	Fetch pointer to raw shape data (NULL if not present or empty).
