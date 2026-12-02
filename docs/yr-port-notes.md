@@ -2735,3 +2735,30 @@ fourteen globals upstream names newly get their addresses in globals.tsv (Dialog
 without them the link closure made them traps). The link closure is 87, as before (nine WOL names renamed).
 **Not changed**: the cut rows for Set_Map_Dimensions and Generate_Random_Map keep the port's drafts though upstream now
 matches both; moving to upstream's text is a separate step.
+
+## Lane P91 (2026-12-02): the vendor pin moved to ra2-decomp e6d7bf2b (upstream complete); drafts retired
+
+`vendor/ra2-decomp` is gibbo101/ra2-decomp `e6d7bf2bf5739863a9d14d08c6d606805f0934fc`, "Match ListBoxHandler, the last
+unmatched function" (19,347 of 19,353 exact, six hand-written assembly), copied by `tools/update_yr_vendor.sh` from
+redalert2-decomp 1000f95e7e (branch yr-pin-e6d7bf2, on main 51c8fbe49b; the PINs take the landed hash if the owner's
+merge changes it). vendor/tibsun unchanged.
+**Retired** (exact upstream; their glue and rows removed): OwnerDraw::ListBoxHandler (glue/ownrdraw_list_native.inc
+and the row that cut upstream's text), OwnerDraw::ComboBoxHandler (glue/ownrdraw_combo_native.inc),
+DisplayClass::Set_Cursor_Shape and All_To_Look (glue/display_native.inc), MapClass::Update_Cell_Zone and Is_Fogged,
+MapClass::Set_Map_Dimensions (glue/map_native.inc and its cut row), MapGeneratorClass::Generate_Random_Map
+(glue/mapgen_native.inc and its cut row), CCINIClass::Load's alias glue (upstream names 0x004741F0 Load). Retired as
+aliases to upstream's exact bodies (name_aliases.tsv): MapClass::Cell_Threat -> GetThreatPosed,
+Attaches_To(TActionType) -> Action_Flags, BuildingClass::ForceCreate -> FUN_00458A80. Removed as dead (no caller):
+HouseClass::Can_Build_Here, UnitClass::Is_Route_Broken.
+**Native rows the exact owner-draw code needed**: WinData::Add_Node's allocation at the native header size (heap
+corruption under ComboBoxHandler at every menu) and WinNode::id at pointer width (Choose Map's MultiMission pointer).
+**Renames** (248 upstream): glue calls updated (Is_Deploying, Planning_House, Refresh_Type_Select_List,
+Relayout_Interface_Art, Command_Beacon, Fill_Observer_Combo, Fill_Game_Mode_List, Wide_From_7_Bit, the Lobby*Entry
+globals, UI::StandardWndProc and UI::Updated for the Enhancements page); five rows re-anchored (Reload_Art_Set,
+Relayout_Interface_Art, Layout_Sidebar_Art x2, the drop list's 0x199 item); thirteen name_aliases rows whose alias
+upstream now defines removed; seventeen newly named globals given their addresses in globals.tsv (from data/names.csv).
+Link closure 85 (was 87; the new names are Westwood Online's, skipped unit).
+**Kept as port glue**: CellClass::Draw_Shroud_Or_Fog_Shape in C (upstream's is MASM, src/ra2asm/cell.asm),
+MapClass::Place_Down/Pick_Up (declared and called, no function of their own in gamemd.exe), the drive and ship track
+tables, the forwarding and alias glue (conquer, movie, wsproto, multiplayer, mpgamemode, beacon's Intersect,
+uicmnds2), the harness, enhancements and platform code.
