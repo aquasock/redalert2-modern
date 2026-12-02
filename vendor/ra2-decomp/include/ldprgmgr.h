@@ -13,10 +13,10 @@ class BSurface;
 class SHPStruct;
 class Surface;
 
-class LoadProgressManager : public INoticeSink
+class LoadProgressMgr : public INoticeSink
 {
 	public:
-		LoadProgressManager(void);
+		LoadProgressMgr(void);
 
 		void FUN_00554350(Surface * target);
 		void FUN_00554370(void);
@@ -24,16 +24,16 @@ class LoadProgressManager : public INoticeSink
 		virtual bool INoticeSink_Unknown(DWORD message, DWORD extra);
 
 
-		static LoadProgressManager * Create(void);
+		static LoadProgressMgr * Create(void);
 		static void Destroy(void);
 
 		void Compute_Rects(void);
 		Point2D Text_Origin(void);
-		int FUN_00552C90(void);
+		int Get_Row_Width(void);
 		void Load_Mixes(void);
 		void Draw(void);
 
-		static LoadProgressManager * Instance;
+		static LoadProgressMgr * Instance;
 
 		MixFileClass * LoadMix;
 		MixFileClass * LoadMDMix;

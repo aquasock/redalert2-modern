@@ -982,7 +982,7 @@ void RulesClass::Initialize(CCINIClass & ini)
 	Read_ColorAdd(ini);
 
 	if (Session.Type != GAME_NORMAL && Session.MPGameMode != NULL) {
-		Addition(*Session.MPGameMode->FUN_005D67B0());
+		Addition(*Session.MPGameMode->GetINI());
 	}
 }
 
@@ -3165,12 +3165,12 @@ bool RulesClass::Objects(CCINIClass & ini)
 extern bool CoopCampLoaded;
 
 // FUNCTION: GAMEMD 0x00679CC0
-int FUN_00679CC0(void)
+int Coop_Camp_Unique_ID(void)
 {
 	if (!CoopCampLoaded) {
 		CCINIClass ini;
 		CCFileClass file("CoopCampMD.ini");
-		if (ini.ReadCCFile(file, false, false)) {
+		if (ini.Load(file, false, false)) {
 			CoopCampUniqueID = ini.Get_Unique_ID();
 		}
 		CoopCampLoaded = true;
@@ -3186,10 +3186,10 @@ int RulesClass::Get_Rule_Unique_ID(void)
 	for (int index = 1; index <= count; index++) {
 		MultiplayerGameMode * mode = MultiplayerGameMode::Get(index);
 		if (mode != NULL) {
-			id += mode->FUN_005D67B0()->Get_Unique_ID();
+			id += mode->GetINI()->Get_Unique_ID();
 		}
 	}
-	return id + FUN_00679CC0();
+	return id + Coop_Camp_Unique_ID();
 }
 
 // FUNCTION: GAMEMD 0x00679EC0
@@ -3209,7 +3209,7 @@ void RulesClass::Load_Art_INI(void)
 {
 	ArtINI.Clear();
 	CCFileClass art("ARTMD.INI");
-	ArtINI.ReadCCFile(art, false, false);
+	ArtINI.Load(art, false, false);
 }
 
 // FUNCTION: GAMEMD 0x00679F40

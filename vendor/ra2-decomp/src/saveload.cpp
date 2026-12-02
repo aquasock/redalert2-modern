@@ -230,8 +230,8 @@ extern DynamicVectorClass<BuildingClass *> DAT_008B41E0;
 bool __fastcall Prep_For_Side(int side);
 Rect __fastcall Get_Title_Screen_Area(void);
 void __cdecl FUN_004068E0(char const * format, ...);
-HRESULT __fastcall FUN_00751710(IStream * stream);
-HRESULT __fastcall FUN_007533F0(IStream * stream);
+HRESULT __fastcall Static_Sounds_Load(IStream * stream);
+HRESULT __fastcall Speech_Load(IStream * stream);
 
 template<class T>
 HRESULT Save_Vector(IStream * stream, const DynamicVectorClass<T> &list)
@@ -255,7 +255,7 @@ HRESULT Save_Vector(IStream * stream, const DynamicVectorClass<T> &list)
 extern DynamicVectorClass<AirstrikeClass *> Airstrikes;
 extern DynamicVectorClass<BombClass *> Bombs;
 HRESULT __fastcall Voc_Static_Save(IStream * stream);
-HRESULT __fastcall FUN_007533B0(IStream * stream);
+HRESULT __fastcall Speech_Save(IStream * stream);
 
 _COM_SMARTPTR_TYPEDEF(ILinkStream, __uuidof(ILinkStream));
 bool Put_All(IStream * stream, int save_net);
@@ -659,7 +659,7 @@ bool Put_All(IStream * stream, int save_net)
 	if (FAILED(Voc_Static_Save(stream))) {
 		return(false);
 	}
-	if (FAILED(FUN_007533B0(stream))) {
+	if (FAILED(Speech_Save(stream))) {
 		return(false);
 	}
 	if (FAILED(Theme.Save(stream))) {
@@ -670,7 +670,7 @@ bool Put_All(IStream * stream, int save_net)
 }
 
 
-void __fastcall FUN_0072DEF0(void);
+void __fastcall Free_Interface_Art(void);
 bool Get_All(IStream * stream, bool save_net);
 
 // FUNCTION: GAMEMD 0x0067E440
@@ -723,7 +723,7 @@ bool Load_Game(const char * file_name)
 	ScenarioActive = true;
 	TacticalActive = true;
 	Toggle_Display_Mode(true);
-	FUN_0072DEF0();
+	Free_Interface_Art();
 	FUN_004068E0("LOADING GAME [%s] - Complete\n\n", file_name);
 	return(true);
 }
@@ -1088,10 +1088,10 @@ bool Get_All(IStream * stream, bool save_net)
 		}
 	}
 
-	if (FAILED(FUN_00751710(stream))) {
+	if (FAILED(Static_Sounds_Load(stream))) {
 		return(false);
 	}
-	if (FAILED(FUN_007533F0(stream))) {
+	if (FAILED(Speech_Load(stream))) {
 		return(false);
 	}
 	if (FAILED(Theme.Load(stream))) {

@@ -60,7 +60,7 @@ extern char DAT_00889F64[];
 bool __cdecl FUN_0077D940(void);
 int __fastcall FUN_00623840(HWND hwnd);
 int __fastcall FUN_0069B670(SessionClass * session);
-MultiplayerTeam * __fastcall FUN_005C1030(int index);
+MultiplayerTeam * __fastcall Create_Battle_Team(int index);
 extern bool DAT_00ABFDD4;
 extern bool DAT_00ABFDD5;
 void __cdecl FUN_004068E0(char const * format, ...);
@@ -99,7 +99,7 @@ MultiplayerGameMode::MultiplayerGameMode(WideWstring const & title, WideWstring 
 	wolClanTourney = true;
 	AlliesAllowed = true;
 	MustAlly = false;
-	FUN_005D67B0();
+	GetINI();
 	if (INI != NULL && INI->Is_Present(DAT_007EED18)) {
 		wolTourney = INI->Get_Bool(DAT_007EED18, "WonlineTournamentAllowed", wolTourney);
 		wolClanTourney = INI->Get_Bool(DAT_007EED18, "WonlineClanTournamentAllowed", wolClanTourney);
@@ -183,7 +183,7 @@ static inline int Game_Mode_ID(MultiplayerGameMode const & mode)
 }
 
 // FUNCTION: GAMEMD 0x005D6000
-void __fastcall Fill_Game_Mode_List(HWND combo, int id)
+void __fastcall Fill_Game_Mode_Combo(HWND combo, int id)
 {
 	FUN_00623840(combo);
 	bool listed = Session.Type == 5;
@@ -202,7 +202,7 @@ bool __cdecl FUN_0077D970(void);
 extern int DAT_008316A4;
 
 // FUNCTION: GAMEMD 0x005D6130
-void __fastcall FUN_005D6130(HWND list, int id)
+void __fastcall Fill_Game_Mode_List(HWND list, int id)
 {
 	SendMessage(list, LB_RESETCONTENT, 0, 0);
 	bool listed = Session.Type == 5;
@@ -295,7 +295,7 @@ int MultiplayerGameMode::FirstValidMapIndex(void)
 }
 
 // FUNCTION: GAMEMD 0x005D63E0
-bool MultiplayerGameMode::FUN_005D63E0(MultiMission const * map)
+bool MultiplayerGameMode::IsMapAllowed(MultiMission const * map)
 {
 	if (map->Is_Random_Map()) {
 		return(IsAIAllowed());
@@ -386,7 +386,7 @@ void MultiplayerGameMode::CreateMPTeams(DynamicVectorClass<MultiplayerTeam *> * 
 {
 	teams->Add(new MultiplayerObserverTeam);
 	for (int i = 1; i <= Session.MaxPlayers; i++) {
-		teams->Add(FUN_005C1030(i));
+		teams->Add(Create_Battle_Team(i));
 	}
 }
 
@@ -413,13 +413,13 @@ bool MultiplayerGameMode::vt_entry_1C(unsigned a)
 }
 
 // FUNCTION: GAMEMD 0x005D67B0
-CCINIClass * MultiplayerGameMode::FUN_005D67B0(void)
+CCINIClass * MultiplayerGameMode::GetINI(void)
 {
 	if (INI == NULL) {
 		INI = new CCINIClass;
 		CCFileClass file(INIFilename);
 		if (file.Is_Available(false)) {
-			INI->ReadCCFile(file, false, false);
+			INI->Load(file, false, false);
 		}
 	}
 	return(INI);

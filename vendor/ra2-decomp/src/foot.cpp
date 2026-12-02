@@ -288,6 +288,8 @@ bool FootClass::Basic_Path(Cell cell, int path_offset, int avoidance)
 		MZONE_INFANTRY,
 		MZONE_INFANTRY,
 		MZONE_FLYER,
+		MZONE_WATER,
+		MZONE_WATER_BEACH,
 	};
 
 	PathStruct * path;
@@ -828,21 +830,15 @@ static inline bool Is_Foot_Object(AbstractClass const * object)
 static inline int Point_Distance(Point2D const & a, Point2D const & b)
 {
 	Point2D diff = a - b;
-	return(diff.Length());
+	double y = diff.Y;
+	double x = diff.X;
+	return((int)fastmath::sqrt(x*x + y*y));
 }
 
 template<class T>
 bool TPoint2D<T>::operator == (TPoint2D<T> const & rvalue) const
 {
 	return(X==rvalue.X && Y==rvalue.Y);
-}
-
-static inline int Flat_Distance(Point2D const & a, Point2D const & b)
-{
-	Point2D diff = a - b;
-	double y = diff.Y;
-	double x = diff.X;
-	return((int)fastmath::sqrt(x*x + y*y));
 }
 
 // FUNCTION: GAMEMD 0x004D5690
@@ -1003,11 +999,11 @@ AbstractClass * FootClass::Approach_Target(bool force)
 				}
 				Coord mycenter = Map[mycoord].Center_Coord();
 				Coord tarcenter = Map[tarcoord].Center_Coord();
-				int dist = Point_Distance((Point2D)mycenter, (Point2D)tarcenter);
+				int dist = Point2D(mycenter).Distance_To(Point2D(tarcenter));
 				if ((double)dist <= 384.0) {
 					CellClass * mycell = Get_Cell_Ptr();
 					Coord spot = mycell->Closest_Free_Spot(TarCom->Center_Coord(), false, false, true);
-					if (Point_Distance((Point2D)spot, (Point2D)tarcoord) < dist) {
+					if (Point2D(spot).Distance_To(Point2D(tarcoord)) < dist) {
 						if (!force) {
 							Locomotion->Force_Immediate_Destination(spot);
 						}
@@ -1081,7 +1077,7 @@ AbstractClass * FootClass::Approach_Target(bool force)
 									trycell = ::Adjacent_Cell(trycell, face);
 									trycoord = Coord(trycell);
 
-									maxrange = Flat_Distance((Point2D)trycoord, (Point2D)TarCom->Center_Coord());
+									maxrange = Point_Distance((Point2D)trycoord, (Point2D)TarCom->Center_Coord());
 									if (In_Weapon_Range(trycoord, TarCom, Get_Class_Weapon_Data(primary)->Weapon) || (Techno_Type_Class()->CloseRange && (double)maxrange < 307.2)) {
 										if (Techno_Type_Class()->CloseRange) {
 											Mark(MARK_UP);
@@ -1708,8 +1704,8 @@ void FootClass::Per_Cell_Process(PCPType why)
 
 		if (LastAdjacencyCell != Cell(0, 0)) {
 			if (Map.Cell_Region(LastAdjacencyCell) != Map.Cell_Region(Get_Cell())) {
-				FUN_0070F6A0(&Map[LastAdjacencyCell]);
-				FUN_0070F670(Get_Cell_Ptr());
+				Remove_Cell_Threat(&Map[LastAdjacencyCell]);
+				Add_Cell_Threat(Get_Cell_Ptr());
 			}
 			int face;
 			for (face = FACING_FIRST; face < FACING_COUNT; face++) {
@@ -2714,7 +2710,7 @@ void FootClass::Draw_Voxel_Shadow(VoxelDataStruct const & voxeldata, int layer_i
 // FUNCTION: GAMEMD 0x004DB1A0
 int FootClass::Current_Speed(void)
 {
-	int speed = Get_Max_Speed() * House->FUN_0050C050(TClass) * SpeedBias;
+	int speed = Get_Max_Speed() * House->Speed_Multiplier(TClass) * SpeedBias;
 	if (Has_Ability(ABILITY_FASTER)) {
 		speed *= Rule->VeteranSpeed;
 	}

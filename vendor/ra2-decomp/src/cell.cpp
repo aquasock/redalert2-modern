@@ -1888,18 +1888,6 @@ bool CellClass::Has_Wall_Or_Gate(OverlayType type, FacingType facing) const
 	return(false);
 }
 
-static inline int Wall_Frame(CellClass & cell, FacingType const * offsets)
-{
-	int icon = 0;
-	for (unsigned i = 0; i < FACING_COUNT / 2; i++) {
-		CellClass & adjacent = cell.Adjacent_Cell(offsets[i]);
-		if (adjacent.Has_Wall_Or_Gate(cell.Overlay, offsets[i])) {
-			icon |= 1 << i;
-		}
-	}
-	return(icon);
-}
-
 // FUNCTION: GAMEMD 0x00480630
 void CellClass::Wall_Update(bool justneighbors)
 {
@@ -1914,7 +1902,12 @@ void CellClass::Wall_Update(bool justneighbors)
 		newcell.Register_For_Redraw();
 
 		if (newcell.Overlay != OVERLAY_NONE && OverlayTypes[newcell.Overlay]->IsWall) {
-			int icon = Wall_Frame(newcell, _offsets);
+			int icon = 0;
+			for (unsigned i = 0; i < FACING_COUNT / 2; i++) {
+				if (newcell.Adjacent_Cell(_offsets[i]).Has_Wall_Or_Gate(newcell.Overlay, _offsets[i])) {
+					icon |= 1 << i;
+				}
+			}
 			newcell.OverlayData = (newcell.OverlayData & 0xFFF0) | icon;
 
 			bool recalc_around = false;
@@ -1962,10 +1955,11 @@ void CellClass::Wall_Update(bool justneighbors)
 
 			if (newcell.Passability != old_passability) {
 				if (recalc_around) {
-					Map.ResetZones(newcell.CellID);
+					Map.Update_Cell_Zone(newcell.CellID);
 					Map.Update_Cell_Subzones(newcell.CellID);
 					for (int dir = FACING_FIRST; (unsigned)dir < FACING_COUNT; dir++) {
-						CellClass & adjacent = Map[::Adjacent_Cell(newcell.CellID, (FacingType)dir)];
+						Cell pos = ::Adjacent_Cell(newcell.CellID, (FacingType)dir);
+						CellClass & adjacent = Map[pos];
 						adjacent.AdjacentObjectCount--;
 					}
 				} else {
@@ -2058,7 +2052,7 @@ int CellClass::Reduce_Wall(int damage)
 					Overlay = OVERLAY_NONE;
 					OverlayData = 0;
 					Recalc_Attributes();
-					Map.ResetZones(CellID);
+					Map.Update_Cell_Zone(CellID);
 					Map.Update_Cell_Subzones(CellID);
 					Map.Flag_Background_Update(CellID);
 					Adjacent_Cell(FACING_N).Wall_Update();
@@ -2304,7 +2298,7 @@ void CellClass::Adjust_Threat(HousesType house, int threat_value)
 int CellClass::Tiberium_Adjust(bool pregame)
 {
 	if (Overlay != OVERLAY_NONE) {
-		static int _adj[13] = {0,1,3,4,6,7,8,10,11,7,0,1,6};
+		static int _adj[9] = {0,1,3,4,6,7,8,10,11};
 
 		TiberiumType tibtype = Which_Tiberium_Type(Overlay);
 		if (tibtype != TIBERIUM_NONE) {
@@ -2657,7 +2651,7 @@ crate_money:
 				}
 				if (sindex != -1 && object->House->SuperWeapon[super->HeapID]->Grant(true, false, false) &&
 						object->IsOwnedByPlayer) {
-					Map.AddCameo(RTTI_SPECIAL, super->HeapID);
+					Map.Add(RTTI_SPECIAL, super->HeapID);
 				}
 				break;
 			}
@@ -4452,13 +4446,13 @@ bool CellClass::Can_Build_Here(void) const
 }
 
 // FUNCTION: GAMEMD 0x00487C70
-void CellClass::FUN_00487C70(RadSiteClass * site)
+void CellClass::Set_Rad_Site(RadSiteClass * site)
 {
 	RadSite = site;
 }
 
 // FUNCTION: GAMEMD 0x00487C80
-RadSiteClass * CellClass::FUN_00487C80(void)
+RadSiteClass * CellClass::Get_Rad_Site(void)
 {
 	return(RadSite);
 }

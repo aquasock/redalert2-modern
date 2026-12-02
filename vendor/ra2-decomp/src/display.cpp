@@ -83,7 +83,7 @@ namespace Unsorted {
 	extern bool ArmageddonMode;
 	extern int MuteSWLaunches;
 }
-extern bool DAT_00A8ED5D;
+extern bool Debug_ForceScenario;
 template<class T> inline T Bound2(T original, T minval, T maxval)
 {
 	T ret = original;
@@ -93,10 +93,10 @@ template<class T> inline T Bound2(T original, T minval, T maxval)
 }
 
 extern bool DAT_00884D44;
-void __fastcall UnselectAll(void);
+void __fastcall Unselect_All(void);
 extern BeaconManagerClass BeaconManager;
 void __fastcall Bandbox_Selection_Callback(ObjectClass * object);
-bool __fastcall FUN_00639040(void);
+bool __fastcall Is_Planning_Selection_Valid(void);
 bool __fastcall Planning_Can_Add(void);
 void __fastcall FUN_00731CF0(void);
 bool __fastcall IsTypeSelecting(void);
@@ -299,7 +299,7 @@ void DisplayClass::Set_View_Dimensions(Rect const & dimensions)
 }
 
 // FUNCTION: GAMEMD 0x004A8BF0
-void DisplayClass::SetActiveFoundation(Cell const * list)
+void DisplayClass::Set_Cursor_Shape(Cell const * list)
 {
 	if (CursorSize) {
 		Cursor_Mark(ZoneCell+ZoneOffset, false);
@@ -346,12 +346,6 @@ void DisplayClass::FUN_004A8D50(Cell const * list)
 
 // SYNTHETIC: GAMEMD 0x004A8EA0 SYMBOL
 // _$E252
-static inline Rect Foundation_Rect(Cell const & origin, BuildingTypeClass const * building)
-{
-	int height = building->Height();
-	int width = building->Width();
-	return Rect(origin.X, origin.Y, width, height);
-}
 
 // FUNCTION: GAMEMD 0x004A8EB0
 bool DisplayClass::Passes_Proximity_Check(ObjectTypeClass const * object, HousesType house, Cell const * list, Cell const & trycell) const
@@ -373,7 +367,7 @@ bool DisplayClass::Passes_Proximity_Check(ObjectTypeClass const * object, Houses
 	}
 
 	BuildingTypeClass const * building = static_cast<BuildingTypeClass const *>(object);
-	Rect footprint = Foundation_Rect(trycell, building);
+	Rect footprint(trycell.X, trycell.Y, building->Width(), building->Height());
 	int adj = building->Adjacent + 1;
 	Rect range(footprint.X - adj, footprint.Y - adj, footprint.Width + adj * 2, footprint.Height + adj * 2);
 	bool retval = false;
@@ -399,11 +393,6 @@ bool DisplayClass::Passes_Proximity_Check(ObjectTypeClass const * object, Houses
 	return(retval);
 }
 
-static inline Coord Foundation_Cell_Center(Cell const & cell)
-{
-	return(cell.As_Coord());
-}
-
 // FUNCTION: GAMEMD 0x004A9070
 bool DisplayClass::Passes_Shroud_Check(ObjectTypeClass const * object, HousesType house, Cell const * list, Cell const & trycell) const
 {
@@ -415,12 +404,12 @@ bool DisplayClass::Passes_Shroud_Check(ObjectTypeClass const * object, HousesTyp
 	}
 
 	BuildingTypeClass const * building = static_cast<BuildingTypeClass const *>(object);
-	Rect footprint = Foundation_Rect(trycell, building);
+	Rect footprint(trycell.X, trycell.Y, building->Width(), building->Height());
 	int x = footprint.X;
 	if (x < footprint.X + footprint.Width) {
 		do {
 			for (int y = footprint.Y; y < footprint.Y + footprint.Height; ++y) {
-				Coord coord = Foundation_Cell_Center(Cell(x, y));
+				Coord coord = Cell(x, y).As_Coord();
 				coord.Z = Map.Get_Height_GL(coord);
 				if (Map.Is_Shrouded(coord)) {
 					if (building->ToTile == NULL) {
@@ -1225,7 +1214,7 @@ void DisplayClass::Mouse_Right_Release(Point2D const & point)
 		PendingObjectPtr = NULL;
 		PendingObject = NULL;
 		PendingHouse = HOUSE_NONE;
-		SetActiveFoundation(NULL);
+		Set_Cursor_Shape(NULL);
 		Set_Default_Mouse(MOUSE_NORMAL, DAT_00884D44);
 		return;
 	}
@@ -1259,11 +1248,11 @@ void DisplayClass::Mouse_Right_Release(Point2D const & point)
 		Set_Default_Mouse(MOUSE_NORMAL, DAT_00884D44);
 		return;
 	}
-	UnselectAll();
+	Unselect_All();
 	Set_Default_Mouse(MOUSE_NORMAL, DAT_00884D44);
 }
 
-int __fastcall FUN_0070F0B0(int action, Cell const & cell, ObjectClass * object);
+int __fastcall Attack_Move_Action(int action, Cell const & cell, ObjectClass * object);
 int FUN_00731CB0(void);
 int FUN_00731CC0(void);
 
@@ -1362,7 +1351,7 @@ void DisplayClass::Mouse_Left_Up(Cell const & cell, bool shadow, ObjectClass * o
 
 	}
 
-	waypoint_action = (ActionType)FUN_0070F0B0(waypoint_action, cell, object);
+	waypoint_action = (ActionType)Attack_Move_Action(waypoint_action, cell, object);
 	if (shadow) {
 		switch (waypoint_action) {
 		case ACTION_NO_ENTER:
@@ -1700,7 +1689,7 @@ void DisplayClass::Mouse_Left_Release(Coord const & coord, Cell const & cell, Ob
 				if (CurrentBuildingTypeCopy) {
 					Map.FUN_004A8D50(CurrentBuildingTypeCopy->Occupy_List(true));
 				}
-				Map.SetActiveFoundation(NULL);
+				Map.Set_Cursor_Shape(NULL);
 				Map.PendingObjectPtr = NULL;
 				Map.PendingObject = NULL;
 				Map.PendingHouse = HOUSE_NONE;
@@ -1792,7 +1781,7 @@ void DisplayClass::Mouse_Left_Release(Coord const & coord, Cell const & cell, Ob
 			action != ACTION_PSYCHIC_REVEAL &&
 			action != ACTION_SELECT_NODE &&
 			action != ACTION_PLACE_BEACON) {
-			bool valid = FUN_00639040();
+			bool valid = Is_Planning_Selection_Valid();
 			bool available = Planning_Can_Add();
 			if (!valid || !available) {
 				goto done;
@@ -1944,7 +1933,7 @@ void DisplayClass::Sell_Mode_Control(int control)
 		PlaceBeaconMode = false;
 		if (mode && PlayerPtr->CurBuildings > 0) {
 			IsSellMode = true;
-			UnselectAll();
+			Unselect_All();
 		} else {
 			IsSellMode = false;
 			Revert_Mouse_Shape();
@@ -1986,7 +1975,7 @@ void DisplayClass::Waypoint_Mode_Control(int control, bool edit_selected_path)
 				if (!edit_selected_path) {
 					PlayerPtr->SelectedPath = path;
 				}
-				UnselectAll();
+				Unselect_All();
 			}
 		} else {
 			IsWaypointMode = false;
@@ -2027,7 +2016,7 @@ void DisplayClass::Power_Mode_Control(int control)
 		PlaceBeaconMode = false;
 		if (mode && PlayerPtr->CurBuildings > 0) {
 			IsPowerMode = true;
-			UnselectAll();
+			Unselect_All();
 		} else {
 			IsPowerMode = false;
 			Revert_Mouse_Shape();
@@ -2061,7 +2050,7 @@ void DisplayClass::Repair_Mode_Control(int control)
 		Set_Default_Mouse(MOUSE_NORMAL, false);
 		if (mode && PlayerPtr->CurBuildings > 0) {
 			IsRepairMode = true;
-			UnselectAll();
+			Unselect_All();
 		} else {
 			IsRepairMode = false;
 			Revert_Mouse_Shape();
@@ -2098,7 +2087,7 @@ void DisplayClass::Place_Beacon_Mode_Control(int control)
 		Set_Default_Mouse(MOUSE_NORMAL, false);
 		if (mode) {
 			PlaceBeaconMode = true;
-			UnselectAll();
+			Unselect_All();
 		} else {
 			PlaceBeaconMode = false;
 			Revert_Mouse_Shape();
@@ -2398,7 +2387,7 @@ void DisplayClass::Read_INI(CCINIClass & ini)
 	Session.Update_Progress(68);
 	Call_Back();
 
-	IsometricTileTypeClass::Load_Tiles(Unsorted::ArmageddonMode || DAT_00A8ED5D, Scen->IsRandom);
+	IsometricTileTypeClass::Load_Tiles(Unsorted::ArmageddonMode || Debug_ForceScenario, Scen->IsRandom);
 
 	Session.Update_Progress(69);
 	Call_Back();
@@ -2406,7 +2395,7 @@ void DisplayClass::Read_INI(CCINIClass & ini)
 	LocalRect = ini.Get_Rect(name, "LocalSize", PlayRect);
 
 	Map.Set_Local_Dimensions(LocalRect);
-	Map.FUN_00588990();
+	Map.Get_Max_Level();
 
 	LastTheater = Scen->Theater;
 }
@@ -2608,7 +2597,7 @@ void DisplayClass::Restore_Map_State(void * stash)
 
 
 // FUNCTION: GAMEMD 0x004ADCD0
-void DisplayClass::FUN_004ADCD0(bool units_only, bool is_fog)
+void DisplayClass::Reveal_Technos(bool units_only, bool is_fog)
 {
 	int count = Technos.Count();
 	for (int index = 0; index < count; index++) {
@@ -2641,7 +2630,7 @@ void DisplayClass::FUN_004ADCD0(bool units_only, bool is_fog)
 }
 
 // FUNCTION: GAMEMD 0x004ADEE0
-void DisplayClass::FUN_004ADEE0(bool units_only, bool is_fog)
+void DisplayClass::Update_Technos_Visibility(bool units_only, bool is_fog)
 {
 	int count = Technos.Count();
 	for (int index = 0; index < count; index++) {
@@ -2666,7 +2655,7 @@ void DisplayClass::FUN_004ADEE0(bool units_only, bool is_fog)
 }
 
 // FUNCTION: GAMEMD 0x004ADFF0
-void DisplayClass::FUN_004ADFF0(bool units_only, bool is_fog)
+void DisplayClass::All_To_Look(bool units_only, bool is_fog)
 {
 	for (int index = 0; index < Layer[LAYER_GROUND].Count(); index++) {
 		ObjectClass * object = Layer[LAYER_GROUND][index];

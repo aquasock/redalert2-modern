@@ -79,7 +79,7 @@ GameOptionsClass TempOptions;
 // FUNCTION: GAMEMD 0x0055F980
 BOOL CALLBACK Mode_Prompt_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
-	int rc = OwnerDraw::Default_Dialog_Proc(window, message, wparam, lparam);
+	int rc = UI::StandardWndProc(window, message, wparam, lparam);
 	if (rc == 0) {
 		int * result = (int *)GetWindowLong(window, DWL_USER);
 		switch (message) {
@@ -123,7 +123,7 @@ bool Mode_Prompt_Dialog(void)
 		OwnerDraw::Display_Dialog(dialog);
 
 		while (res < 0) {
-			if (OwnerDraw::Dialog_Message_Handler()) {
+			if (UI::Updated()) {
 				break;
 			}
 			Title_Screen_Restore();
@@ -195,7 +195,7 @@ void Apply_Game_Settings(HWND window)
 }
 
 BOOL CALLBACK FUN_0055FDB0(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
-BOOL CALLBACK FUN_00560480(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
+BOOL CALLBACK IPX_Options_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 
 // FUNCTION: GAMEMD 0x0055FC80
 void Main_Options_Dialog(void)
@@ -217,7 +217,7 @@ void Main_Options_Dialog(void)
 		OwnerDraw::Display_Dialog(handle);
 
 		while (rc < 0) {
-			if (OwnerDraw::Dialog_Message_Handler() == true) {
+			if (UI::Updated() == true) {
 				break;
 			}
 			Title_Screen_Restore();
@@ -230,13 +230,13 @@ void Main_Options_Dialog(void)
 			case 0x5CD:
 				in_rc = -1;
 				Session.Read_MultiPlayer_Settings();
-				handle = UI::BeginDialog(0xD7, (DLGPROC)FUN_00560480, 0);
+				handle = UI::BeginDialog(0xD7, (DLGPROC)IPX_Options_Proc, 0);
 				if (handle) {
 					SetWindowLong(handle, DWL_USER, (LONG)&in_rc);
 					OwnerDraw::Display_Dialog(handle);
 
 					while (in_rc < 0) {
-						if (OwnerDraw::Dialog_Message_Handler() == true) {
+						if (UI::Updated() == true) {
 							break;
 						}
 						Title_Screen_Restore();
@@ -441,7 +441,7 @@ extern CCINIClass INI_RA2MD;
 bool __fastcall Focus_Next_Tab_Item(HWND window, bool previous);
 
 // FUNCTION: GAMEMD 0x00560480
-BOOL CALLBACK FUN_00560480(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
+BOOL CALLBACK IPX_Options_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
 	static int _current_ipx = -1;
 
@@ -631,7 +631,7 @@ BOOL CALLBACK FUN_00560480(HWND window, UINT message, WPARAM wparam, LPARAM lpar
 
 extern int SidebarWidth;
 Rect Get_Title_Screen_Area(void);
-void FUN_0072E1B0(int width, int height);
+void Relayout_Interface_Art(int width, int height);
 HWND FUN_00775B10(void);
 HWND WS_Next_Lower_Dialog(HWND window);
 
@@ -772,7 +772,7 @@ bool Change_Display_Mode(int width, int height)
 	}
 
 	Map.Set_View_Dimensions(temp);
-	FUN_0072E1B0(VideoModeWidth, VideoModeHeight);
+	Relayout_Interface_Art(VideoModeWidth, VideoModeHeight);
 	Map.Init_IO();
 	Map.Activate(1);
 	Map.Reposition_Sidebar();
@@ -793,7 +793,7 @@ bool Change_Display_Mode(int width, int height)
 }
 
 BOOL CALLBACK Confirm_Mode_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
-void __fastcall FUN_0052FEC0(Surface * surface, bool flag);
+void __fastcall Darken_Surface(Surface * surface, bool flag);
 
 // FUNCTION: GAMEMD 0x00561180
 bool Test_Display_Mode_Dialog(int width, int height)
@@ -812,7 +812,7 @@ bool Test_Display_Mode_Dialog(int width, int height)
 	HiddenSurface->Fill(0);
 	Update_Visible_Surface();
 	Show_Mouse();
-	FUN_0052FEC0(NULL, true);
+	Darken_Surface(NULL, true);
 
 	HWND dialog = UI::BeginDialog(0xD9, (DLGPROC)Confirm_Mode_Dialog_Proc, 0);
 	if (dialog) {
@@ -821,7 +821,7 @@ bool Test_Display_Mode_Dialog(int width, int height)
 
 		CDTimerClass<SystemTimerClass> timer = 10 * TIMER_SECOND;
 		while (rc < 0) {
-			if (OwnerDraw::Dialog_Message_Handler() == true) {
+			if (UI::Updated() == true) {
 				break;
 			}
 			Title_Screen_Restore();
@@ -848,7 +848,7 @@ bool Test_Display_Mode_Dialog(int width, int height)
 // FUNCTION: GAMEMD 0x00561350
 BOOL CALLBACK Confirm_Mode_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
-	int rc = OwnerDraw::Default_Dialog_Proc(window, message, wparam, lparam);
+	int rc = UI::StandardWndProc(window, message, wparam, lparam);
 	if (rc == 0) {
 		int * result = (int *)GetWindowLong(window, DWL_USER);
 		switch (message) {

@@ -289,7 +289,7 @@ extern "C" int yr_harness_thumb_point(int * x, int * y)
 }
 
 extern BeaconManagerClass BeaconManager;   // beacon.cpp
-void FUN_00731A30(void);   // uicmnds.cpp: the Beacon command (beacon placement mode on or off)
+void Command_Beacon(void);   // uicmnds.cpp (FUN_00731A30): the Beacon command (beacon placement mode on or off)
 void __fastcall FUN_00539EB0(int duration, int deferment, Cell cell, HouseClass * owner);   // ion.cpp: LightningStorm::Start
 
 int Yr_Render_Draw_Count(int which);	// glue/tactical_native.inc (lane P74): the foreground pass's laser (0) and intent-line (1) draws
@@ -938,7 +938,7 @@ int Run_Order(int frame, char const * text)
 			InfantryClass * infantry = (InfantryClass *)techno;
 			doing = (int)infantry->Doing;
 			deployer = infantry->Class->Deployer ? 1 : 0;
-			deployed = infantry->FUN_00522510() ? 1 : 0;
+			deployed = infantry->Is_Deploying() ? 1 : 0;
 		} else if (techno->Fetch_RTTI() == RTTI_UNIT) {
 			deployed = ((UnitClass *)techno)->Deployed ? 1 : 0;
 		}
@@ -1047,7 +1047,7 @@ int Run_Order(int frame, char const * text)
 		return(1);
 	}
 	if (!strcmp(word[0], "beaconmode")) {
-		FUN_00731A30();
+		Command_Beacon();
 		fprintf(stderr, "harness-beaconmode %s\n", Map.PlaceBeaconMode ? "on" : "off");
 		return(1);
 	}

@@ -40,7 +40,7 @@
 // _$E38
 
 class PKey;
-extern PKey DAT_00886980;
+extern PKey FastKey;
 extern void * DAT_00816514;
 
 struct AudioIDXData;
@@ -73,11 +73,11 @@ void Speech_Init(void);
 void Speech_Shutdown(void);
 void Speak_AI(void);
 void Aux_Stream_Init(void);
+void Aux_Stream_Shutdown(void);
+void Aux_Stream_Pause(void);
+void Taunt_Resume(void);
 void Theme_Suspend(void);
 void Theme_Resume(void);
-void Taunt_Resume(void);
-void FUN_007535B0(void);
-void FUN_00753620(void);
 void Process_Mouse_Unthreaded(void);
 void FUN_0040A940(void);
 void FUN_0040A950(void);
@@ -147,9 +147,9 @@ int __fastcall FUN_00406B10(int enable)
 		} else {
 			Audio_Global_Levels = &AudioMainDevice->Attribs;
 			if (CCFileClass("AUDIOMD.MIX").Is_Available(0)) {
-				AudioMix = new MixFileClass("AUDIOMD.MIX", &DAT_00886980);
+				AudioMix = new MixFileClass("AUDIOMD.MIX", &FastKey);
 			} else {
-				AudioMix = new MixFileClass("AUDIO.MIX", &DAT_00886980);
+				AudioMix = new MixFileClass("AUDIO.MIX", &FastKey);
 			}
 			AudioIDX = FUN_004011C0("audio", 0);
 			if (!AudioIDX) {
@@ -177,7 +177,7 @@ void Audio_Shutdown(void)
 	FUN_00404E70();
 	FUN_004081A0();
 	Speech_Shutdown();
-	Theme_Suspend();
+	Aux_Stream_Shutdown();
 	AudioEventCloseDown();
 	FUN_00407780();
 	if (AudioIDX) {
@@ -278,15 +278,15 @@ void FUN_00406F00(void)
 		FUN_00404FD0();
 		Sound_Pause_All();
 	}
-	FUN_007535B0();
-	Theme_Resume();
+	Theme_Suspend();
+	Aux_Stream_Pause();
 }
 
 // FUNCTION: GAMEMD 0x00406F40
 void Audio_Resume_All(void)
 {
 	Taunt_Resume();
-	FUN_00753620();
+	Theme_Resume();
 	Sound_Resume_All();
 	FUN_00405040();
 	if (AudioMainDevice) {

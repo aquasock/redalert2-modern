@@ -30,15 +30,15 @@ class RadBeam
 		void Hide(void);
 		unsigned char Is_Visible(void);
 		void Set_Segment_Length(int value);
-		void FUN_00659590(Coord const & from, Coord const & to, short color);
+		void Draw_Line(Coord const & from, Coord const & to, short color);
 		bool FUN_00659650(void);
 		void FUN_006599C0(void);
 		void FUN_00659A30(void);
 		void FUN_00659AC0(void);
-		bool FUN_00659CA0(void);
-		void FUN_00659E30(void);
-		void FUN_00659EE0(void);
-		void FUN_00659FF0(void);
+		bool Draw_Swing(void);
+		void Setup_Swing(void);
+		void Update_Swing(void);
+		void Compute_Swing_Step(void);
 
 		TechnoClass * Firer;
 		AbstractClass * Owner;

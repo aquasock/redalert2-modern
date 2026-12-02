@@ -3,7 +3,9 @@
 // (CellClass::Closest_Free_Spot, lane Y3's TibSun text with YR's fourth flag, retired by lane P90: matched
 // upstream at 5d9f1c00 with the same centre-coordinate start.)
 
-// NON-EXACT NATIVE DRAFT (lane Y8): rewritten from gamemd.exe 0x0047EFE0. FileSystem::LoadFile
+// NATIVE C for hand-written assembly (lane Y8; lane P91: upstream e6d7bf2b reconstructs CellClass::
+// Draw_Shroud_Or_Fog_Shape, gamemd.exe 0x0047EFE0, as MASM, src/ra2asm/cell.asm, which a native build
+// cannot assemble; as LCW_Comp and RDTSC, yr_asm.cpp): rewritten from gamemd.exe 0x0047EFE0. FileSystem::LoadFile
 // returns an SHPReference for a .SHP name (gamemd 0x005B40B0), not the shape file itself, so the
 // frame's rectangle and pixels come through SHPStruct::GetFrameBounds (0x0069E7E0) and GetPixels
 // (0x0069E740), which load the file behind the reference. The lane Y3 draft (TibSun's text) read

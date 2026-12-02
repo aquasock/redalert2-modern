@@ -159,7 +159,7 @@ void BinkHandle::Close(void)
 }
 
 // FUNCTION: GAMEMD 0x00432AB0
-void BinkHandle::FUN_00432AB0(int x, int y)
+void BinkHandle::Set_Position(int x, int y)
 {
 	DestRect = Intersect(DrawSurface->Get_Rect(), Rect(x, y, Bink->Width, Bink->Height));
 }
@@ -186,7 +186,7 @@ void BinkHandle::Set_Subtitle_Callback(void (__fastcall * callback)(void *))
 }
 
 // FUNCTION: GAMEMD 0x00432C30
-void BinkHandle::FUN_00432C30(bool pause)
+void BinkHandle::Pause(bool pause)
 {
 	BinkPause(Bink, pause);
 }
@@ -230,8 +230,8 @@ void BinkHandle::FUN_00432C70(void)
 			ClientToScreen(MainWindow, (POINT *)&rc);
 			int px = DestRect.X + rc.left;
 			int py = DestRect.Y + rc.top;
-			FUN_00432E40(DrawSurface, px, py);
-		} else if (FUN_00432E40(DrawSurface, DestRect.X, DestRect.Y)) {
+			Draw_Frame(DrawSurface, px, py);
+		} else if (Draw_Frame(DrawSurface, DestRect.X, DestRect.Y)) {
 			RECT rc;
 			GetClientRect(MainWindow, &rc);
 			ClientToScreen(MainWindow, (POINT *)&rc);
@@ -250,7 +250,7 @@ void BinkHandle::FUN_00432C70(void)
 }
 
 // FUNCTION: GAMEMD 0x00432E40
-bool BinkHandle::FUN_00432E40(Surface * surface, int x, int y)
+bool BinkHandle::Draw_Frame(Surface * surface, int x, int y)
 {
 	if (BinkVolume != Options.VoiceVolume) {
 		memcpy(&BinkVolume, &Options.VoiceVolume, sizeof(BinkVolume));
@@ -323,11 +323,11 @@ void BinkHandle::Check_Frame_Ready(void)
 // FUNCTION: GAMEMD 0x00433040
 bool BinkHandle::Render_Frame(void)
 {
-	return FUN_00432E40(DrawSurface, DestRect.X, DestRect.Y);
+	return Draw_Frame(DrawSurface, DestRect.X, DestRect.Y);
 }
 
 // FUNCTION: GAMEMD 0x00433060
-void BinkHandle::FUN_00433060(void)
+void BinkHandle::Redraw(void)
 {
 	if (DrawSurface == VisibleSurface) {
 		RECT rc;
@@ -434,7 +434,7 @@ void BinkHandle::Update_Focus(void)
 		FUN_004068E0("Resume bink movie\n");
 		Playing = true;
 		BinkPause(Bink, 0);
-		FUN_00433060();
+		Redraw();
 	}
 }
 

@@ -2078,7 +2078,7 @@ void UnitClass::Unit_Draw_Voxel(Point2D xdrawpoint, Rect xcliprect, int brightne
 		tkey |= (turretframe & 0xff) << 16;
 	}
 
-	if (!drawclass->IsTurretEquipped && (!FUN_0070DC60() || !FUN_0070DCE0())) {
+	if (!drawclass->IsTurretEquipped && (!Has_Turret_Weapons() || !FUN_0070DCE0())) {
 		voxl = &drawclass->AuxVoxel2;
 		if (voxl->VoxLib != NULL && voxl->MotLib != NULL) {
 			main_matrix.Rotate_Y(-(BarrelPitch.Current().As_Radian32() - main_matrix.Get_Y_Rotation()));
@@ -2088,7 +2088,7 @@ void UnitClass::Unit_Draw_Voxel(Point2D xdrawpoint, Rect xcliprect, int brightne
 	} else {
 		int charger = 0;
 		bool has_barrel;
-		if (FUN_0070DC60() && !Class->IsGattling) {
+		if (Has_Turret_Weapons() && !Class->IsGattling) {
 			charger = FUN_0070DCF0();
 			tkey |= charger << 24;
 			has_barrel = drawclass->ChargerBarrels[charger].VoxLib != NULL && drawclass->ChargerBarrels[charger].MotLib != NULL;
@@ -2118,7 +2118,7 @@ void UnitClass::Unit_Draw_Voxel(Point2D xdrawpoint, Rect xcliprect, int brightne
 			barrel_matrix = Get_Isometric_View_Matrix() * bmatrix;
 		}
 
-		if (FUN_0070DC60() && !Class->IsGattling) {
+		if (Has_Turret_Weapons() && !Class->IsGattling) {
 			bool draw_barrel;
 			if (Is_Barrel_Ahead(SecondaryFacing)) {
 				draw_barrel = true;
@@ -2541,7 +2541,7 @@ int UnitClass::Do_MISSION_UNLOAD(void)
 			int passengers = Cargo.How_Many();
 			FacingType facing = Desired_Load_Dir(NULL, cell);
 			if (passengers && cell != CELL_NONE) {
-				if (FUN_0070DC60()) {
+				if (Has_Turret_Weapons()) {
 					if (passengers == 1) NonPassengerCount = 0;
 					else NonPassengerCount = 1;
 				}
@@ -3252,7 +3252,7 @@ MoveType UnitClass::Can_Enter_Cell(CellClass const *cellptr, FacingType dir, int
 	return (retval);
 }
 
-bool __fastcall FUN_00637DB0(int action);
+bool __fastcall Planning_Allows_Event_Type(int action);
 
 // FUNCTION: GAMEMD 0x0073FD50
 ActionType UnitClass::What_Action(ObjectClass const * object, bool disallow_force) const
@@ -3289,7 +3289,7 @@ ActionType UnitClass::What_Action(ObjectClass const * object, bool disallow_forc
 	}
 
 	if (action == ACTION_SELF) {
-		if (FUN_00637DB0(action)) {
+		if (Planning_Allows_Event_Type(action)) {
 			if (Class->DeploysInto != NULL) {
 				Cell cell = Center_Coord().As_Cell();
 				if (Class->DeploysInto->Width() > 2 ||
@@ -4345,8 +4345,8 @@ AbstractClass * UnitClass::Greatest_Threat(ThreatType threat, Coord const & coor
 		return(NULL);
 	}
 	if (!(threat & (THREAT_INFANTRY|THREAT_VEHICLES|THREAT_BUILDINGS|THREAT_TIBERIUM|THREAT_CIVILIANS|THREAT_POWER|THREAT_FACTORIES|THREAT_BASE_DEFENSE|0x8000|0x10000))) {
-		if (FUN_0070DC60() && !Class->IsGattling) {
-			threat = ThreatType(threat | Get_Class_Weapon_Data(FUN_0070DD20())->Weapon->Allowed_Threats());
+		if (Has_Turret_Weapons() && !Class->IsGattling) {
+			threat = ThreatType(threat | Get_Class_Weapon_Data(Get_Current_Weapon_Number())->Weapon->Allowed_Threats());
 		} else {
 			if (Get_Class_Weapon_Data(0)->Weapon != NULL) {
 				threat = ThreatType(threat | Get_Class_Weapon_Data(0)->Weapon->Allowed_Threats());
@@ -4448,8 +4448,7 @@ void UnitClass::Read_INI(CCINIClass & ini)
 					}
 
 					if (unit->Unlimbo(coord, dir)) {
-						double fs;
-						unit->Strength = (fs = strength) * unit->Class->MaxStrength / 256.0;
+						unit->Strength = (int)((double)(float)strength * unit->Class->MaxStrength / 256.0);
 						if (unit->Strength > unit->Class->MaxStrength - 3) unit->Strength = unit->Class->MaxStrength;
 						if (unit->Strength == 0) unit->Strength = 1;
 						unit->EstimatedHealth = unit->Strength;
@@ -4515,7 +4514,7 @@ void UnitClass::Write_INI(CCINIClass & ini)
 int UnitClass::Credit_Load(void) const
 {
 	float total = Storage.Get_Total_Value();
-	return((int)(House->FUN_0050C160() * total));
+	return((int)(House->Income_Multiplier() * total));
 }
 
 // FUNCTION: GAMEMD 0x007438F0
@@ -5221,13 +5220,13 @@ void UnitClass::ReceiveGunner(FootClass * gunner)
 		TemporalImUsing = temporal;
 		temporal->Owner = this;
 		gunner->TemporalImUsing = NULL;
-		FUN_0070DC70(7);
+		Set_Current_Weapon(7);
 		if (rearming) {
 			BurstIndex++;
 			Arm = Rearm_Delay(7);
 		}
 	}
-	FUN_0070DC70(gunner->Techno_Type_Class()->IFVMode);
+	Set_Current_Weapon(gunner->Techno_Type_Class()->IFVMode);
 }
 
 // FUNCTION: GAMEMD 0x007464E0
@@ -5252,7 +5251,7 @@ void UnitClass::RemoveGunner(FootClass * gunner)
 			}
 		}
 	}
-	FUN_0070DC70(0);
+	Set_Current_Weapon(0);
 }
 
 // FUNCTION: GAMEMD 0x007465B0
@@ -5274,7 +5273,7 @@ HouseClass * UnitClass::GetDisguiseHouse(bool against_allies) const
 }
 
 // FUNCTION: GAMEMD 0x00746630
-void UnitClass::FUN_00746630(ObjectTypeClass * type)
+void UnitClass::Disguise_As_Type(ObjectTypeClass * type)
 {
 	if (type != NULL) {
 		Disguise = type;
@@ -5360,7 +5359,7 @@ inline void UnitClass::Init(void)
 			Veterancy.Set_Veteran(true);
 		}
 		if (Class->Gunner) {
-			FUN_0070DC70(0);
+			Set_Current_Weapon(0);
 		}
 	}
 }
@@ -5396,7 +5395,7 @@ void UnitClass::UpdateDisguise(void)
 		if (InfantryBlinkTimer.Value() == 0) {
 			int index = Random_Pick(0, Rule->DefaultMirageDisguises.Count() - 1);
 			index = MIN(index, Rule->DefaultMirageDisguises.Count() - 1);
-			FUN_00746630((ObjectTypeClass *)Rule->DefaultMirageDisguises[index]);
+			Disguise_As_Type((ObjectTypeClass *)Rule->DefaultMirageDisguises[index]);
 		}
 	}
 
@@ -5423,7 +5422,7 @@ wchar_t const * UnitClass::Full_Name(void) const
 		}
 	}
 
-	if (FUN_0070DC60() && FUN_0070DC50()) {
+	if (Has_Turret_Weapons() && FUN_0070DC50()) {
 		wchar_t const * tip = NULL;
 		FootClass * passenger = Cargo.Attached_Object();
 		if (passenger != NULL && passenger->Fetch_RTTI() == RTTI_INFANTRY) {

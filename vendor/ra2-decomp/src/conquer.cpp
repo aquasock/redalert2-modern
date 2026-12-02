@@ -128,7 +128,7 @@ extern unsigned char DAT_00A8F900;
 extern int DAT_00B0BDB8;
 extern bool ConnectionLost;
 bool __fastcall Main_Loop_End(void);
-void __fastcall FUN_0072DFB0(void);
+void __fastcall Reload_Art_Set(void);
 void Print_MP_Stats(void);
 
 // FUNCTION: GAMEMD 0x0048C8B0
@@ -331,7 +331,7 @@ ret_addr:
 				break;
 			}
 		}
-		FUN_0072DFB0();
+		Reload_Art_Set();
 		Session.Pause();
 		Unsorted::ScenarioStarted = false;
 		Unsorted::TacticalActive = false;
@@ -440,7 +440,7 @@ namespace OwnerDraw {
 	char * __fastcall WideToCharString(char * dest, wchar_t const * src, int count);
 }
 char * __fastcall FUN_007350C0(wchar_t const * text);
-wchar_t * __fastcall FUN_00735120(char const * narrow);
+wchar_t * __fastcall Narrow_To_Wide(char const * narrow);
 void Windows_Message_Handler(void);
 void Queue_Ipx_Clear(void);
 void __fastcall Stamp_Their_Timing(int index);
@@ -545,7 +545,7 @@ void IPX_Call_Back(void)
 					{
 						DebugString("Got NET_PORT_PROBE packet from %s - port = %d\n", Session.GPacket.Name, Session.GAddress.Get_Port());
 						for (int i = 0; i < Session.Players.Count(); i++) {
-							if (Session.Players[i]->Address.FUN_0053EF30(Session.GAddress) && stricmp(FUN_007350C0(Session.Players[i]->Name), Session.GPacket.Name) == 0) {
+							if (Session.Players[i]->Address.Is_Same_Node(Session.GAddress) && stricmp(FUN_007350C0(Session.Players[i]->Name), Session.GPacket.Name) == 0) {
 								for (int index = 0; index < 8; index++) {
 									if (Same_Name(Session.Slots[index], Session.Players[i])) {
 										Session.LastPortProbeTime[index] = TickCount();
@@ -628,7 +628,7 @@ void IPX_Call_Back(void)
 						}
 
 						if (msg_ok) {
-							wchar_t * name = FUN_00735120(Session.GPacket.Name);
+							wchar_t * name = Narrow_To_Wide(Session.GPacket.Name);
 							Session.Messages.Add_Message(name,
 								Session.GPacket.Message.Color,
 								(wchar_t *)Session.GPacket.Message.Buf,
@@ -672,7 +672,7 @@ void IPX_Call_Back(void)
 					{
 						DebugString("Processing NET_PROGRESS_REPORT\n");
 						for (int i = 0; i < Session.Players.Count(); i++) {
-							if (Session.Players[i]->Address.FUN_0053EF30(Session.GAddress) && stricmp(FUN_007350C0(Session.Players[i]->Name), Session.GPacket.Name) == 0) {
+							if (Session.Players[i]->Address.Is_Same_Node(Session.GAddress) && stricmp(FUN_007350C0(Session.Players[i]->Name), Session.GPacket.Name) == 0) {
 								Progress.Set_Progress_Percent(i, Session.GPacket.Progress.Percent);
 								break;
 							}

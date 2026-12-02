@@ -419,7 +419,7 @@ void Yr_Art_Relayout()
 // (ra2_enh_set_dialog_screen). Restored when the loop ends; at render scale 1 nothing changes.
 namespace Drawing { extern int RenderWidth; extern int RenderHeight; }
 extern int VideoModeWidth, VideoModeHeight;
-void __fastcall FUN_0072E1B0(int width, int height);       // the dialogs' backdrop layout for a size (txtlabel2.cpp)
+void __fastcall Relayout_Interface_Art(int width, int height);   // the dialogs' backdrop layout for a size (txtlabel2.cpp)
 bool FUN_0072E260(void);                                   // that layout is made
 void Yr_Dialog_Screen(bool on)
 {
@@ -435,7 +435,7 @@ void Yr_Dialog_Screen(bool on)
         Drawing::RenderWidth = VideoModeWidth = w;
         Drawing::RenderHeight = VideoModeHeight = h;
         relayout_art(w, h, true);
-        if (FUN_0072E260()) FUN_0072E1B0(w, h);
+        if (FUN_0072E260()) Relayout_Interface_Art(w, h);
         ra2_enh_set_dialog_screen(1);
         fprintf(stderr, "zoom: in-play dialogs at %dx%d (the screen %dx%d)\n", w, h, saved_w, saved_h);
     } else if (!on && dialog_screen) {
@@ -445,7 +445,7 @@ void Yr_Dialog_Screen(bool on)
         VideoModeHeight = saved_mh;
         dialog_screen = false;
         Yr_Art_Relayout();
-        if (FUN_0072E260()) FUN_0072E1B0(saved_w, saved_h);
+        if (FUN_0072E260()) Relayout_Interface_Art(saved_w, saved_h);
         ra2_enh_set_dialog_screen(0);
         fprintf(stderr, "zoom: in-play dialogs end\n");
     }

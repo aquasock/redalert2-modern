@@ -62,14 +62,14 @@
 
 extern int DAT_008316A4;
 extern wchar_t DAT_00887734[];
-void __fastcall FUN_004E3B90(HWND dialog);
+void __fastcall Fill_Side_Combos(HWND dialog);
 void __fastcall FUN_005E74E0(HWND dialog);
 void __fastcall FUN_005E2EF0(HWND dialog, MultiplayerGameMode * mode);
-void __fastcall FUN_005E2F60(HWND dialog);
+void __fastcall Set_Skirmish_Dialog_Text(HWND dialog);
 void __fastcall FUN_005E32D0(bool force, bool now);
 void __fastcall FUN_005C6120(DynamicVectorClass<NodeNameType *> * vec);
 extern bool DAT_0089E04C;
-int __fastcall FUN_005E66D0(void);
+int __fastcall Get_Selected_Scenario_Row(void);
 int __fastcall Coop_House_From_Name(char const * name);
 void __cdecl FUN_004068E0(char const * format, ...);
 void __fastcall FUN_005E3720(char const * text);
@@ -104,7 +104,7 @@ static inline char const * Scenario_Filename(MultiMission const * scenario)
 
 
 // FUNCTION: GAMEMD 0x005C1300
-int __fastcall FUN_005C1300(char const * name)
+int __fastcall Map_Player_Count(char const * name)
 {
 	if (name == NULL) {
 		return(0);
@@ -408,7 +408,7 @@ bool MPCooperative::vt_entry_18(void)
 	}
 	int count;
 	DAT_0089F518.FUN_0049E4F0(&count);
-	int selected = FUN_005E66D0();
+	int selected = Get_Selected_Scenario_Row();
 	if (selected >= count) {
 		if (Session.Players.Count() == 2) {
 			Current->Set_Players(Session.Players[0]->Name, Session.Players[1]->Name);
@@ -510,7 +510,7 @@ bool MPCooperative::vt_entry_58(int index, DynamicVectorClass<int> picks, char c
 	if (selected != index) {
 		Field340 = true;
 	}
-	Current->FUN_0049CCF0(index, picks, map, name);
+	Current->Set_Campaign_Info(index, picks, map, name);
 	CampaignIndex = index;
 	return(true);
 }
@@ -727,7 +727,7 @@ bool MPCooperative::vt_entry_60(void)
 		FUN_005C2500(dialog);
 		Field340 = false;
 	}
-	return(Current->FUN_0049D680());
+	return(Current->Send_Campaign_Options());
 }
 
 // FUNCTION: GAMEMD 0x005C26D0
@@ -1232,7 +1232,7 @@ void MPCooperative::vt_entry_A0(bool playerWon)
 	CrapEngineers = Session.Options.CrapEngineers;
 	GameSpeed = Session.Options.GameSpeed;
 	Session.MultiplayerObserver = 0;
-	Map.SetActiveFoundation(NULL);
+	Map.Set_Cursor_Shape(NULL);
 	DAT_0088098C = 0;
 	DAT_00880990 = 0;
 	DAT_00880994 = -1;
@@ -1348,7 +1348,7 @@ void MPCooperative::vt_entry_9C(void)
 	HWND dialog = GameoptWindow();
 	if (dialog) {
 		FUN_005C21D0(dialog, false);
-		FUN_004E3B90(dialog);
+		Fill_Side_Combos(dialog);
 	}
 	for (int i = 0; i < Session.Players.Count(); i++) {
 		Session.Players[i]->Slot.SpectatorFlag = i;
@@ -1402,7 +1402,7 @@ void MPCooperative::vt_entry_90(void)
 		HWND options = GameoptWindow();
 		if (options) {
 			FUN_005E2EF0(options, this);
-			FUN_005E2F60(options);
+			Set_Skirmish_Dialog_Text(options);
 			FUN_005E74E0(options);
 		}
 		FUN_005E32D0(true, true);
@@ -1533,7 +1533,7 @@ void MPCooperative::vt_entry_A4(unsigned a)
 	if (index < total) {
 		return;
 	}
-	MPCoopReporter * reporter = new MPCoopReporter;
+	CampaignEndScoreClass * reporter = new CampaignEndScoreClass;
 	if (reporter == NULL) {
 		return;
 	}
@@ -1580,8 +1580,8 @@ int MPCooperative::vt_entry_B8(void)
 
 extern int g_GameSKU;
 extern int WestwoodOnline_GameSKU_TS;
-extern int DAT_00B779D4;
-extern int DAT_00B779C4;
+extern int WestwoodOnline_GameID;
+extern int WestwoodOnline_Tournament;
 extern unsigned char DAT_00A8F900;
 extern Wstring g_NickName;
 extern char WestwoodOnline_LoginName[];
@@ -1597,9 +1597,9 @@ void __fastcall FUN_005E7460(void);
 // FUNCTION: GAMEMD 0x005C46E0
 void MPCooperative::vt_entry_AC(void)
 {
-	DAT_00B779D4 = 0;
+	WestwoodOnline_GameID = 0;
 	WestwoodOnline_GameSKU_TS = g_GameSKU;
-	DAT_00B779C4 = 0;
+	WestwoodOnline_Tournament = 0;
 	DAT_00A8F900 = 0;
 	strcpy(WestwoodOnline_LoginName, g_NickName.get());
 	Session.HostAddress = Session.Players[HostIndex]->Address;

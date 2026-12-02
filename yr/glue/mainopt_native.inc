@@ -108,7 +108,7 @@ void Enh_Refresh(HWND dialog)
 }
 BOOL CALLBACK Yr_Enhancements_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
-	int handled = OwnerDraw::Default_Dialog_Proc(window, message, wparam, lparam);
+	int handled = UI::StandardWndProc(window, message, wparam, lparam);
 	if (handled) return handled;
 	int *result = (int *)ra2port_get_dialog_user(window);
 	switch (message) {
@@ -178,7 +178,7 @@ void Yr_Run_Enhancements(HWND options)
 	ra2port_set_dialog_user(dialog, &result);
 	OwnerDraw::Display_Dialog(dialog);
 	while (result < 0) {
-		if (OwnerDraw::Dialog_Message_Handler() == true) break;
+		if (UI::Updated() == true) break;
 		Title_Screen_Restore();
 	}
 	UI::EndDialog(dialog);

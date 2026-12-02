@@ -61,7 +61,7 @@
 // SYNTHETIC: GAMEMD 0x00421C90 SYMBOL
 // _$E2
 
-extern DynamicVectorClass<AnimClass *> DAT_00A83E00;
+extern DynamicVectorClass<AnimClass *> MoveFlashes;
 namespace Game { extern bool bDirect3DIsUseable; }
 void __fastcall FUN_00489280(Coord const & coord, int damage, TechnoClass * source, WarheadTypeClass const * warhead, bool affect_tiberium, HouseClass * house);
 void __fastcall FUN_004A3C30(void * palette, int rate, void (* callback)(void));
@@ -69,7 +69,7 @@ extern const double DAT_007E3570;
 
 class AudioEvent;
 AudioEvent * __fastcall FUN_00750D40(Coord const & coord, AudioController * controller);
-bool __fastcall FUN_0043B4C0(HouseClass * house, CellClass * cell);
+bool __fastcall Psychic_Detector_Covers_Cell(HouseClass * house, CellClass * cell);
 SideType FUN_006A46D0(char const * name);
 
 namespace FPSCounter { extern unsigned CurrentFrameRate; }
@@ -341,7 +341,7 @@ AnimClass::~AnimClass(void)
 	Type = NULL;
 
 	if (Fetch_ID() == -2) {
-		DAT_00A83E00.Delete(this);
+		MoveFlashes.Delete(this);
 	} else {
 		Array.Delete(this);
 	}
@@ -474,7 +474,7 @@ void AnimClass::AI(void)
 	}
 
 	if (Type->PsiWarning) {
-		Invisible = !FUN_0043B4C0(Owner, &Map[Center_Coord()]);
+		Invisible = !Psychic_Detector_Covers_Cell(Owner, &Map[Center_Coord()]);
 	}
 
 	if (Type == Rule->Behind) {
@@ -819,7 +819,7 @@ void AnimClass::Start(void)
 			FUN_00489280(PositionCoord, Rule->TiberiumExplosionDamage, NULL, Rule->C4Warhead, false, NULL);
 
 			cptr->Recalc_Attributes();
-			Map.ResetZones(cptr->CellID);
+			Map.Update_Cell_Zone(cptr->CellID);
 			Map.Update_Cell_Subzones(cptr->CellID);
 		}
 	}

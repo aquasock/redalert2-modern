@@ -111,10 +111,10 @@
 // _$E272
 
 extern BeaconManagerClass BeaconManager;
-bool __fastcall FUN_0043B150(TechnoClass * techno);
+bool __fastcall Building_Player_Detector_Covers_Target(TechnoClass * techno);
 bool __fastcall Planning_Active(void);
 void __fastcall Planning_Redraw(void);
-void __fastcall FUN_0063B150(void);
+void __fastcall Planning_Draw_All(void);
 void __fastcall Planning_Draw_Remembered(void);
 
 static inline int Draw_Super_Weapon_Timers(int index);
@@ -941,7 +941,7 @@ void Tactical::Render(Surface * surface, bool fullredraw, int drawpass)
 		bool planning = Planning_Active();
 		if (planning) {
 			Planning_Redraw();
-			FUN_0063B150();
+			Planning_Draw_All();
 		}
 
 		int count = Technos.Count();
@@ -953,7 +953,7 @@ void Tactical::Render(Surface * surface, bool fullredraw, int drawpass)
 					techno->Draw_Action_Line(false, 0);
 				}
 			} else {
-				if (FUN_0043B150(techno) && Is_Foot_Object(techno) && !techno->IsInLimbo) {
+				if (Building_Player_Detector_Covers_Target(techno) && Is_Foot_Object(techno) && !techno->IsInLimbo) {
 					((FootClass *)techno)->FUN_004DC340();
 				}
 				if (planning) continue;
@@ -2275,7 +2275,7 @@ void Tactical::Draw_Objects(bool forced)
 				position = obj->PositionCoord;
 				if (view.Is_Point_Within(Point2D(position.X, position.Y))) {
 					obj->Destination_Coord();
-					if (Scen->Special.IsFogOfWar && Map.IsLocationFogged(position)) {
+					if (Scen->Special.IsFogOfWar && Map.Is_Fogged(position)) {
 						continue;
 					}
 					Point2D pixel;
@@ -2299,7 +2299,7 @@ void Tactical::Draw_Objects(bool forced)
 					if (view.Is_Point_Within(Point2D(position.X, position.Y))) {
 						AnimClass * anim = (AnimClass *)obj;
 						obj->IsVisible = true;
-						if (!anim->IsBuildingAnim && anim->Type->ShouldFogRemove && Map.IsLocationFogged(obj->Center_Coord())) {
+						if (!anim->IsBuildingAnim && anim->Type->ShouldFogRemove && Map.Is_Fogged(obj->Center_Coord())) {
 							continue;
 						}
 						obj->Render(TacticalRect, forced, false);
@@ -2308,7 +2308,7 @@ void Tactical::Draw_Objects(bool forced)
 					if (((TerrainClass *)obj)->Is_Animating()) {
 						position = obj->PositionCoord;
 						if (view.Is_Point_Within(Point2D(position.X, position.Y))) {
-							if (Map.IsLocationFogged(position)) {
+							if (Map.Is_Fogged(position)) {
 								continue;
 							}
 							obj->IsVisible = true;
@@ -2352,7 +2352,7 @@ void Tactical::Draw_Objects(bool forced)
 			if (obj2->IsVisible && obj2 != NULL && obj2->Is_Techno()) {
 				if (Is_Foot_Object(obj2)) {
 					obj2->Destination_Coord();
-					if (MainWindow && !Unsorted::ArmageddonMode && Scen->Special.IsFogOfWar && Map.IsLocationFogged(obj2->PositionCoord)) {
+					if (MainWindow && !Unsorted::ArmageddonMode && Scen->Special.IsFogOfWar && Map.Is_Fogged(obj2->PositionCoord)) {
 						continue;
 					}
 				}

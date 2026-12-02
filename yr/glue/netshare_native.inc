@@ -21,12 +21,12 @@
 // ---------------------------------------------------------------------------------------------
 static bool Yr_Slot_Is_Computer(NodeNameType * node)
 {
-	return node != NULL && (node == DAT_00AC11A4 || node == DAT_00AC11A8 || node == DAT_00AC11AC);
+	return node != NULL && (node == LobbyEasyAIEntry || node == LobbyNormalAIEntry || node == LobbyHardAIEntry);
 }
 
 static bool Yr_Slot_Is_Fixed(NodeNameType * node)
 {
-	return node == NULL || node == DAT_00AC119C || node == DAT_00AC11A0 || node == DAT_00AC11B0 || node == DAT_00AC11B4
+	return node == NULL || node == LobbyOpenEntry || node == LobbyClosedEntry || node == LobbyWaitingEntry || node == LobbyObserverEntry
 		|| Yr_Slot_Is_Computer(node);
 }
 
@@ -68,7 +68,7 @@ extern int Frame;
 int __fastcall FUN_004E37D0(int side);
 int __fastcall FUN_004E41D0(int side);
 void __fastcall FUN_004E3A00(HWND dialog, int id);
-void __fastcall FUN_004E3B00(HWND dialog, int id);
+void __fastcall Fill_Observer_Combo(HWND dialog, int id);
 void __fastcall FUN_004E45A0(HWND dialog, int id);
 void __fastcall FUN_004E4770(HWND dialog, int id);
 void __fastcall FUN_004E49A0(HWND dialog, int id, int wanted);
@@ -79,7 +79,7 @@ void __fastcall Net2SetAccept(char * who, int status);
 int __fastcall Net2SetHouseAndColor(char * who, int house, int color, int start, int team);
 void Net2DisplayUsers(void);
 void FUN_005E2340(void);
-WideWstring __fastcall FUN_007B83E0(Wstring const & text);
+WideWstring __fastcall Wide_From_7_Bit(Wstring const & text);
 
 // The options last decoded (gamemd.exe 0x008316EC .. 0x008316F8 and 0x00AC11C3 .. 0x00AC11C7).
 static int Yr_Last_Game_Speed = -1;
@@ -112,4 +112,4 @@ extern int DAT_008316FC;       // the game mode row last chosen
 bool WS_Save_Dialog_Values(HWND dialog);
 bool __fastcall RunOpenAnimationIfNeeded(HWND dialog);
 void __fastcall FUN_0060AAA0(HWND dialog);
-void __fastcall FUN_005D6130(HWND list, int id);
+void __fastcall Fill_Game_Mode_List(HWND list, int id);
