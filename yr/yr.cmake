@@ -575,8 +575,8 @@ if(NOT WIN32)
                          LABELS yr-campaign-won)
     # Lane P94: these recordings were made before ra2-decomp e6d7bf2b corrected A* passability data (e70d26da); they part
     # from the simulation and wait for re-recording (owner, on the user's word 2026-12-03). sov02 and sov06 still win.
-    # Lane P95 re-recorded Allied 1 (won at 32,608), Allied 5 (132,330) and Allied 3 (28,362).
-    if(yr_won_name MATCHES "^(all04|sov01|sov03|sov07)$")
+    # Lane P95 re-recorded Allied 1 (won at 32,608), Allied 5 (132,330), Allied 3 (28,362) and Soviet 7 (174,227).
+    if(yr_won_name MATCHES "^(all04|sov01|sov03)$")
       set_tests_properties(yr-native-campaign-won-${yr_won_name} PROPERTIES DISABLED TRUE)
     endif()
   endforeach()
