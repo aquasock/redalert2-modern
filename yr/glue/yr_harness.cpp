@@ -56,7 +56,10 @@
 //   waves           logs `harness-waves <n> lasers <n>`: the waves (WaveClass::Array) and lasers being drawn;
 //   super <name> enemy  the player's superweapon whose type ID starts with name is granted, charged and placed at
 //                   the cell of the enemy house's first building (SuperClass::Discharged, the map click's event);
-//                   logs `harness-super <ID> @x,y`;
+//                   logs `harness-super <ID> @x,y`; `super <name> home [<dx> <dy>]` places it at the player's first
+//                   techno's cell moved by dx,dy instead and logs the cell's view pixel too (lane P96);
+//   timewarp [<frames>]  the chrono screen effect (the trigger action Allied 1 plays after its first objective) now, each
+//                   half lasting that many frames (60); logs `harness-timewarp <frames>` (lane P96);
 //   wave <type>     a wave of that type (0 sonic, 3 magnetron) from the player's first vehicle to its first building
 //                   (else the enemy's first techno);
 //   money           logs `harness-money <credits>` (the player's);
@@ -201,6 +204,7 @@
 extern CCINIClass ArtINI;
 namespace Unsorted { extern int CurrentFrame; }
 extern "C" double ra2_native_zoom(void);   // glue/yr_map_zoom.cpp: the map zoom in play (lane N32's `view`)
+void __fastcall FUN_0053B460(int duration);   // ion.cpp: the chrono screen effect starts (gamemd.exe 0x0053B460; lane P96)
 LayerType Layer_From_Name(char const * name);
 #include "building.h"
 #include "airstrike.h"	// lane P74: the `airstrike` order
@@ -1085,6 +1089,33 @@ int Run_Order(int frame, char const * text)
 		fprintf(stderr, "harness-money %d\n", PlayerPtr ? PlayerPtr->Available_Money() : -1);
 		return(1);
 	}
+	if (!strcmp(word[0], "super") && words >= 3 && !strcmp(word[2], "home")) {
+		// lane P96: `super <name> home [<dx> <dy>]`: as `super <name> enemy`, placed at the player's first techno's cell
+		// moved by dx,dy (on the view at a game's start), so the effect is seen; logs `harness-super <ID> @x,y px<x>,<y>`,
+		// the cell's centre on the tactical view (game pixels, TacticalClass::Coord_To_Pixel)
+		TechnoClass * home = NULL;
+		for (int i = 0; i < Technos.Count() && home == NULL; ++i) {
+			if (Technos[i] && Technos[i]->House == PlayerPtr && !Technos[i]->IsInLimbo) home = Technos[i];
+		}
+		SuperClass * super = NULL;
+		for (int i = 0; PlayerPtr != NULL && i < PlayerPtr->SuperWeapon.Count() && super == NULL; ++i) {
+			SuperClass * candidate = PlayerPtr->SuperWeapon[i];
+			if (candidate && candidate->Class && !strncmp(candidate->Class->Name(), word[1], strlen(word[1]))) super = candidate;
+		}
+		if (home == NULL || super == NULL) {
+			fprintf(stderr, "harness-super: the player has no %s or no techno\n", word[1]);
+			return(-1);
+		}
+		Cell cell = home->Center_Coord().As_Cell();
+		if (words >= 5) cell = Cell(cell.X + atoi(word[3]), cell.Y + atoi(word[4]));
+		super->Grant(true, false, false);
+		super->Forced_Charge(true);
+		super->Discharged(true, cell);
+		Point2D pixel(-1, -1);
+		TacticalMap->Coord_To_Pixel(Map[cell].Center_Coord(), pixel);
+		fprintf(stderr, "harness-super %s @%d,%d px%d,%d\n", super->Class->Name(), cell.X, cell.Y, pixel.X, pixel.Y);
+		return(1);
+	}
 	if (!strcmp(word[0], "super") && words >= 3) {
 		HouseClass * enemy = Enemy_House();
 		if (PlayerPtr == NULL || enemy == NULL || enemy->Buildings.Count() == 0) return(-1);
@@ -1102,6 +1133,14 @@ int Run_Order(int frame, char const * text)
 		Cell cell = enemy->Buildings[0]->Center_Coord().As_Cell();
 		super->Discharged(true, cell);
 		fprintf(stderr, "harness-super %s @%d,%d\n", super->Class->Name(), cell.X, cell.Y);
+		return(1);
+	}
+	if (!strcmp(word[0], "timewarp")) {
+		// lane P96: the chrono screen effect a mission's trigger plays (TAction_SET_CHRONO_SCREEN_EFFECT 0x006E2F90, Allied 1's
+		// time machine): FUN_0053B460 with the frames each half lasts (default 60); logs `harness-timewarp <frames>`
+		int frames = words >= 2 ? atoi(word[1]) : 60;
+		FUN_0053B460(frames);
+		fprintf(stderr, "harness-timewarp %d\n", frames);
 		return(1);
 	}
 	if (!strcmp(word[0], "watch")) {
