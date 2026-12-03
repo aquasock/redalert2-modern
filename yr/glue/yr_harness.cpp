@@ -163,8 +163,10 @@
 // RA2_NATIVE_SOAK=<period> and the rest of the mission soak (lane N25; RA2's link/harness_soak.cpp, the same lines):
 //   soak-mission <file> loop <n> triggers <live> types <n>; soak-trigger <frame> gone|new <ID> <name>;
 //   soak-trigger <frame> tripped <ID> <bits>; soak-timer <frame> started|stopped <left>; soak-house <frame> <i>:<name>
-//   defeated; soak-digest <frame> <hash> technos <n> player <n> credits <n> rng <hash> every <period> game frames;
-//   RA2_NATIVE_SOAK_DUMP=<from>[-<to>] every techno at those frames; RA2_NATIVE_SOAK_SEED=<n> the custom seed
+//   defeated; soak-digest <frame> <hash> technos <n> player <n> credits <n> rng <hash> uid <n> every <period> game
+//   frames (uid: the scenario's last unique object ID, lane P101); RA2_NATIVE_SOAK_DUMP=<from>[-<to>] every techno at
+//   those frames (soak-techno ... id<ID>) and each super weapon building's charge state (soak-super, lane P101);
+//   RA2_NATIVE_SOAK_SEED=<n> the custom seed
 //   (DAT_00A8ED98, which Game::InitRandom 0x0052FC20 then takes instead of GetTickCount; set by a static
 //   initialiser, which runs after the original data, glue/yr_host_glue.cpp); RA2_NATIVE_SOAK_SPEED=<0-6> a campaign's
 //   frame delay (Main_Loop keeps it at 2 ticks unless DAT_00A8EDDC, -SPEEDCONTROL's flag, is set: the harness sets it and
@@ -1838,8 +1840,8 @@ void Soak_Digest(int frame, bool dump)
 		int house = techno->House != NULL ? techno->House->ID : -1;
 		int mission = (int)techno->Get_Mission();
 		if (dump) {
-			fprintf(stderr, "soak-techno %d #%d %s h%d %d,%d,%d s%d m%d\n", frame, i, Type_Name(techno), house, coord.X, coord.Y,
-				coord.Z, techno->Strength, mission);
+			fprintf(stderr, "soak-techno %d #%d %s h%d %d,%d,%d s%d m%d id%d\n", frame, i, Type_Name(techno), house, coord.X, coord.Y,
+				coord.Z, techno->Strength, mission, techno->ID);
 			continue;
 		}
 		hash = Soak_Mix_Text(hash, Type_Name(techno));
@@ -1851,7 +1853,31 @@ void Soak_Digest(int frame, bool dump)
 		hash = Soak_Mix(hash, mission);
 		if (techno->House == PlayerPtr) ++player;
 	}
-	if (dump) return;
+	if (dump) {
+		// Lane P101: each super weapon building's charge anims and the test that picks them (BuildingClass::Animation_AI:
+		// Control.Value() / 900 against the type's ChargedAnimTime), as float bits.
+		for (int i = 0; i < Buildings.Count(); ++i) {
+			BuildingClass * building = Buildings[i];
+			if (building == NULL || building->Class->SuperWeapon == SUPER_NONE || building->House == NULL) continue;
+			for (int k = 0; k < building->House->SuperWeapon.Count(); ++k) {
+				SuperClass * super = building->House->SuperWeapon[k];
+				if (super == NULL || super->Class->Type != building->Class->SuperWeapon) continue;
+				float charge = super->Control.Value() * (1.0f / 900.0f);
+				float limit = building->Class->ChargedAnimTime;
+				unsigned charge_bits, limit_bits;
+				memcpy(&charge_bits, &charge, 4);
+				memcpy(&limit_bits, &limit, 4);
+				fprintf(stderr, "soak-super %d %s id%d m%d control %ld charge %08x limit %08x anims %d%d%d%d present %d ready %d"
+					" suspended %d active %d custom %d recharge %d\n", frame,
+					Type_Name(building), building->ID, (int)building->Get_Mission(), (long)super->Control.Value(), charge_bits,
+					limit_bits, building->Anim_Active(BANIM_SUPER_ONE), building->Anim_Active(BANIM_SUPER_TWO),
+					building->Anim_Active(BANIM_SUPER_THREE), building->Anim_Active(BANIM_SUPER_FOUR), (int)super->IsPresent,
+					(int)super->IsReady, (int)super->IsSuspended, (int)super->Control.Is_Active(), super->CustomChargeTime,
+					super->Class->RechargeTime);
+			}
+		}
+		return;
+	}
 	for (int i = 0; i < Houses.Count(); ++i) {
 		if (Houses[i] != NULL) hash = Soak_Mix(hash, Houses[i]->Credits);
 	}
@@ -1863,8 +1889,9 @@ void Soak_Digest(int frame, bool dump)
 	for (unsigned i = 0; i < sizeof(Scen->RandomNumber); ++i) {
 		if (i == 0 || i >= sizeof(int)) rng = Soak_Mix(rng, bytes[i]);
 	}
-	fprintf(stderr, "soak-digest %d %08x technos %d player %d credits %d rng %08x\n", frame, hash, Technos.Count(), player,
-		PlayerPtr != NULL ? PlayerPtr->Credits : -1, rng);
+	// uid: the scenario's last unique object ID (lane P101: two builds whose objects agree but whose IDs part).
+	fprintf(stderr, "soak-digest %d %08x technos %d player %d credits %d rng %08x uid %d\n", frame, hash, Technos.Count(), player,
+		PlayerPtr != NULL ? PlayerPtr->Credits : -1, rng, Scen != NULL ? Scen->UniqueID : -1);
 }
 
 void Soak(int loop_frame)

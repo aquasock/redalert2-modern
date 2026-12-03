@@ -214,6 +214,27 @@ extern "C" int yr_step_resolve_point(char const * spec, int * x, int * y)
 			*y = pixel.Y + TacticalRect.Y;
 			return(1);
 		}
+		// Why not (lane P101): the techno with that ID, if any, and where it is; else the nearest IDs.
+		TechnoClass * found = NULL;
+		int below = 0, above = 0x7FFFFFFF;
+		for (int b = 0; b < Technos.Count(); ++b) {
+			TechnoClass * techno = Technos[b];
+			if (techno == NULL) continue;
+			if (techno->ID == id) found = techno;
+			else if (techno->ID < id && techno->ID > below) below = techno->ID;
+			else if (techno->ID > id && techno->ID < above) above = techno->ID;
+		}
+		if (found != NULL) {
+			Point2D pixel;
+			Coord centre = found->Center_Coord();
+			TacticalMap->Coord_To_Pixel(centre, pixel);
+			fprintf(stderr, "step: @%s is %s %s at %d,%d (limbo %d, active %d), view pixel %d,%d: not among the %d drawn\n", spec,
+				RB_Type_Name(found), found->House != NULL ? (char const *)found->House->IniName : "-", centre.X, centre.Y, (int)found->IsInLimbo, (int)found->IsActive,
+				pixel.X, pixel.Y, TacticalMap->SelectableCount);
+		} else {
+			fprintf(stderr, "step: @%s: no techno has that ID (technos %d; nearest IDs %d and %d; last unique ID %d)\n", spec,
+				Technos.Count(), below, above == 0x7FFFFFFF ? -1 : above, Scen != NULL ? Scen->UniqueID : -1);
+		}
 		return(0);
 	}
 	bool other = spec[0] == '!';
