@@ -228,10 +228,12 @@ elseif(RB_IOS)
     MACOSX_BUNDLE_SHORT_VERSION_STRING 0.1)
   # SDL3's licence and the home-screen icons, as main's ra2_ios_app (native/CMakeLists.txt): the audit
   # (packaging/audit_ios_bundle.py) requires them; never game data.
-  set(rb_sdl_licence "${RA2_SDL_SOURCE}/LICENSE.txt")
-  if(NOT EXISTS "${rb_sdl_licence}")
+  if(NOT EXISTS "${RA2_SDL_SOURCE}/LICENSE.txt")
     message(FATAL_ERROR "RA2_SDL_SOURCE (${RA2_SDL_SOURCE}) has no LICENSE.txt")
   endif()
+  # As licenses/SDL3-LICENSE.txt (lane P98: the release's notices share that folder).
+  set(rb_sdl_licence "${CMAKE_CURRENT_BINARY_DIR}/ios/SDL3-LICENSE.txt")
+  configure_file("${RA2_SDL_SOURCE}/LICENSE.txt" "${rb_sdl_licence}" COPYONLY)
   target_sources(ra2-native PRIVATE "${rb_sdl_licence}")
   set_source_files_properties("${rb_sdl_licence}" PROPERTIES MACOSX_PACKAGE_LOCATION "licenses")
   set(rb_icon_dir "${CMAKE_CURRENT_BINARY_DIR}/ios/icons")

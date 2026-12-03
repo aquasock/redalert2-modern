@@ -241,6 +241,23 @@ inline const char *supported_builds_text(Game game = Game::ra2)
            "SHA-256 7bb2c7e1…), or the Steam game.exe (5,077,312 bytes, SHA-256 73288c03…)";
 }
 
+// For messages (lane P98): what a player with a refused game.exe can do. The CD releases before the official patch
+// (Red Alert 2 1.000/1.001, Yuri's Revenge 1.000) have other section layouts and are refused; the official patch makes
+// them the supported build. The unpatched Red Alert 2 CD game.exe seen so far (4,387,088 B, SHA-256 135a57a0...) is
+// named as such; any other refused build gets the same advice in general terms.
+const char kRa2DiscUnpatchedSha256[] = "135a57a026aebd62d80ed71a896ad9b5ab56ada781cdf80be99727849db64743";
+inline std::string refusal_advice(Game game, std::string const &whole_sha256)
+{
+    if (game == Game::yr)
+        return "If this gamemd.exe came from a Yuri's Revenge CD (version 1.000), install the official 1.001 patch on "
+               "that installation first, then choose it again.";
+    if (whole_sha256 == kRa2DiscUnpatchedSha256)
+        return "This is the Red Alert 2 CD release before the official patch. Install the official 1.006 patch on that "
+               "installation first, then choose it again.";
+    return "If this game.exe came from a Red Alert 2 CD (version 1.000 or 1.001), install the official 1.006 patch on "
+           "that installation first, then choose it again.";
+}
+
 }  // namespace ra2build
 
 #endif

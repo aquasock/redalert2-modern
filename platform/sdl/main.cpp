@@ -143,7 +143,7 @@ void switch_mod(const char *name)
     } else {
         fprintf(stderr, "app: mod %s chosen: used at the next start\n", name && *name ? name : "none");
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Mod",
-                                 "The mod you chose is used the next time you open Red Alert 2.", app_window);
+                                 "The mod you chose is used the next time you open RA2.", app_window);
     }
 }
 void enhancement_set(const char *key, const char *value)
@@ -386,7 +386,7 @@ int main(int argc, char **argv)
         } else if (log_open && !getenv("RA2_NATIVE_LOG_STDERR")) {
             app::adopt_log();
         }
-        SDL_SetAppMetadata("Red Alert 2", nullptr, "io.github.ra2native.RA2");
+        SDL_SetAppMetadata("RA2", nullptr, "io.github.ra2native.RA2");   // the app's name (lane P98)
         // Control-click stays a left click with Control held: RA2's force fire is Ctrl+click
         // (Alt+click force move, Shift+click add to selection).
         // The macOS Control-click-is-right-click emulation turned force fire into a right click,
@@ -600,7 +600,7 @@ int main(int argc, char **argv)
                             {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, "Resume"},
                         };
                         const SDL_MessageBoxData box = {SDL_MESSAGEBOX_INFORMATION, app_window, "Resume your game?",
-                            "Red Alert 2 was closed while a game was running. Resume from the checkpoint saved then?",
+                            "RA2 was closed while a game was running. Resume from the checkpoint saved then?",
                             2, buttons, nullptr};
                         if (!SDL_ShowMessageBox(&box, &answer)) answer = 0;
                     }
@@ -698,7 +698,7 @@ int main(int argc, char **argv)
         return code;
     }
 #endif
-    SDL_Window *window = SDL_CreateWindow("Red Alert 2 (native)", 800, 600, SDL_WINDOW_HIGH_PIXEL_DENSITY);
+    SDL_Window *window = SDL_CreateWindow("RA2", 800, 600, SDL_WINDOW_HIGH_PIXEL_DENSITY);
     SDL_Renderer *renderer = window ? SDL_CreateRenderer(window, nullptr) : nullptr;
     if (!renderer) {
         fprintf(stderr, "window: %s\n", SDL_GetError());

@@ -822,8 +822,8 @@ void quit()
             {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 0, "Quit"},
             {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 1, "Cancel"},
         };
-        const SDL_MessageBoxData box = {SDL_MESSAGEBOX_WARNING, window, "Red Alert 2",
-                                        "Quit Red Alert 2?\n\nA game in progress is not saved.", 2, buttons, nullptr};
+        const SDL_MessageBoxData box = {SDL_MESSAGEBOX_WARNING, window, "RA2",
+                                        "Quit the game?\n\nA game in progress is not saved.", 2, buttons, nullptr};
         int pressed = 0;
         if (SDL_ShowMessageBox(&box, &pressed) && pressed != 0) {
             fprintf(stderr, "host: quit cancelled\n");

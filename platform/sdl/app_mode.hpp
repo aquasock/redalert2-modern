@@ -299,6 +299,11 @@ std::string pick_exe(std::string const &start)
 }
 
 const char *const kTitle = kHostGame == ra2build::Game::yr ? "Yuri's Revenge" : "Red Alert 2";
+// The disclaimer on the first-launch prompts (lane P98; the release README and docs/PLAYING.md carry the same words).
+const char *const kDisclaimer =
+    "\n\nRA2 is an unofficial native port, not affiliated with or endorsed by Electronic Arts. \"Command & Conquer\" and "
+    "\"Red Alert\" are trademarks of Electronic Arts Inc. No game data is included: you need your own legally obtained "
+    "copy (version 1.006, or the Steam or EA app Ultimate Collection).";
 
 // First-run setup (and every start: the saved choice is checked again).
 // Returns false when the user quits. RA2_NATIVE_SETUP=1 (or --setup) asks for
@@ -315,7 +320,7 @@ bool setup(Settings &settings, bool force, std::string &data_dir, std::string &g
         force = false;
         int b = ask(kTitle, note + "Choose the folder where Red Alert 2 is installed (it holds ra2.mix and game.exe).\n\n"
                     "The game reads its files from there and never changes them; settings and saved games are "
-                    "kept " + std::string(kOwnFiles) + ".", {"Choose Folder…", "Quit"});
+                    "kept " + std::string(kOwnFiles) + "." + kDisclaimer, {"Choose Folder…", "Quit"});
         if (b != 0) return false;
         std::string chosen = pick_folder(is_dir(dir) ? dir : "");
         if (chosen.empty()) return false;
@@ -363,7 +368,8 @@ bool setup(Settings &settings, bool force, std::string &data_dir, std::string &g
     std::string why = state == Exe::missing
         ? "There is no game.exe in\n" + dir + "\n\n"
         : "The game.exe in this folder is a build of Red Alert 2 the native game cannot read (" + sizes + ", SHA-256 " +
-              digest.substr(0, 16) + "…: " + exe_reason() + ").\n\n";
+              digest.substr(0, 16) + "…: " + exe_reason() + ").\n\n" +
+              ra2build::refusal_advice(kHostGame, digest) + "\n\n";
     std::string supported = std::string("The native game reads its tables and dialogs from ") +
                             ra2build::supported_builds_text(kHostGame) +
                             ". Any other build is refused: its data may sit at other addresses, and reading it there "
@@ -384,7 +390,8 @@ bool setup(Settings &settings, bool force, std::string &data_dir, std::string &g
         sizes = bytes(size);
         why = c == Exe::missing ? chosen + "\ncannot be read.\n\n"
                                 : chosen + "\nis not a supported game.exe either (" + sizes + ", SHA-256 " +
-                                      digest.substr(0, 16) + "…: " + exe_reason() + ").\n\n";
+                                      digest.substr(0, 16) + "…: " + exe_reason() + ").\n\n" +
+                                      ra2build::refusal_advice(kHostGame, digest) + "\n\n";
     }
 }
 
@@ -449,7 +456,8 @@ std::string imported_problem(std::string const &dir, ra2build::Game game = kHost
     Exe exe = check_exe(dir + "/" + ra2build::exe_name(game), digest, size, game);
     std::string name = ra2build::exe_name(game);
     if (exe == Exe::missing) return "missing " + name;
-    if (exe == Exe::other) return name + " is a build the native game cannot read (" + exe_reason() + ")";
+    if (exe == Exe::other)
+        return name + " is a build the native game cannot read (" + exe_reason() + "). " + ra2build::refusal_advice(game, digest);
     return "";
 }
 
@@ -679,7 +687,7 @@ bool setup_imported(void *native_window, bool force, std::string &data_dir, std:
                       "installed (it holds ra2.mix and game.exe), for example on a Mac shared in Files or copied to "
                       "On My iPhone.\n\nThe app copies the game's data files (about 1 GB) into its own storage and never "
                       "changes the folder.";
-        int b = ask(kTitle, note + prompt, {"Choose Folder…", "Not Now"});
+        int b = ask(kTitle, note + prompt + kDisclaimer, {"Choose Folder…", "Not Now"});
         if (b != 0) return false;
         ImportPick pick;
         std::string answer;
@@ -988,7 +996,7 @@ int crash_report(const char *path)
         fprintf(stderr, "%s\n", message.c_str());
         return 1;
     }
-    int b = ask("Red Alert 2 stopped", message, {"OK", "Show Log"}, true);
+    int b = ask("RA2 stopped", message, {"OK", "Show Log"}, true);
     if (b == 1 && strcmp(path, "-")) hostos::reveal_file(path);
     SDL_Quit();
     return 0;

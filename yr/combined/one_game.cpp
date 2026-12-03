@@ -21,7 +21,7 @@
 //   ra2yr-native [--game=ra2|yr] [--engine-dir=<dir>] [--engine-scripts=<s0>,<s1>,...] <the game's options...>
 //
 // Windows (lane Y16): the engines are DLLs (ra2-engine.dll, yr-engine.dll) exporting only
-// ra2_engine_main, beside RA2YRNative.exe and the one SDL3.dll all three share. Each start loads
+// ra2_engine_main, beside RA2.exe (target RA2YRNative) and the one SDL3.dll all three share. Each start loads
 // a fresh copy of the engine's DLL (copied to %TEMP%: the loader maps a file once per process),
 // so the game starts from its static initialisers; an ended engine's exit handlers run through its
 // DLL entry point with DLL_PROCESS_DETACH (what FreeLibrary would run: the C runtime's atexit table
