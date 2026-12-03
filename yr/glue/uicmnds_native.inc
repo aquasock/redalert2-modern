@@ -31,7 +31,7 @@ static void Nav_Cycle(bool clear, int mode, int & last, int (*state_of)(TechnoCl
 	}
 	int state;
 	if (Unsorted::NavCycleMode != mode) {
-		FUN_007331B0();
+		Refresh_Type_Select_List();
 		FUN_006DA740(TacticalMap);
 		state = 0;
 	} else {

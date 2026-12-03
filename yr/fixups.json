@@ -241,11 +241,6 @@
    "why": "Allocate_Surfaces (0x00533FD0) is unmatched in the YR tree; a native draft from the RA2 tree's and gamemd.exe's code (lane Y2)."
   },
   {
-   "file": "src/ccini.cpp",
-   "append": "ccini_native.inc",
-   "why": "CCINIClass::ReadCCFile (0x004741F0) is the function ccini.h also declares as Load(FileClass &, bool, bool); both names bound to the one definition."
-  },
-  {
    "file": "src/voxel.cpp",
    "append": "voxel_native.inc",
    "why": "FUN_00754CB0 (TibSun Init_Voxel_Matrices) is unmatched in the YR tree; a native draft from the RA2 twin Unknown_00718060 (src/recovered/voxel.cpp) mapped to this unit's tables (lane Y3)."
@@ -563,38 +558,33 @@
   },
   {
    "file": "src/ownrdraw.cpp",
-   "old": "\t\t\t\tint item = CallWindowProcA(proc, owner, 0x199, index, 0);",
-   "new": "\t\t\t\tLRESULT item = CallWindowProcA(proc, owner, 0x199, index, 0);",
-   "why": "Lane P66: OwnerDraw::ComboDropWindowHandler (FUN_0060D540, matched upstream since ac45ee9e) keeps the item's CB_GETITEMDATA (a WinNode pointer) in a 32-bit int; natively that cut the pointer and the drop list's paint faulted (yr-native-interface-size). Kept at pointer width (LRESULT); CB_ERR and 0 compare the same."
+   "old": "\t\t\tint item = CallWindowProc(item_proc, owner, 0x199, sel, 0);",
+   "new": "\t\t\tLRESULT item = CallWindowProc(item_proc, owner, 0x199, sel, 0);",
+   "why": "Lane P66: OwnerDraw::ComboDropWindowHandler (FUN_0060D540, matched upstream since ac45ee9e) keeps the item's CB_GETITEMDATA (a WinNode pointer) in a 32-bit int; natively that cut the pointer and the drop list's paint faulted (yr-native-interface-size). Kept at pointer width (LRESULT); CB_ERR and 0 compare the same. Lane P91 (pin e6d7bf2b): upstream rewrote the paint (item_proc, sel); re-anchored, same native form."
   },
   {
    "file": "src/ownrdraw.cpp",
-   "append": "ownrdraw_combo_native.inc",
-   "why": "OwnerDraw::ComboBoxHandler (0x00617250) and the ComboDropWin procedure FUN_0060D540 (0x0060D540), unmatched in the YR tree; native drafts from the RA2 tree's rewrite and matched twin with gamemd.exe's globals (lane Y3)."
+   "old": "\tWinNode * node = (WinNode *)operator new(length * 2 + 0x12);\n",
+   "new": "\tWinNode * node = (WinNode *)operator new(length * sizeof(wchar_t) + sizeof(WinNode) + sizeof(wchar_t));   /* native: the header at native size (see the row) */\n",
+   "why": "Lane P91 (pointer width; found by every YR menu check after the e6d7bf2b pin: heap corruption caught in operator new under OwnerDraw::ComboBoxHandler at the skirmish/options dialogs): WinData::Add_Node (0x00623410) allocates a list or combo row as its text plus 0x12, the VC6 header (next, id, text, data: 0x10) and the terminator, with the text placed after the header (node + 1). Natively the header holds two 8-byte pointers (sizeof(WinNode) is 0x20), so the copy wrote past the block. ComboBoxHandler and ListBoxHandler, exact upstream since e6d7bf2b, add their rows through it (the port's retired drafts kept their own rows). The same size rule at the native header size, as the RA2 tree's TextNode row (ra2/fixups.json, lane P2)."
+  },
+  {
+   "file": "hdr/ownrdraw.h",
+   "old": "\tstruct WinNode {\n\t\tWinNode *next;\n\t\tint id;\n",
+   "new": "\tstruct WinNode {\n\t\tWinNode *next;\n\t\tintptr_t id;\t// native: pointer-sized, the item data (see the row)\n",
+   "why": "Lane P91 (pointer width; found by yr-native-choose-map after the e6d7bf2b pin: signal 11 in Scenario_Select_Callback reading a MultiMission through a cut pointer): WinNode::id is a list or combo row's item data (CB_/LB_SETITEMDATA store lparam there; 0x199 and GETITEMDATA return it). ListBoxHandler and ComboBoxHandler, exact upstream since e6d7bf2b, keep it there, and the Choose Map list, the load/save lists and the lobby lists keep pointers in it, cut to 32 bits by the int. Pointer-sized natively, as the RA2 tree's TextNode::ID row (ra2/fixups.json, lane P8)."
   },
   {
    "file": "src/ownrdraw.cpp",
-   "regex": true,
-   "old": "\\nLRESULT CALLBACK OwnerDraw::ListBoxHandler\\(HWND window, UINT message, WPARAM wparam, LPARAM lparam\\)\\n\\{\\n[\\s\\S]*?\\n\\}\\n",
-   "new": "\n// native: upstream's unmatched draft of OwnerDraw::ListBoxHandler (0x00618D40) left out; yr/glue/ownrdraw_list_native.inc has the port's\n",
-   "why": "P64: upstream ac45ee9e carries an unmatched draft of OwnerDraw::ListBoxHandler (0x00618D40, not in its manifest; the TEMPLATE marker above it is ArrayList<CellData>::shrinkVector's); the port keeps its own draft (lane Y12), which the played checks have run on."
+   "old": "\t\t\t\tOwnerDraw::Dialogs.remove(dropdown_window);\n\t\t\t\tdata->ComboBox.dropdown = NULL;\n\t\t\t}\n",
+   "new": "\t\t\t\tOwnerDraw::Dialogs.remove(dropdown_window);\n\t\t\t\tdata->ComboBox.dropdown = NULL;\n\t\t\t\tCallWindowProc(proc, window, CB_SHOWDROPDOWN, FALSE, 0);   /* NATIVE (lane P92): see the row */\n\t\t\t\tInvalidateRect(GetParent(window), NULL, FALSE);\n\t\t\t}\n",
+   "why": "Lane P92 (as RA2's Combo_Proc rows, ra2/fixups.json lane P12; found by yr-native-interface-size's window dumps once the drop lists opened at their full height): OwnerDraw::ComboBoxHandler (0x00617250) is exact upstream since e6d7bf2b and, like RA2's Combo_Proc, closes its drop list without repainting the dialog under it, so the list's rows stayed on the screen over the rows below (the Enhancements page left '1.25x' between Map zoom and Picture scaling). The port keeps no update regions, so nothing else repaints the page; the parent is invalidated, and the box's previous procedure (the port's combo state, which answers CB_GETDROPPEDSTATE for the paint's arrow and the click's open-or-close test) is told the list closed. Port behaviour, not the original's text; the retired draft (lane Y3) did the same."
   },
   {
    "file": "src/ownrdraw.cpp",
-   "append": "ownrdraw_list_native.inc",
-   "why": "OwnerDraw::ListBoxHandler (0x00618D40, the campaign dialog's and the load dialog's lists) is unmatched in the YR tree; a native draft from the RA2 tree's list rewrite, drawn as the YR combo's drop list (lane Y12), appended after the combo draft whose helpers it uses."
-  },
-  {
-   "file": "src/map.cpp",
-   "regex": true,
-   "old": "\\nvoid MapClass::Set_Map_Dimensions\\(Rect const & rect, bool reset_cells, int cell_height, bool refresh_map\\)\\n\\{\\n[\\s\\S]*?\\n\\}\\n",
-   "new": "\n// native: upstream's unmatched draft of MapClass::Set_Map_Dimensions (0x00565C10) left out; yr/glue/map_native.inc has the port's\n",
-   "why": "P64: upstream ac45ee9e carries an unmatched draft of Set_Map_Dimensions (0x00565C10, not in its manifest, no FUNCTION marker); the port keeps its own draft (TibSun's text, lane Y3), which the played checks have run on."
-  },
-  {
-   "file": "src/map.cpp",
-   "append": "map_native.inc",
-   "why": "MapClass::Set_Map_Dimensions (0x00565C10) is unmatched in the YR tree; TibSun's text, adopted with attribution (lane Y3)."
+   "old": "\t\tShowWindow(dropdown_window, SW_SHOWNORMAL);\n\n\t\tdata->ComboBox.dropdown = dropdown_window;\n\t\tbreak;\n",
+   "new": "\t\tShowWindow(dropdown_window, SW_SHOWNORMAL);\n\n\t\tdata->ComboBox.dropdown = dropdown_window;\n\t\tCallWindowProc(proc, window, CB_SHOWDROPDOWN, TRUE, 0);   /* NATIVE (lane P92): see the row */\n\t\tInvalidateRect(dropdown_window, NULL, FALSE);\n\t\tInvalidateRect(GetParent(window), NULL, FALSE);\n\t\tbreak;\n",
+   "why": "Lane P92 (as the row above; RA2's Combo_Proc open-path row, lane P12): the drop list's frame and backing reach the screen only through the dialog's repaint (the dialog painted, then its ComboDropWin children last); without it the open list had no backing and the page's rows showed through it. The list and the parent are invalidated after the list is shown, and the box's previous procedure is told it dropped, so the paint draws the arrow pressed and a second click on the arrow closes the list (WM_LBUTTONDOWN posts CB_SHOWDROPDOWN with !CB_GETDROPPEDSTATE)."
   },
   {
    "file": "src/map.cpp",
@@ -644,11 +634,6 @@
    "why": "The score screen sorts its table of score pointers with an element size of 4 (a 32-bit pointer); natively a pointer is 8 bytes, so the size is the element's (lane Y4)."
   },
   {
-   "file": "src/building.cpp",
-   "append": "building_native.inc",
-   "why": "BuildingClass::ForceCreate is unmatched in the YR tree; written from gamemd.exe (lane N3). (Exit_Object, lane Y4's TibSun text with P61/P74's fixes, retired by lane P81: matched upstream at cb43f59e.)"
-  },
-  {
    "file": "src/foot.cpp",
    "append": "foot_native.inc",
    "why": "FootClass::Active_Click_With(ActionType, ObjectClass *, bool) is unmatched in the YR tree; TibSun's text with gamemd.exe's cases (lane Y4)."
@@ -664,19 +649,9 @@
    "why": "ParticleClass::Spark_Behavior_AI (0x0062C6E0) is unmatched in the YR tree; a native draft from Red Alert 2's text checked against gamemd.exe (lane Y11b)."
   },
   {
-   "file": "src/unit.cpp",
-   "append": "unit_native.inc",
-   "why": "UnitClass functions unmatched in the YR tree; TibSun's text as native drafts (lane Y3)."
-  },
-  {
    "file": "src/cell.cpp",
    "append": "cell_native.inc",
    "why": "CellClass functions unmatched in the YR tree; TibSun's text as native drafts (lane Y3). (Closest_Free_Spot retired by lane P90: matched upstream at 5d9f1c00.)"
-  },
-  {
-   "file": "src/taction.cpp",
-   "append": "taction_native.inc",
-   "why": "Attaches_To(TActionType) is unmatched in the YR tree; TibSun's text with gamemd.exe's case list (lane Y3)."
   },
   {
    "file": "src/tactical.cpp",
@@ -816,11 +791,6 @@
    "why": "The positional-sound pool's item size is the 32-bit SoundNode's 60 bytes; the native SoundNode is larger and overran its neighbours' links (lane Y3)."
   },
   {
-   "file": "src/house.cpp",
-   "append": "house_native.inc",
-   "why": "HouseClass functions unmatched in the YR tree; TibSun's text as native drafts (lane Y3)."
-  },
-  {
    "file": "src/queue.cpp",
    "append": "queue_native.inc",
    "why": "Execute_DoList (FUN_0064C380) is unmatched in the YR tree; TibSun's text as a native draft (lane Y3)."
@@ -829,11 +799,6 @@
    "file": "src/planmgr.cpp",
    "append": "planmgr_native.inc",
    "why": "FUN_0063AB60 (planning-mode test) is unmatched in the YR tree; a partial native draft from gamemd.exe's code (lane Y3)."
-  },
-  {
-   "file": "src/display.cpp",
-   "append": "display_native.inc",
-   "why": "DisplayClass functions unmatched in the YR tree; TibSun's text as native drafts (lane Y3)."
   },
   {
    "file": "src/vox.cpp",
@@ -894,9 +859,9 @@
   },
   {
    "file": "src/conquer.cpp",
-   "old": "\t\tFUN_0072DFB0();\n\t\tSession.Pause();",
-   "new": "\t\tvoid yr_native_play_over(void);\n\t\tyr_native_play_over();\n\t\tFUN_0072DFB0();\n\t\tSession.Pause();",
-   "why": "lane Y7: the game loop is over (won, lost or aborted): the host's in-play mark is cleared (glue/yr_app_hooks.cpp), so the touch toolbar leaves with the game; nothing else changes."
+   "old": "\t\tReload_Art_Set();\n\t\tSession.Pause();",
+   "new": "\t\tvoid yr_native_play_over(void);\n\t\tyr_native_play_over();\n\t\tReload_Art_Set();\n\t\tSession.Pause();",
+   "why": "lane Y7: the game loop is over (won, lost or aborted): the host's in-play mark is cleared (glue/yr_app_hooks.cpp), so the touch toolbar leaves with the game; nothing else changes. (Lane P91: FUN_0072DFB0 is Reload_Art_Set upstream since e6d7bf2b; re-anchored.)"
   },
   {
    "file": "src/scroll.cpp",
@@ -1361,18 +1326,6 @@
    "why": "lane N3: the Save dialog's new file name (SAVExxxx.SAV) was a char array declared inside the else block and used after it (filename points at it): VC6 kept the stack slot, the native compile reuses it, and the game saved under a garbage name and then reported 'Error saving' (the user's Mac report, 2026-11-19; reproduced through the menus in the packaged app). The same array, declared in the enclosing block."
   },
   {
-   "file": "src/mapgen.cpp",
-   "regex": true,
-   "old": "\\nvoid MapGeneratorClass::Generate_Random_Map\\(bool full_init, HWND dialog\\)\\n\\{\\n[\\s\\S]*?\\n\\}\\n",
-   "new": "\n// native: upstream's unmatched draft of MapGeneratorClass::Generate_Random_Map (0x00598960) left out; yr/glue/mapgen_native.inc has the port's\n",
-   "why": "P64: upstream ac45ee9e carries an unmatched draft of Generate_Random_Map (0x00598960, not in its manifest); the port keeps its own draft (lane N8)."
-  },
-  {
-   "file": "src/mapgen.cpp",
-   "append": "mapgen_native.inc",
-   "why": "lane N8: the random map generator (MapGeneratorClass::Generate_Random_Map and the generator functions only it reaches: Load_Settings, Create_Tiberium, Place_Waterfall, Grow_Water_Region, Generate_Rural_Roads, MapRegionClass::Create_Region_From_Cell, Split_Region, Build_North_Ramp, the start points 0x00594B50) is unmatched in the YR tree and was a link-closure trap: the skirmish Choose Map dialog's Create Random Map stopped the game. NON-EXACT stand-ins from gamemd.exe's instructions in the shape of Red Alert 2's twins, appended to the unit (they use its static helpers). (Split_Region and Load_Settings retired by lane P90: matched upstream at 5d9f1c00.)"
-  },
-  {
    "file": "src/init.cpp",
    "old": "\tdialog = UI::BeginDialog(0xE2, (DLGPROC)Main_Menu_Dialog_Proc, 0);\n\tif (dialog != NULL) {\n",
    "new": "\tdialog = UI::BeginDialog(0xE2, (DLGPROC)Main_Menu_Dialog_Proc, 0);\n\tif (dialog != NULL) {\n\t\tEnableWindow(GetDlgItem(dialog, 0x684), FALSE);   /* NATIVE: no Internet play (lane N18, as RA2's lane C20) */\n",
@@ -1620,9 +1573,9 @@
   },
   {
    "file": "src/mainopt.cpp",
-   "old": "\tFUN_0072E1B0(VideoModeWidth, VideoModeHeight);\n\tMap.Init_IO();\n",
-   "new": "\tFUN_0072E1B0(VideoModeWidth, VideoModeHeight);\n\tYr_Art_Relayout();   // NATIVE (lane N20)\n\tMap.Init_IO();\n",
-   "why": "Native addition (lane N20, Map zoom below 1x, Red Alert 2's lane C16 carried to Yuri's Revenge; not original behaviour): Change_Display_Mode, after its backdrop layout: the interface art layout (FUN_0072FC60: the in-play sidebar column's and the command bar's pieces), made once at Init_Game for Options' size, is made again for the game mode's size when that differs (render scale 2: the command bar at the larger screen's bottom), and back (glue/yr_map_zoom.cpp Yr_Art_Relayout). Never at the render scale 1."
+   "old": "\tRelayout_Interface_Art(VideoModeWidth, VideoModeHeight);\n\tMap.Init_IO();\n",
+   "new": "\tRelayout_Interface_Art(VideoModeWidth, VideoModeHeight);\n\tYr_Art_Relayout();   // NATIVE (lane N20)\n\tMap.Init_IO();\n",
+   "why": "Native addition (lane N20, Map zoom below 1x, Red Alert 2's lane C16 carried to Yuri's Revenge; not original behaviour): Change_Display_Mode, after its backdrop layout: the interface art layout (FUN_0072FC60: the in-play sidebar column's and the command bar's pieces), made once at Init_Game for Options' size, is made again for the game mode's size when that differs (render scale 2: the command bar at the larger screen's bottom), and back (glue/yr_map_zoom.cpp Yr_Art_Relayout). Never at the render scale 1. (Lane P91: FUN_0072E1B0 is Relayout_Interface_Art upstream since e6d7bf2b; re-anchored.)"
   },
   {
    "file": "src/txtlabel2.cpp",
@@ -1632,9 +1585,9 @@
   },
   {
    "file": "src/txtlabel2.cpp",
-   "old": "FUN_0072FC60(Options.ScreenWidth, Options.ScreenHeight);",
-   "new": "{ int art_width, art_height; Yr_Game_Mode_Size(&art_width, &art_height); FUN_0072FC60(art_width, art_height); }   /* NATIVE (lane N20) */",
-   "why": "Native addition (lane N20, Map zoom below 1x, Red Alert 2's lane C16 carried to Yuri's Revenge; not original behaviour): the interface art layout's three callers (FUN_0072F270, FUN_0072F350 at Init_Game, the side shapes' first load) lay it out for the game mode's size (Options' size, scaled with Zoom gestures on)."
+   "old": "Layout_Sidebar_Art(Options.ScreenWidth, Options.ScreenHeight);",
+   "new": "{ int art_width, art_height; Yr_Game_Mode_Size(&art_width, &art_height); Layout_Sidebar_Art(art_width, art_height); }   /* NATIVE (lane N20) */",
+   "why": "Native addition (lane N20, Map zoom below 1x, Red Alert 2's lane C16 carried to Yuri's Revenge; not original behaviour): the interface art layout's three callers (FUN_0072F270, FUN_0072F350 at Init_Game, the side shapes' first load) lay it out for the game mode's size (Options' size, scaled with Zoom gestures on). (Lane P91: FUN_0072FC60 is Layout_Sidebar_Art upstream since e6d7bf2b; re-anchored.)"
   },
   {
    "file": "src/txtlabel2.cpp",
@@ -1644,9 +1597,9 @@
   },
   {
    "file": "src/txtlabel2.cpp",
-   "old": "void __fastcall FUN_0072FC60(int width, int height)\n{\n",
-   "new": "void __fastcall FUN_0072FC60(int width, int height)\n{\n\tYr_Art_Laid_Out(width, height);   /* NATIVE (lane N20): glue/yr_map_zoom.cpp */\n",
-   "why": "Native addition (lane N20, Map zoom below 1x, Red Alert 2's lane C16 carried to Yuri's Revenge; not original behaviour): FUN_0072FC60 records the size it lays the interface art out for, so Change_Display_Mode and the in-play dialogs make it again only when the size they need differs (Yr_Art_Relayout)."
+   "old": "void __fastcall Layout_Sidebar_Art(int width, int height)\n{\n",
+   "new": "void __fastcall Layout_Sidebar_Art(int width, int height)\n{\n\tYr_Art_Laid_Out(width, height);   /* NATIVE (lane N20): glue/yr_map_zoom.cpp */\n",
+   "why": "Native addition (lane N20, Map zoom below 1x, Red Alert 2's lane C16 carried to Yuri's Revenge; not original behaviour): FUN_0072FC60 records the size it lays the interface art out for, so Change_Display_Mode and the in-play dialogs make it again only when the size they need differs (Yr_Art_Relayout). (Lane P91: FUN_0072FC60 is Layout_Sidebar_Art upstream since e6d7bf2b; re-anchored.)"
   },
   {
    "file": "src/txtlabel2.cpp",

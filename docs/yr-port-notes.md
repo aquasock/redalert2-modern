@@ -2735,3 +2735,86 @@ fourteen globals upstream names newly get their addresses in globals.tsv (Dialog
 without them the link closure made them traps). The link closure is 87, as before (nine WOL names renamed).
 **Not changed**: the cut rows for Set_Map_Dimensions and Generate_Random_Map keep the port's drafts though upstream now
 matches both; moving to upstream's text is a separate step.
+
+## Lane P91 (2026-12-02): the vendor pin moved to ra2-decomp e6d7bf2b (upstream complete); drafts retired
+
+`vendor/ra2-decomp` is gibbo101/ra2-decomp `e6d7bf2bf5739863a9d14d08c6d606805f0934fc`, "Match ListBoxHandler, the last
+unmatched function" (19,347 of 19,353 exact, six hand-written assembly), copied by `tools/update_yr_vendor.sh` from
+redalert2-decomp 1000f95e7e (branch yr-pin-e6d7bf2, on main 51c8fbe49b; the PINs take the landed hash if the owner's
+merge changes it). vendor/tibsun unchanged.
+**Retired** (exact upstream; their glue and rows removed): OwnerDraw::ListBoxHandler (glue/ownrdraw_list_native.inc
+and the row that cut upstream's text), OwnerDraw::ComboBoxHandler (glue/ownrdraw_combo_native.inc),
+DisplayClass::Set_Cursor_Shape and All_To_Look (glue/display_native.inc), MapClass::Update_Cell_Zone and Is_Fogged,
+MapClass::Set_Map_Dimensions (glue/map_native.inc and its cut row), MapGeneratorClass::Generate_Random_Map
+(glue/mapgen_native.inc and its cut row), CCINIClass::Load's alias glue (upstream names 0x004741F0 Load). Retired as
+aliases to upstream's exact bodies (name_aliases.tsv): MapClass::Cell_Threat -> GetThreatPosed,
+Attaches_To(TActionType) -> Action_Flags, BuildingClass::ForceCreate -> FUN_00458A80. Removed as dead (no caller):
+HouseClass::Can_Build_Here, UnitClass::Is_Route_Broken.
+**Native rows the exact owner-draw code needed**: WinData::Add_Node's allocation at the native header size (heap
+corruption under ComboBoxHandler at every menu) and WinNode::id at pointer width (Choose Map's MultiMission pointer).
+**Renames** (248 upstream): glue calls updated (Is_Deploying, Planning_House, Refresh_Type_Select_List,
+Relayout_Interface_Art, Command_Beacon, Fill_Observer_Combo, Fill_Game_Mode_List, Wide_From_7_Bit, the Lobby*Entry
+globals, UI::StandardWndProc and UI::Updated for the Enhancements page); five rows re-anchored (Reload_Art_Set,
+Relayout_Interface_Art, Layout_Sidebar_Art x2, the drop list's 0x199 item); thirteen name_aliases rows whose alias
+upstream now defines removed; seventeen newly named globals given their addresses in globals.tsv (from data/names.csv).
+Link closure 85 (was 87; the new names are Westwood Online's, skipped unit).
+**Kept as port glue**: CellClass::Draw_Shroud_Or_Fog_Shape in C (upstream's is MASM, src/ra2asm/cell.asm),
+MapClass::Place_Down/Pick_Up (declared and called, no function of their own in gamemd.exe), the drive and ship track
+tables, the forwarding and alias glue (conquer, movie, wsproto, multiplayer, mpgamemode, beacon's Intersect,
+uicmnds2), the harness, enhancements and platform code.
+**Open** (lane P91): yr-native-interface-size fails on the exact ComboBoxHandler: the Enhancements page's Game interface
+size drop list does not take the scripted pick (the page accepts 1x), so the 1.5x layout is never made. The retired draft
+(lane Y3's combo, git show 00f3236:yr/glue/ownrdraw_combo_native.inc) drew and picked its own drop list; the exact handler
+uses ComboDropWindowHandler. Next: trace the drop list's click in the exact code natively (row height, the 0x199 item, the
+close path; RA2's Combo_Proc needed a repaint/CB_SHOWDROPDOWN row, ra2/fixups.json lane P12).
+
+## Lane P92 (2026-12-03): the Enhancements drop lists on the exact ComboBoxHandler; pins renamed
+
+**yr-native-interface-size (fixed).** The drop list opened one row tall (ComboDropWin 181x23), so the scripted pick at
+y 182 fell outside it and closed the list without a choice. Traced under lldb: CB_GETDROPPEDCONTROLRECT answered the
+selection field's own rectangle (25 rows). Resize_Dialog (0x00775BC0) moves each combo by its dropped rectangle (121
+rows, right), then OwnerDraw::UpdateControlPosition (0x0060C4A0, FUN_0060B740 per child) moves every child again by
+its GetWindowRect, which for a combo is the field (25), and the port's combo box (port/src/user32.cpp combo_height) took
+any create or move height as the dropped height. Windows keeps the dropped rectangle when a move gives the field's own
+height or less; the port now does the same (shared platform code, both games; no original case moved a combo by a
+smaller height on purpose). The exact list then opens 4 rows of 23 from y 143: the test's pick moved from y 182
+(1.25x in the exact list; the retired draft's rows lay differently) to y 200 (1.5x). Passes.
+**Two rows like RA2's Combo_Proc rows (ra2/fixups.json lane P12)**: window dumps showed the open list without its
+backing (the page's rows through it) and, after the pick, the list's '1.25x' left on the page. yr/fixups.json now
+invalidates the dialog (and the list) when ComboBoxHandler's CB_SHOWDROPDOWN opens or closes the list and tells the
+box's previous procedure the dropped state (the arrow drawn pressed; a second click on the arrow closes the list).
+Checked on dumps: the open list is framed and opaque, the closed page clean.
+**Pins**: redalert2-decomp's history was rewritten (2026-12-03; contents unchanged): vendor/ra2-rebuild/PIN names
+9503879be2 (was 51c8fbe49b), the YR PINs' redalert2-decomp line a753f4febd (was 1000f95e7e); the upstream hashes
+(e6d7bf2b, dbfbfbfa) are unchanged. Sections above keep the hashes of their day.
+**Open**: yr-native-planning-click fails at its step 4 (after planning mode ends, a plain move click leaves the tank where
+it is) on the P91 and P92 builds; the pre-P91 binary (redalert2-modern main's build of 2026-11-28) passes all four
+steps, so the e6d7bf2b pin's matched code changed it (the planning helpers P91 removed were dead). Not traced (time
+box). The YR won replays all01, all03, all04 (game lost) and all05, sov01 (no win in 2400 s) fail on P91's build
+(sov02 passes): the matched code changes the simulation; a campaign lane re-records them. P91's full run stopped during sov03 (its ctest process ended without a summary), so sov03, sov06, sov07, crash-all05 and one-game-toggle did not run there.
+**member_aliases.tsv** regenerated with RA2_LLVM_MINGW set, as the ctest runs it: P91's regeneration (no toolchain in its shell) had left every offset_win64 empty, which the ctest (and the Windows build's aliases) need.
+
+## Lane P94 (2026-12-02): planning-click and the won replays on the e6d7bf2b pin: the corrected A* table
+
+**Cause (both).** Not a click-path, planning, glue or alias regression. Upstream e70d26da ("Place 143 more data symbols at
+their original addresses", inside the 5d9f1c00..e6d7bf2b range) corrected six tables to gamemd.exe's values, among them
+AStarClass::Find_Path_Hierarchical's static `_passability_scores` ({1,0,0,1,0,1,1} -> {1,0,0,1,1,0,1,1}; gamemd.exe
+holds the new eight floats at file offset 0x3E3794, the old ones nowhere) and FootClass::Basic_Path's movement-zone table
+(two water entries); 1f89468f made FireDeathWeapon scale by 0.5 (not RAD_90). Units now take other routes from the first
+frames: the mission soak's digests of Allied 1 part from main's (P90 pin) at frame 7 (three Yuri initiates step east on
+main, north-east now). A build of lane-p91 with only the old A* table put back (a temporary fixup row, not committed)
+gives digests equal to main's to frame 6,000, passes the old planning-click and wins all nine replays and crash-all05:
+the table alone explains every failure.
+**yr-native-planning-click**: step 4's target (3 cells south-west of the tank) holds a harvesting Chrono Miner at the
+click on the new routes, so the click selects the miner (lldb on DisplayClass::Mouse_Left_Release: object the CMIN,
+ACTION_SELECT), as gamemd.exe would. Fixed in the test: step 4 clicks the first cell 3 away (south-west first) with no
+object on or beside it. No game, glue or fixups change.
+**Won replays** (build/p94, lane-p91 with the test fix): sov02 and sov06 win; all01, all03 and all04 are lost (ticks
+331,800, 43,948, 231,793); all05, sov01, sov03 and sov07 run to the end of their recordings (131,434, 102,543, 91,742,
+156,119) with no win (stopped there, not run to 2,400 s); crash-all05 loses the mission at tick 10,153. With the old A*
+table put back all ten pass. The recordings were made on the wrong table, so their clicks no longer fit the play; the
+digests part in each mission's own scenario at frame 10 (all01), 50 (all03), 950 (all04), 640 (all05), 1,930 (sov01).
+They need re-recording on this pin (seven won replays and crash-all05); not re-recorded by this lane.
+**Checks**: yr-native-planning-click and -planning, YR skirmish-smoke, save, choose-map; RA2 skirmish, save, original,
+combat, production, allied1, walls, planning-click, forcewin, won all01 and sov01; repo-hygiene, host-paths: 18 of 18.
+check_tree clean.

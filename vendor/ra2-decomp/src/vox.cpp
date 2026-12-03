@@ -87,9 +87,9 @@ extern int DAT_00B1D3E0;
 extern char DAT_00A8ED64;
 extern AudioAttribs * AudioVoiceAttribs;
 extern AudioAttribs * AudioGroupAttribs2;
-void FUN_00752370(void);
+void Flush_Speech(void);
 VoxNode * __fastcall Speech_Find(VoxClass * vox);
-void __fastcall FUN_00752590(VoxClass * vox, int type, int priority);
+void __fastcall Speech_Enqueue(VoxClass * vox, int type, int priority);
 void Speak_AI(void);
 
 // FUNCTION: GAMEMD 0x00752290
@@ -119,7 +119,7 @@ int Speech_Init(void)
 // FUNCTION: GAMEMD 0x00752340
 void Speech_Shutdown(void)
 {
-	FUN_00752370();
+	Flush_Speech();
 	if (DAT_00B1D4CC) {
 		AudioStreamerStop(DAT_00B1D4CC);
 		AudioStreamerDestroy(DAT_00B1D4CC);
@@ -144,7 +144,7 @@ static inline VoxClass * Release_Vox_Node(VoxNode * node, bool cancel, int * typ
 }
 
 // FUNCTION: GAMEMD 0x00752370
-void FUN_00752370(void)
+void Flush_Speech(void)
 {
 	if (!DAT_00B1D4BC) {
 		return;
@@ -205,12 +205,12 @@ void VoxClass::PlayIndex(int index, int a, int b)
 				if (DAT_00B1D4CC) {
 					AudioStreamerStop(DAT_00B1D4CC);
 				}
-				FUN_00752370();
+				Flush_Speech();
 				DAT_00B1D4D0 = 0;
 			}
 			VoxNode * found = Speech_Find(vox);
 			if (!found || found->Type != a) {
-				FUN_00752590(vox, a, b);
+				Speech_Enqueue(vox, a, b);
 			}
 			Speak_AI();
 		}
@@ -218,7 +218,7 @@ void VoxClass::PlayIndex(int index, int a, int b)
 }
 
 // FUNCTION: GAMEMD 0x00752590
-void __fastcall FUN_00752590(VoxClass * vox, int type, int priority)
+void __fastcall Speech_Enqueue(VoxClass * vox, int type, int priority)
 {
 	VoxNode * node = (VoxNode *)operator new(0x20);
 	node->FUN_004072D0();
@@ -358,7 +358,7 @@ void Speak_AI(void)
 }
 
 // FUNCTION: GAMEMD 0x007529A0
-void __fastcall FUN_007529A0(bool clear)
+void __fastcall Speech_Stop(bool clear)
 {
 	if (DAT_00B1D4C4) {
 		DAT_00B1D4C4->State = 2;
@@ -368,7 +368,7 @@ void __fastcall FUN_007529A0(bool clear)
 		AudioStreamerStop(DAT_00B1D4CC);
 	}
 	if (clear) {
-		FUN_00752370();
+		Flush_Speech();
 	}
 }
 
@@ -442,7 +442,7 @@ int Aux_Stream_Init(void)
 }
 
 // FUNCTION: GAMEMD 0x00752B40
-void Theme_Suspend(void)
+void Aux_Stream_Shutdown(void)
 {
 	if (DAT_00B1D4D8) {
 		AudioStreamerStop(DAT_00B1D4D8);
@@ -603,7 +603,7 @@ void __fastcall FUN_00753000(INIClass & ini)
 }
 
 // FUNCTION: GAMEMD 0x007531A0
-void FUN_007531A0(void)
+void Speech_Free_All(void)
 {
 	if (DAT_00B1D4C4) {
 		DAT_00B1D4C4->State = 2;
@@ -612,7 +612,7 @@ void FUN_007531A0(void)
 	if (DAT_00B1D4CC) {
 		AudioStreamerStop(DAT_00B1D4CC);
 	}
-	FUN_00752370();
+	Flush_Speech();
 	while (VoxArray.Count() > 0) {
 		VoxClass * vox = VoxArray[0];
 		delete vox;
@@ -635,15 +635,15 @@ bool __fastcall Is_Speech_Finished(int index)
 }
 
 // FUNCTION: GAMEMD 0x007532D0
-VocClass * VocClass_From_Name(char const * name)
+VoxClass * FUN_007532D0(char const * name)
 {
 	if (name == NULL) return(NULL);
 
 	if (!strcmpi(name, "<none>")) return(NULL);
 
-	for (VocType voc = VOC_FIRST; voc < Vocs.Count(); voc = VocType(voc + 1)) {
-		if (stricmp(name, (char const *)Vocs[voc]) == 0) {
-			return(Vocs[voc]);
+	for (VoxType vox = VOX_FIRST; vox < VoxArray.Count(); vox = VoxType(vox + 1)) {
+		if (stricmp(name, (char const *)VoxArray[vox]) == 0) {
+			return(VoxArray[vox]);
 		}
 	}
 
@@ -651,10 +651,10 @@ VocClass * VocClass_From_Name(char const * name)
 }
 
 // FUNCTION: GAMEMD 0x00753330
-char const * Voc_Name(VocType voc)
+char const * Vox_Name(VoxType vox)
 {
-	if (voc != VOC_NONE && voc < Vocs.Count()) {
-		return((char const *)Vocs[voc]);
+	if (vox != VOX_NONE && vox < VoxArray.Count()) {
+		return((char const *)VoxArray[vox]);
 	}
 	return("<none>");
 }
@@ -684,7 +684,7 @@ bool FUN_007533A0(void)
 }
 
 // FUNCTION: GAMEMD 0x007533B0
-HRESULT __fastcall FUN_007533B0(IStream * stream)
+HRESULT __fastcall Speech_Save(IStream * stream)
 {
 	unsigned tag = 0x566f7853;
 	HRESULT hr = stream->Write(&tag, 4, NULL);
@@ -696,7 +696,7 @@ HRESULT __fastcall FUN_007533B0(IStream * stream)
 }
 
 // FUNCTION: GAMEMD 0x007533F0
-HRESULT __fastcall FUN_007533F0(IStream * stream)
+HRESULT __fastcall Speech_Load(IStream * stream)
 {
 	unsigned tag;
 	int buf[3];
@@ -708,7 +708,7 @@ HRESULT __fastcall FUN_007533F0(IStream * stream)
 	if (DAT_00B1D4CC) {
 		AudioStreamerStop(DAT_00B1D4CC);
 	}
-	FUN_00752370();
+	Flush_Speech();
 	HRESULT hr = stream->Read(&tag, 4, NULL);
 	if (hr >= 0 && tag == 0x566f7853) {
 		hr = stream->Read(&tag, 4, NULL);
@@ -725,7 +725,7 @@ HRESULT __fastcall FUN_007533F0(IStream * stream)
 				break;
 			}
 			if (DAT_00B1D4CC && buf[0] >= 0 && buf[0] < VoxArray.Count()) {
-				FUN_00752590(VoxArray[buf[0]], buf[1], buf[2]);
+				Speech_Enqueue(VoxArray[buf[0]], buf[1], buf[2]);
 			}
 			hr = stream->Read(&tag, 4, NULL);
 		}
@@ -744,7 +744,7 @@ void Set_EVA_Index(int index = 0)
 }
 
 // FUNCTION: GAMEMD 0x00753500
-void Theme_Resume(void)
+void Aux_Stream_Pause(void)
 {
 	if (DAT_00B1D4D8) {
 		AudioStreamerPause(DAT_00B1D4D8);
@@ -797,7 +797,7 @@ void Remove_Speech_Hold(void)
 }
 
 // FUNCTION: GAMEMD 0x007535B0
-int FUN_007535B0(void)
+int Theme_Suspend(void)
 {
 	if (DAT_00B1D4CC) {
 		AudioStreamerPause(DAT_00B1D4CC);
@@ -808,7 +808,7 @@ int FUN_007535B0(void)
 }
 
 // FUNCTION: GAMEMD 0x007535D0
-void FUN_007535D0(void)
+void Speech_Reset(void)
 {
 	if (DAT_00B1D4C4) {
 		DAT_00B1D4C4->State = 2;
@@ -817,13 +817,13 @@ void FUN_007535D0(void)
 	if (DAT_00B1D4CC) {
 		AudioStreamerStop(DAT_00B1D4CC);
 	}
-	FUN_00752370();
+	Flush_Speech();
 	DAT_00B1D428 = 0;
 	DAT_00B1D3D8 = 0;
 }
 
 // FUNCTION: GAMEMD 0x00753620
-void FUN_00753620(void)
+void Theme_Resume(void)
 {
 	if (DAT_00B1D4CC) {
 		AudioStreamerResume(DAT_00B1D4CC);

@@ -2,19 +2,14 @@
 # yr_aliases.py adds these rows to aliases.tsv (ld64 -alias_list). alias<TAB>target (Mach-O symbols).
 alias	target
 __Z26FileSystem_LoadWholeFileExPKcRb	__ZN10FileSystem15LoadWholeFileExEPKcRb
-__ZN12SidebarClass17Toggle_Cameo_TextEb	__ZN12SidebarClass14Set_Cameo_TextEb
 __ZN15ObjectTypeClass8One_TimeEv	__Z12FUN_005F76B0v
 __Z12FUN_0053D330v	__ZN13IonBlastClass8One_TimeEv
 __ZN13IonStormClass19Is_Ion_Storm_ActiveEv	__Z12FUN_0053A100v
 __Z13Vox_From_NamePKc	__Z12FUN_00753250PKc
 __Z17Fill_Surface_RectP8BSurfaceP5TRectIiEi	__Z17Fill_Surface_RectP7SurfacePK5TRectIiEb
-__ZN9OwnerDraw22Dialog_Message_HandlerEv	__ZN2UI7UpdatedEv
-__ZN15BulletTypeClass12Find_Or_MakeEPKc	__ZN15BulletTypeClass14FindOrAllocateEPKc
 __Z21House_From_HousesType10HousesType	__ZN10HouseClass18FindByCountryIndexEi
 __ZN11TechnoClass21Create_Planning_TokenEv	__Z18Planning_New_TokenP11TechnoClass
 __ZNK10HouseClass15Is_Human_PlayerEv	__ZNK10HouseClass12FUN_0050B730Ev
-__ZN10HouseClass19Tracking_Active_AddEP11TechnoClassb	__ZN10HouseClass12RegisterGainEP11TechnoClassb
-__ZN10HouseClass22Tracking_Active_RemoveEP11TechnoClassb	__ZN10HouseClass12RegisterLossEP11TechnoClassb
 __ZN8MapClass20Update_Pathfinding_1Ev	__ZN8MapClass10Zone_ResetEv
 __ZN17InputManagerClass5CheckEv	__ZNK15WWKeyboardClass5CheckEv
 __ZN17InputManagerClass3GetEv	__ZN15WWKeyboardClass3GetEv
@@ -25,8 +20,6 @@ _Draw_Voxel_Reverse_Lighting_Normals_ASM	__Z35Draw_Voxel_Reverse_Normals_Lightin
 _Draw_Voxel_Regular_ASM	__Z18Draw_Voxel_RegularP23VoxelFuncArgumentStruct
 _Draw_Voxel_Reverse_ASM	__Z18Draw_Voxel_ReverseP23VoxelFuncArgumentStruct
 __ZN9OwnerDraw12Begin_DialogEiPFiP6HWND__jyxEx	__ZN2UI11BeginDialogEiPFiP6HWND__jyxEi
-__ZN9OwnerDraw10End_DialogEP6HWND__	__ZN2UI9EndDialogEP6HWND__
-__ZN9OwnerDraw19Default_Dialog_ProcEP6HWND__jyx	__ZN2UI15StandardWndProcEP6HWND__jyx
 __Z18AudioLevelWaitFadePv	__Z18AudioLevelWaitFadeP10AudioLevel
 __ZN10HouseClass14Get_Base_CoordEv	__ZNK10HouseClass12FUN_0050DF30Ev
 # TechnoClass's virtual slots 0x3D0 and 0x3E0-0x3EC (lane Y4): gamemd.exe's TechnoClass, FootClass,
@@ -39,10 +32,6 @@ __ZN11TechnoClass5GuardEv	__ZN11TechnoClass12FUN_0070F850Ev
 __ZNK11TechnoClass24GetFireErrorWithoutRangeEP13AbstractClassi	__ZNK11TechnoClass12FUN_006FC090EP13AbstractClassi
 # TibSun's ObjectClass::Direction is the tree's AbstractClass::GetTargetDirection (0x005F3DB0, one body; lane Y4).
 __ZNK11ObjectClass9DirectionEPK13AbstractClass	__ZNK13AbstractClass18GetTargetDirectionEPKS_
-# SidebarClass::Add is the tree's SidebarClass::AddCameo (0x006A6300; lane Y4).
-__ZN12SidebarClass3AddE8RTTITypei	__ZN12SidebarClass8AddCameoE8RTTITypei
-# UnselectAll is the tree's Unselect_All (0x0048DC90; lane Y4).
-__Z11UnselectAllv	__Z12Unselect_Allv
 # The area damage, 0x00489280, under its three names (lane Y4): combat_native.inc defines Explosion_Damage.
 __Z12FUN_00489280RK5CoordiP11TechnoClassPK16WarheadTypeClassbP10HouseClass	__Z16Explosion_DamageRK5CoordiP11TechnoClassPK16WarheadTypeClassbP10HouseClass
 __ZN8MapClass10DamageAreaERK5CoordiP11TechnoClassPK16WarheadTypeClassbP10HouseClass	__Z16Explosion_DamageRK5CoordiP11TechnoClassPK16WarheadTypeClassbP10HouseClass
@@ -74,10 +63,6 @@ __ZN11TechnoClass7DestroyEv	__ZN11TechnoClass12FUN_00710460Ev
 # HouseClass::Is_Build_Limited is the tree's HouseClass::FUN_0050B370 (lane Y11b: FactoryClass::Set 0x004C9C70 calls 0x0050B370
 # where the tree calls Is_Build_Limited; a second unit queued in a factory reached the trap).
 __ZNK10HouseClass16Is_Build_LimitedEPK15TechnoTypeClass	__ZN10HouseClass12FUN_0050B370EPK15TechnoTypeClass
-# HouseClass::MindControlBuildings and RelinquishBuildings are the tree's FUN_0050D290 and FUN_0050D2D0 (lane Y11b: the trigger
-# actions 0x006E0CA0 and 0x006E0D00 call them where the tree has those names).
-__ZN10HouseClass20MindControlBuildingsEPS_	__ZN10HouseClass12FUN_0050D290EPS_
-__ZN10HouseClass19RelinquishBuildingsEPS_	__ZN10HouseClass12FUN_0050D2D0EPS_
 # CellClass::On_Ground (AbstractClass vtable slot 20) is the tree's CellClass::Is_Tile_Not_Water (lane Y12: gamemd.exe's CellClass vtable
 # 0x007E4EEC holds 0x004867E0 at slot 20, the folded body of both; reached when a unit attacks another and checks its target on the ground).
 __ZNK9CellClass9On_GroundEv	__ZNK9CellClass17Is_Tile_Not_WaterEv
@@ -106,8 +91,6 @@ __ZN11TechnoClass11GotHijackedEv	__ZNK11TechnoClass25Scatter_Incoming_InfantryEv
 # BuildingClass::Spied_By (the TibSun-text Per_Cell_Process draft's spy entry) is gamemd.exe's BuildingClass::Infiltrate,
 # 0x004571E0, which InfantryClass::Per_Cell_Process (0x00519630) calls there (lane Y14).
 __ZN13BuildingClass8Spied_ByEP10HouseClass	__ZN13BuildingClass10InfiltrateEP10HouseClass
-# BuildingClass::Power_Off (called by Turn_Off, 0x00452360) is gamemd.exe 0x00452480, the tree's BuildingClass::DisableStuff (lane Y14).
-__ZN13BuildingClass9Power_OffEv	__ZN13BuildingClass12DisableStuffEv
 __ZNK15TechnoTypeClass10Get_WeaponEi	__ZN15TechnoTypeClass9GetWeaponEi
 __ZN13IonStormClass14Lightning_BoltE4Cell	__Z12FUN_0053A1404Cell
 __ZN13IonStormClass13Ion_Storm_EndEv	__Z12FUN_0053A090v
@@ -117,9 +100,6 @@ __Z22OwnerDraw_GetRectangleP6HWND__P5TRectIiE	__Z16Get_Display_RectP6HWND__P7tag
 __ZN16GScreenClassStub14Flag_To_RedrawEi	__ZN12GScreenClass14Flag_To_RedrawE18GScreenRedrawFlags
 __ZN12SidebarClass17Zoom_Mode_ControlEv	__Z17Zoom_Mode_Controlv
 __ZN14SpotlightClassD1Ev	__ZN14SpotLightClassD1Ev
-# The random map generator's water regions (lane N8): the tree's Create_Water_Regions asks Is_Tile_Swamp where
-# gamemd.exe 0x0058CFE9 calls CellClass::Is_Tile_Clear_To_Green_LAT (0x004867B0), as RA2 does (0x0056E100).
-__ZNK9CellClass13Is_Tile_SwampEv	__ZNK9CellClass26Is_Tile_Clear_To_Green_LATEv
 # Main_Game calls Init_Game(argc, argv) (lane P64): upstream matches Init_Game (0x0052BA60) as int Init_Game(void), which
 # retired the port's draft (yr/glue/init_game_native.inc); the arguments go unread, as in gamemd.exe.
 __Z9Init_GameiPPc	__Z9Init_Gamev
@@ -132,3 +112,15 @@ __Z21WS_Save_Dialog_ValuesP6HWND__	__Z12FUN_00608070P6HWND__
 # (the campaign is the first argument either way; the bool result goes unread).
 __Z24Audio_Level_Fade_To_ZeroPv	__Z24Audio_Level_Fade_To_ZeroP10AudioLevel
 __Z8Next_MapP17CoopCampaignClass	__ZN17CoopCampaignClass8Next_MapEv
+# MapClass::Cell_Threat (TibSun's name, map.h; astar.cpp and team.cpp call it) is gamemd.exe 0x0056BCD0, the tree's
+# MapClass::GetThreatPosed (the same body; the house by pointer, a const member: the same arm64 call). Lane P91 retired the
+# TibSun-text draft in glue/map_zones_native.inc.
+__ZN8MapClass11Cell_ThreatERK4CellRK10HouseClass	__ZNK8MapClass14GetThreatPosedERK4CellP10HouseClass
+# Attaches_To(TActionType) (TibSun's name, taction.h; TriggerTypeClass::Attaches_To calls it) is gamemd.exe 0x006E3EE0, the tree's
+# __fastcall int Action_Flags(int) (the same body; an int-sized enum and its int: the same arm64 call). Lane P91 retired the
+# TibSun-text draft (glue/taction_native.inc).
+__Z11Attaches_To11TActionType	__Z12Action_Flagsi
+# BuildingClass::ForceCreate (the TechnoClass vtable's slot, building.h; HouseClass::RespawnStartingForces and the trigger action
+# "create building at" call it) is gamemd.exe 0x00458A80, the tree's BuildingClass::FUN_00458A80(Coord const &, Dir256) (the coord
+# by reference, an int-sized enum for the unsigned: the same arm64 call). Lane P91 retired lane N3's stand-in (glue/building_native.inc).
+__ZN13BuildingClass11ForceCreateER5Coordj	__ZN13BuildingClass12FUN_00458A80ERK5Coord6Dir256

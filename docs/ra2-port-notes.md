@@ -1356,3 +1356,34 @@ members, O220's data definitions in 39 units). No port code called a removed hel
   failures (mirage, deployers, building-anims: time limits at the menu while running side by side) pass when rerun
   alone. After the WM_SETFONT row (built after the suite): skirmish, won all01 and shell-options pass. check_tree clean.
   Calibration used: no.
+
+## Lane P91 (2026-12-02, PIN 51c8fbe49b): re-pin to the fully exact tree; two behaviour bodies retired
+
+vendor/ra2-rebuild moved from 3ff0a779cd to redalert2-decomp main 51c8fbe49b by tools/update_rebuild.sh: every code
+function is exact; the last two, OwnerDraw::List_Proc (0x5F6690) and Init_Control_Animation (0x5E8130), were guarded
+drafts until today (only src/ownrdraw.cpp and LICENSE.md change on the vendored paths).
+- Re-anchored: TextNode's item data (now named ID) at pointer width; Control_Proc's IsPlaying test through
+  PictureRecord (Init_Control_Animation's view of the record) instead of the draft's ControlAnimationState.
+- Replaced: P90's PictureAnimation row (the ICA draft's local view) by a PictureRecord row: the exact
+  Init_Control_Animation reaches the record through PictureRecord, a view with VC6 char padding; natively its padding
+  is WinData's own offsets (as StaticRecord's row), with static_asserts tying it to WinData and StaticRecord.
+- Dropped: ControlAnimationState's HWND row (the struct went with the draft).
+- Kept (port behaviour, now on exact text): List_Proc's WM_SETFONT pointer-width slot and its no-update-region paint.
+- Retired: the port's behaviour bodies of XSurface::Draw_Ellipse (glue/xsurface_native.inc) and
+  DSurface::Draw_Depth_Antialiased_Line (glue/dsurface_native.inc) and the two rows that cut the rebuild's exact
+  definitions (P28 left them as "a separate step"). Carried as rows: the harness's draw counters (test scaffolding) and
+  the AA line's Wrap_Underflow at pointer width. The exact AA line indexes its falloff table with intensity as the
+  original does (the behaviour body clamped it; callers pass at most 1.0).
+- Still compiled with RB_NON_MATCHING (default ON): upstream's 54 "unplaced" parked blocks (TibSun text of functions
+  the RA2 executable does not contain) and BlitTransLucent50<T>::BlitForward's C loop in blitblit.h (the exact row is
+  binary-derived __asm). None is a draft of an original function; turning the option off is a separate check.
+
+## Lane P92 (2026-12-03): pins renamed after redalert2-decomp's history rewrite
+
+redalert2-decomp's history was rewritten (account name and email; every commit hash changed, file contents unchanged).
+vendor/ra2-rebuild/PIN's commit and public-snapshot lines now name 9503879be2a6fbf9cf798ab28428fa9e524a468f (was
+51c8fbe49b, the tree P91 pinned); the YR PINs' redalert2-decomp line names a753f4febd27a01e738d18f07eb164c3d55b2ab0 (was
+1000f95e7e). Earlier lane sections keep the hashes of their day; the old-to-new map is the owner's
+(private/backups/commit-map-20261203.txt in redalert2-native). check_tree clean.
+Port fix (shared platform, both games): port/src/user32.cpp's combo box takes a create or move height as the dropped
+height only when it is taller than the selection field, as Windows does (see yr-port-notes, lane P92).

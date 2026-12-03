@@ -84,7 +84,7 @@ void __fastcall FUN_0046D360(wchar_t * buffer, int seconds)
 }
 
 bool __fastcall FUN_005E93F0(NodeNameType * slot);
-bool __fastcall FUN_005E9440(NodeNameType * slot);
+bool __fastcall Is_AI_Entry(NodeNameType * slot);
 extern bool DAT_0089E000[8];
 
 // FUNCTION: GAMEMD 0x0046D400
@@ -130,10 +130,10 @@ bool __fastcall Get_Flag(int index)
 	return DAT_0089E000[index];
 }
 
-extern NodeNameType * DAT_00AC119C;
-extern NodeNameType * DAT_00AC11A0;
-extern NodeNameType * DAT_00AC11B0;
-extern NodeNameType * DAT_00AC11B4;
+extern NodeNameType * LobbyOpenEntry;
+extern NodeNameType * LobbyClosedEntry;
+extern NodeNameType * LobbyWaitingEntry;
+extern NodeNameType * LobbyObserverEntry;
 
 bool Is_Host(void);
 void __cdecl FUN_004068E0(char const * format, ...);
@@ -150,7 +150,7 @@ void FUN_0046D4A0(void)
 		FUN_004068E0("Sending Campaign Options...\n");
 		packet.CampaignOptions.Difficulty = (char)Options.CampDifficulty;
 		for (int i = 0; i < 8; i++) {
-			if (Session.Slots[i] != NULL && Session.Slots[i] != DAT_00AC119C && Session.Slots[i] != DAT_00AC11A0) {
+			if (Session.Slots[i] != NULL && Session.Slots[i] != LobbyOpenEntry && Session.Slots[i] != LobbyClosedEntry) {
 				packet.CampaignOptions.Start[i] = Session.Slots[i]->Get_Start();
 				packet.CampaignOptions.Country[i] = Session.Slots[i]->Get_Country();
 				packet.CampaignOptions.Color[i] = Session.Slots[i]->Get_Color();
@@ -194,7 +194,7 @@ bool FUN_0046D650(void)
 			}
 		}
 		for (int i = 0; i < 8; i++) {
-			if (Session.Slots[i] != NULL && Session.Slots[i] != DAT_00AC119C && Session.Slots[i] != DAT_00AC11A0) {
+			if (Session.Slots[i] != NULL && Session.Slots[i] != LobbyOpenEntry && Session.Slots[i] != LobbyClosedEntry) {
 				int start = Session.GPacket.CampaignOptions.Start[i];
 				if (Session.Slots[i]->Get_Start() != start) {
 					changed = true;
@@ -254,13 +254,13 @@ void FUN_0046D810(void)
 	}
 }
 
-wchar_t * __fastcall FUN_00735120(char const * text);
+wchar_t * __fastcall Narrow_To_Wide(char const * text);
 bool __fastcall FUN_004E4580(int index);
 bool __fastcall FUN_004E50A0(int slot);
 
 inline wchar_t * _Sender_Name(void)
 {
-	return FUN_00735120(Session.GPacket.Name);
+	return Narrow_To_Wide(Session.GPacket.Name);
 }
 
 // FUNCTION: GAMEMD 0x0046D8B0
@@ -562,24 +562,24 @@ void __cdecl PMessagePrintf(int color, wchar_t const * text, ...);
 unsigned int __fastcall Compute_Name_CRC_W(wchar_t * name);
 void __fastcall Set_Slot_Country(HWND dialog, int combo);
 void __fastcall FUN_005E9C00(HWND dialog, int combo);
-void __fastcall FUN_005E9CE0(HWND dialog, int combo);
+void __fastcall Set_Slot_Color(HWND dialog, int combo);
 void __fastcall FUN_0046F600(HWND dialog);
 void __fastcall FUN_0046F6D0(HWND dialog);
 void __fastcall FUN_0046F8F0(HWND dialog);
 void __fastcall FUN_0046FAC0(HWND dialog);
 void __fastcall FUN_0046FA20(HWND dialog);
 void __fastcall FUN_0046FB50(HWND dialog);
-void FUN_004E43C0(void);
+void Init_Color_Entries(void);
 void __fastcall FUN_004E4820(HWND dialog);
 void FUN_004E4F50(void);
-void __fastcall FUN_004E48E0(HWND dialog, int side);
+void __fastcall Select_Player_Color(HWND dialog, int side);
 void __fastcall FUN_004E4FC0(int count);
 void FUN_005E2EF0(HWND dialog, MultiplayerGameMode * mode);
 void __fastcall FUN_0060CBA0(HWND dialog);
-void __fastcall FUN_005E2F60(HWND dialog);
+void __fastcall Set_Skirmish_Dialog_Text(HWND dialog);
 void __fastcall Load_Random_Map_Preview(HWND dialog);
 void __fastcall FUN_0060CC00(HWND dialog);
-void __fastcall FUN_0052FEC0(Surface * surface, bool flag);
+void __fastcall Darken_Surface(Surface * surface, bool flag);
 
 inline void _Set_Text(HWND dialog, int id, wchar_t const * text)
 {
@@ -632,7 +632,7 @@ inline void _Send_Message(HWND window, int printcolor, int color)
 	InvalidateRect(window, NULL, TRUE);
 
 	if (len > 2) {
-		PMessagePrintf(printcolor, L"[%s] %s", FUN_00735120(Session.Handle), message);
+		PMessagePrintf(printcolor, L"[%s] %s", Narrow_To_Wide(Session.Handle), message);
 		GlobalPacketType gpacket;
 		memset(&gpacket, 0, sizeof(gpacket));
 		gpacket.Command = NET_MESSAGE;
@@ -668,7 +668,7 @@ BOOL CALLBACK FUN_0046DFD0(HWND window, UINT message, WPARAM wparam, LPARAM lpar
 				for (i = 0; i < 8; i++) {
 					Session.Options.AISlots.Countries[i] = Session.Options.AISlots.Colors[i] = -1;
 				}
-				FUN_004E43C0();
+				Init_Color_Entries();
 				FUN_004E4820(window);
 				for (i = 0; i < 8; i++) {
 					Session.Options.AISlots.Starts[i] = -2;
@@ -678,11 +678,11 @@ BOOL CALLBACK FUN_0046DFD0(HWND window, UINT message, WPARAM wparam, LPARAM lpar
 				}
 				FUN_004E4F50();
 				for (i = 0; i < Session.Players.Count(); i++) {
-					if (Session.Slots[i] != NULL && wcscmp(FUN_00735120(Session.Handle), Session.Slots[i]->Name) == 0) {
+					if (Session.Slots[i] != NULL && wcscmp(Narrow_To_Wide(Session.Handle), Session.Slots[i]->Name) == 0) {
 						Session.LocalSlot = i;
 					}
 				}
-				FUN_004E48E0(window, Session.LocalSlot);
+				Select_Player_Color(window, Session.LocalSlot);
 				if (Session.MPGameMode != NULL) {
 					Session.MPGameMode->vt_entry_38(window);
 				}
@@ -702,7 +702,7 @@ BOOL CALLBACK FUN_0046DFD0(HWND window, UINT message, WPARAM wparam, LPARAM lpar
 				for (i = 0; i < 8; i++) {
 					Session.Options.AISlots.Countries[i] = Session.Options.AISlots.Colors[i] = -1;
 				}
-				FUN_004E43C0();
+				Init_Color_Entries();
 				for (i = 0; i < 8; i++) {
 					Session.Options.AISlots.Starts[i] = -2;
 					if (FUN_005E93F0(Session.Slots[i])) {
@@ -774,7 +774,7 @@ BOOL CALLBACK FUN_0046DFD0(HWND window, UINT message, WPARAM wparam, LPARAM lpar
 			FUN_005E2EF0(window, Session.MPGameMode);
 			if (DAT_0089E05D) {
 				FUN_0060CBA0(window);
-				FUN_005E2F60(window);
+				Set_Skirmish_Dialog_Text(window);
 				Load_Random_Map_Preview(window);
 			} else {
 				FUN_0060CC00(window);
@@ -826,7 +826,7 @@ BOOL CALLBACK FUN_0046DFD0(HWND window, UINT message, WPARAM wparam, LPARAM lpar
 
 				case 0x6a3:
 				case 0x6a4:
-					FUN_005E9CE0(window, LOWORD(wparam));
+					Set_Slot_Color(window, LOWORD(wparam));
 					if (Is_Host()) {
 						FUN_0046D4A0();
 					} else {
@@ -923,7 +923,7 @@ BOOL CALLBACK FUN_0046DFD0(HWND window, UINT message, WPARAM wparam, LPARAM lpar
 			return(0);
 
 		case 0x4ed:
-			FUN_0052FEC0(NULL, true);
+			Darken_Surface(NULL, true);
 			OwnerDraw::SetUserData2(window, 1);
 			ShowWindow(window, SW_HIDE);
 			return(0);
@@ -985,15 +985,15 @@ void __fastcall FUN_0046F6D0(HWND dialog)
 				}
 			}
 			int country;
-			if (FUN_005E9440(player)) {
+			if (Is_AI_Entry(player)) {
 				country = Session.Options.AISlots.Countries[i];
-			} else if (player == DAT_00AC119C) {
+			} else if (player == LobbyOpenEntry) {
 				country = fallback;
-			} else if (player == DAT_00AC11A0) {
+			} else if (player == LobbyClosedEntry) {
 				country = fallback;
-			} else if (player == DAT_00AC11B0) {
+			} else if (player == LobbyWaitingEntry) {
 				country = fallback;
-			} else if (player == DAT_00AC11B4) {
+			} else if (player == LobbyObserverEntry) {
 				country = -3;
 			} else {
 				country = player->Get_Country();
@@ -1001,7 +1001,7 @@ void __fastcall FUN_0046F6D0(HWND dialog)
 			if (Session.MPGameMode != NULL) {
 				if (!Session.MPGameMode->vt_entry_1C(country)) {
 					country = fallback;
-					if (FUN_005E9440(player)) {
+					if (Is_AI_Entry(player)) {
 						Session.Options.AISlots.Countries[i] = fallback;
 					} else if (FUN_005E93F0(player)) {
 						Session.Slots[i]->Set_Country(fallback);
@@ -1018,19 +1018,19 @@ void __fastcall FUN_0046F6D0(HWND dialog)
 int __fastcall FUN_0046F810(int index)
 {
 	NodeNameType * player = Session.Slots[index];
-	if (FUN_005E9440(player)) {
+	if (Is_AI_Entry(player)) {
 		return Session.Options.AISlots.Colors[index];
 	}
-	if (player == DAT_00AC119C) {
+	if (player == LobbyOpenEntry) {
 		return -2;
 	}
-	if (player == DAT_00AC11A0) {
+	if (player == LobbyClosedEntry) {
 		return -2;
 	}
-	if (player == DAT_00AC11B0) {
+	if (player == LobbyWaitingEntry) {
 		return -2;
 	}
-	if (player == DAT_00AC11B4) {
+	if (player == LobbyObserverEntry) {
 		return -2;
 	}
 	return player->Get_Color();
@@ -1040,19 +1040,19 @@ int __fastcall FUN_0046F810(int index)
 int __fastcall FUN_0046F880(int index)
 {
 	NodeNameType * player = Session.Slots[index];
-	if (FUN_005E9440(player)) {
+	if (Is_AI_Entry(player)) {
 		return Session.Options.AISlots.Starts[index];
 	}
-	if (player == DAT_00AC119C) {
+	if (player == LobbyOpenEntry) {
 		return -2;
 	}
-	if (player == DAT_00AC11A0) {
+	if (player == LobbyClosedEntry) {
 		return -2;
 	}
-	if (player == DAT_00AC11B0) {
+	if (player == LobbyWaitingEntry) {
 		return -2;
 	}
-	if (player == DAT_00AC11B4) {
+	if (player == LobbyObserverEntry) {
 		return -2;
 	}
 	return player->Get_Start();
@@ -1062,9 +1062,9 @@ int __fastcall FUN_0046F880(int index)
 extern char * DAT_0081B1E0;
 extern char * DAT_0081B1E4;
 void __fastcall FUN_004E49A0(HWND dialog, int combo, int value);
-void __fastcall FUN_004E5480(HWND dialog, int combo, int value);
+void __fastcall Select_Color_Combo(HWND dialog, int combo, int value);
 void __fastcall FUN_00603D30(HWND item, Surface * surface);
-void __fastcall FUN_0052FEC0(Surface * surface, bool flag);
+void __fastcall Darken_Surface(Surface * surface, bool flag);
 int __fastcall FUN_0060D380(int resource, DLGPROC proc, bool focus);
 void Call_Back(void);
 
@@ -1126,7 +1126,7 @@ void __fastcall FUN_0046FAC0(HWND dialog)
 {
 	for (int i = 0; i < 8; i++) {
 		int combo = FUN_004E4E60(i);
-		FUN_004E5480(dialog, combo, FUN_0046F880(i));
+		Select_Color_Combo(dialog, combo, FUN_0046F880(i));
 	}
 }
 
@@ -1153,7 +1153,7 @@ bool FUN_005DAF20(void);
 bool WOL_Wait_Callback(void);
 
 // FUNCTION: GAMEMD 0x0046FBD0
-bool FUN_0046FBD0(void)
+bool Campaign_Score_Service(void)
 {
 	if (Session.Type == GAME_IPX) {
 		return FUN_005DAF20();
@@ -1201,7 +1201,7 @@ void CampaignScoreClass::Show(DynamicVectorClass<MPlayerScoreType *> list, int a
 	FUN_0046DA70();
 	FUN_0046DC50();
 	FUN_0072D300(Scen->PlayerSideIndex);
-	FUN_0052FEC0(NULL, true);
+	Darken_Surface(NULL, true);
 	if (Session.Type == GAME_INTERNET) {
 		FUN_00543080(&Ipx);
 	}
@@ -1304,7 +1304,7 @@ void CampaignScoreClass::Show(DynamicVectorClass<MPlayerScoreType *> list, int a
 					if (strcmp(Session.GPacket.Name, FUN_007350C0(Session.Slots[i]->Name)) == 0) {
 						Set_Flag(i, false);
 						FUN_0046FA20(dialog);
-						Session.Slots[i] = DAT_00AC119C;
+						Session.Slots[i] = LobbyOpenEntry;
 						break;
 					}
 				}
@@ -1373,9 +1373,9 @@ void CampaignScoreClass::Show(DynamicVectorClass<MPlayerScoreType *> list, int a
 				break;
 			}
 		}
-		FUN_0052FEC0(NULL, true);
+		Darken_Surface(NULL, true);
 		UI::EndDialog(dialog);
-		FUN_0052FEC0(NULL, true);
+		Darken_Surface(NULL, true);
 	}
 	if (Session.Type == GAME_INTERNET) {
 		FUN_00543090(&Ipx);
@@ -1388,16 +1388,16 @@ extern int DAT_0089E008;
 extern int DAT_0089E020;
 extern int DAT_0089DFD4;
 
-class CampScoreResults
+class CampaignEndScoreClass
 {
 	public:
-		CampScoreResults(void);
-		virtual ~CampScoreResults(void);
+		CampaignEndScoreClass(void);
+		virtual ~CampaignEndScoreClass(void);
 		virtual void Show(DynamicVectorClass<MPlayerScoreType *> list, int a6, int a7, int a8, wchar_t const * name);
 };
 
 // FUNCTION: GAMEMD 0x00470C00
-CampScoreResults::CampScoreResults(void)
+CampaignEndScoreClass::CampaignEndScoreClass(void)
 {
 	DAT_0089E008 = -1;
 	DAT_0089E020 = 0;
@@ -1405,7 +1405,7 @@ CampScoreResults::CampScoreResults(void)
 }
 
 // FUNCTION: GAMEMD 0x00470C30
-CampScoreResults::~CampScoreResults(void)
+CampaignEndScoreClass::~CampaignEndScoreClass(void)
 {
 }
 
@@ -1558,7 +1558,7 @@ int CALLBACK FUN_00470D30(HWND window, UINT message, WPARAM wparam, LPARAM lpara
 			break;
 
 		case 0x4ed:
-			FUN_0052FEC0(NULL, true);
+			Darken_Surface(NULL, true);
 			ShowWindow(window, 0);
 			OwnerDraw::SetUserData2(window, 1);
 			break;
@@ -1584,7 +1584,7 @@ extern int DAT_0089DFC0;
 int CALLBACK FUN_00470D30(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 
 // FUNCTION: GAMEMD 0x00471420
-void CampScoreResults::Show(DynamicVectorClass<MPlayerScoreType *> list, int a6, int a7, int a8, wchar_t const * name)
+void CampaignEndScoreClass::Show(DynamicVectorClass<MPlayerScoreType *> list, int a6, int a7, int a8, wchar_t const * name)
 {
 	DAT_0089E020 = list.Count();
 	wcscpy(DAT_0089E0A4, name);
@@ -1600,7 +1600,7 @@ void CampScoreResults::Show(DynamicVectorClass<MPlayerScoreType *> list, int a6,
 	int side = Scen->PlayerSideIndex;
 	FUN_0072D300(side);
 	FUN_0072D730(side);
-	FUN_0052FEC0(NULL, true);
+	Darken_Surface(NULL, true);
 	FUN_0060D380(0xbc7, FUN_00470D30, 0);
 	FUN_0072D780();
 	FUN_0072D350();
@@ -1610,4 +1610,4 @@ void CampScoreResults::Show(DynamicVectorClass<MPlayerScoreType *> list, int a6,
 // ??_GCampaignScoreClass@@UAEPAXI@Z
 
 // SYNTHETIC: GAMEMD 0x00471520
-// ??_GCampScoreResults@@UAEPAXI@Z
+// ??_GCampaignEndScoreClass@@UAEPAXI@Z

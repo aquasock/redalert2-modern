@@ -573,6 +573,11 @@ if(NOT WIN32)
              --work "${CMAKE_CURRENT_BINARY_DIR}/tests/yr-campaign-won-${yr_won_name}")
     set_tests_properties(yr-native-campaign-won-${yr_won_name} PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 2700
                          LABELS yr-campaign-won)
+    # Lane P94: these recordings were made before ra2-decomp e6d7bf2b corrected A* passability data (e70d26da); they part
+    # from the simulation and wait for re-recording (owner, on the user's word 2026-12-03). sov02 and sov06 still win.
+    if(yr_won_name MATCHES "^(all01|all03|all04|all05|sov01|sov03|sov07)$")
+      set_tests_properties(yr-native-campaign-won-${yr_won_name} PROPERTIES DISABLED TRUE)
+    endif()
   endforeach()
   # ctest yr-native-campaign-crash-all05 (lane P55): lane P52's YR Allied 5 recording, which ended in a crash at tick ~96,300
   # (a tank whose bunker had been sold died: BunkerLinkedItem named the deleted bunker), replayed on to tick 97,000: no
@@ -583,6 +588,7 @@ if(NOT WIN32)
            --work "${CMAKE_CURRENT_BINARY_DIR}/tests/yr-campaign-crash-all05")
   set_tests_properties(yr-native-campaign-crash-all05 PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 1200
                        LABELS yr-campaign-won)
+  set_tests_properties(yr-native-campaign-crash-all05 PROPERTIES DISABLED TRUE)  # re-record pending (lane P94)
 endif()
 
 # ctest mission-soak-yr-allied / -soviet (lane N25; label soak, not in the default gate; named outside yr-native so

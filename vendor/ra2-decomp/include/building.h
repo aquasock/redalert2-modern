@@ -58,7 +58,7 @@ class BuildingClass : public TechnoClass
 		bool RequiresDamageFires;
 
 		void Create_Damage_Fires(void);
-		void FUN_0043C2A0(void);
+		void Remove_Damage_Fires(void);
 
 		BuildingTypeClass const * Upgrades[BUILDING_UPGRADE_MAX];
 
@@ -261,16 +261,16 @@ class BuildingClass : public TechnoClass
 		int GetRadialIndicatorRange(void) const;
 		void FireLaser(Coord coords);
 		bool FUN_00448070(bool demote);
-		void FUN_0044EB60(FactoryClass * factory);
+		void Abandon_Orphaned_Production(FactoryClass * factory);
 		void Run_Delayed_Fire(void);
-		void FUN_004504F0(int stage, CoordStruct const & coords);
-		void FUN_00450590(void);
+		void Start_Delayed_Fire(int stage, CoordStruct const & coords);
+		void Update_Overpowerers(void);
 		void FUN_00457DE0(bool, bool);
 		void FUN_00458200(void);
 		void FUN_00458330(void);
-		void FUN_00458750(void);
+		void Produce_Cash(void);
 		bool FUN_004587D0(ObjectTypeClass const * type);
-		int FUN_004589C0(void) const;
+		int Storage_Level(void) const;
 		bool FUN_00458A00(CellClass const * cell);
 		bool FUN_00458A80(Coord const & coord, Dir256 dir);
 		void UpdateBunker(void);
@@ -306,7 +306,7 @@ class BuildingClass : public TechnoClass
 		virtual void Assign_Target(AbstractClass * target) override;
 		virtual void Do_Destruction(TechnoClass * last_contact, TechnoClass * source, bool forced, Cell const * offset);
 		virtual bool Toggle_Primary(void);
-		virtual void FUN_00455820(Cell cell = Cell());
+		virtual void DisguiseDetectorActivate(Cell cell = Cell());
 		virtual void SensorArrayDeactivate(Cell cell = Cell());
 		virtual void SensorArrayActivate(Cell cell = Cell());
 		virtual void DisguiseDetectorDeactivate(Cell cell = Cell());
@@ -323,9 +323,9 @@ class BuildingClass : public TechnoClass
 		void Disable_Cloak_Generator(void);
 		void Disable_Sensor_Array(void);
 		void EnableStuff(void);
-		void FUN_00452820(InfantryClass * infantry);
-		bool FUN_004528A0(AbstractClass const * target);
-		bool FUN_00452940(CellClass const * cell);
+		void Rotate_Overpowerer(InfantryClass * infantry);
+		bool Is_In_Psychic_Range(AbstractClass const * target);
+		bool Is_Cell_In_Psychic_Range(CellClass const * cell);
 		void FUN_004545D0(void);
 		void FUN_00454730(void);
 		void FUN_004547C0(void);

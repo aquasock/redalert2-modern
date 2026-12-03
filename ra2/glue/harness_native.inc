@@ -70,8 +70,8 @@
 #include "session.h"
 
 bool RB_Run_Input_Order(char const * word);    // harness_input_native.inc (lane P8): thumb, view
-extern int RB_Draw_Ellipse_Count;              // xsurface_native.inc
-extern int RB_Draw_AA_Line_Count;              // dsurface_native.inc
+extern int RB_Draw_Ellipse_Count;              // xsurface.cpp (fixups.json row, lane P91)
+extern int RB_Draw_AA_Line_Count;              // dsurface.cpp (fixups.json row, lane P91)
 
 namespace {
 

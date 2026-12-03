@@ -569,7 +569,7 @@ void LoadOptionsClass::Fill_List(HWND window)
 			fdata->Scenario = 0;
 			fdata->House = (HousesType)Session.House;
 			fdata->Num = -1;
-			swprintf(fdata->PlayerName, L"%s", FUN_00735120(Session.Handle));
+			swprintf(fdata->PlayerName, L"%s", Narrow_To_Wide(Session.Handle));
 		}
 		SYSTEMTIME time;
 		GetSystemTime(&time);
@@ -742,7 +742,7 @@ bool LoadOptionsClass::Load_File(const char * file_name)
 		Hide_Mouse();
 	}
 	if (dialog != 0) {
-		OwnerDraw::End_Dialog(dialog);
+		UI::EndDialog(dialog);
 	}
 	return(loaded);
 }
@@ -758,7 +758,7 @@ bool LoadOptionsClass::Save_File(const char * file_name, const wchar_t * descr)
 	bool saved = Save_Game(file_name, descr);
 	Show_Mouse();
 	if (dialog != 0) {
-		OwnerDraw::End_Dialog(dialog);
+		UI::EndDialog(dialog);
 	}
 	return(saved);
 }

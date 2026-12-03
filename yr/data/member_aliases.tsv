@@ -14,7 +14,6 @@ _DAT_0088099A	DAT_0088099A	0x0088099A	_Map	Map	_map.cpp	4530	4726	4726	base:Scro
 _DAT_0088099B	DAT_0088099B	0x0088099B	_Map	Map	_map.cpp	4531	4727	4727	base:ScrollClass.base:TabClass.base:SidebarClass.base:PowerClass.base:RadarClass.base:DisplayClass.IsWaypointMode	exact
 _DAT_0088099C	DAT_0088099C	0x0088099C	_Map	Map	_map.cpp	4532	4728	4728	base:ScrollClass.base:TabClass.base:SidebarClass.base:PowerClass.base:RadarClass.base:DisplayClass.PlaceBeaconMode	exact
 _CurrentSWType	CurrentSWType	0x008809A0	_Map	Map	_map.cpp	4536	4732	4732	base:ScrollClass.base:TabClass.base:SidebarClass.base:PowerClass.base:RadarClass.base:DisplayClass.IsTargettingMode	exact
-_DAT_008809A0	DAT_008809A0	0x008809A0	_Map	Map	_map.cpp	4536	4732	4732	base:ScrollClass.base:TabClass.base:SidebarClass.base:PowerClass.base:RadarClass.base:DisplayClass.IsTargettingMode	exact
 _DAT_008809D8	DAT_008809D8	0x008809D8	_Map	Map	_map.cpp	4592	4792	4792	base:ScrollClass.base:TabClass.base:SidebarClass.base:PowerClass.base:RadarClass.RadHeight	exact
 _DAT_008809DC	DAT_008809DC	0x008809DC	_Map	Map	_map.cpp	4596	4796	4796	base:ScrollClass.base:TabClass.base:SidebarClass.base:PowerClass.base:RadarClass.RadOffX	exact
 _DAT_008809F4	DAT_008809F4	0x008809F4	_Map	Map	_map.cpp	4620	4820	4820	base:ScrollClass.base:TabClass.base:SidebarClass.base:PowerClass.base:RadarClass.LastDrawRect	object

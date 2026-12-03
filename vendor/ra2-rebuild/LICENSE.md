@@ -1,5 +1,6 @@
-RedAlert2 is licensed under the GNU General Public License version 3 or
-later, reproduced below.
+The recovered source in this repository (`src/`, `include/`, `asm/`), much of it adopted from mischa85's
+RedAlert2 and the other projects listed in THIRD_PARTY.md, is licensed under the GNU General Public License
+version 3 or later, reproduced below.
 
 Part of this program is derived from the source code for Command & Conquer
 Red Alert, which Electronic Arts Inc. released under that same license with

@@ -102,7 +102,7 @@ void STDMETHODCALLTYPE TeleportLocomotionClass::Move_To(CoordStruct to)
 			CellClass & cell = Map[dest];
 			cell.Incoming(COORD_NONE, true, true);
 		}
-		FUN_00718B70(dest);
+		Pick_Arrival(dest);
 		if (LastCoords != COORD_NONE) {
 			IsMoving = true;
 			DestinationCoord = LastCoords;
@@ -123,7 +123,7 @@ void STDMETHODCALLTYPE TeleportLocomotionClass::Stop_Moving(void)
 }
 
 // FUNCTION: GAMEMD 0x00718260
-bool TeleportLocomotionClass::FUN_00718260(Coord to, bool flag)
+bool TeleportLocomotionClass::Clear_Arrival(Coord to, bool flag)
 {
 	if (!flag) {
 		ObjectClass * obj;
@@ -260,7 +260,7 @@ void TeleportLocomotionClass::Check_Landing(Coord to)
 }
 
 // FUNCTION: GAMEMD 0x00718B70
-bool TeleportLocomotionClass::FUN_00718B70(Coord const & coord)
+bool TeleportLocomotionClass::Pick_Arrival(Coord const & coord)
 {
 	if (LastCoords != COORD_NONE) {
 		LinkedTo->Clear_Occupy_Bit(LastCoords);
@@ -472,7 +472,7 @@ boolean STDMETHODCALLTYPE TeleportLocomotionClass::Process(void)
 		LinkedTo->IsImmobilized = false;
 		LinkedTo->BeingWarpedOut = false;
 		LinkedTo->IsOnBridge = false;
-		bool done = FUN_00718260(LinkedTo->ChronoDestCoords, false);
+		bool done = Clear_Arrival(LinkedTo->ChronoDestCoords, false);
 		State++;
 		if (done) {
 			State++;
@@ -482,7 +482,7 @@ boolean STDMETHODCALLTYPE TeleportLocomotionClass::Process(void)
 	}
 
 	if (State == 3) {
-		if (FUN_00718260(LinkedTo->ChronoDestCoords, false)) {
+		if (Clear_Arrival(LinkedTo->ChronoDestCoords, false)) {
 			State++;
 		}
 		LinkedTo->ChronoLockRemaining = Rule->ChronoDelay;
@@ -490,7 +490,7 @@ boolean STDMETHODCALLTYPE TeleportLocomotionClass::Process(void)
 	}
 
 	if (State == 4) {
-		FUN_00718260(LinkedTo->ChronoDestCoords, true);
+		Clear_Arrival(LinkedTo->ChronoDestCoords, true);
 		LinkedTo->Set_Coord(LastCoords);
 		LinkedTo->Set_Height_AGL(0);
 		LinkedTo->Mark(MARK_DOWN);
@@ -546,7 +546,7 @@ void STDMETHODCALLTYPE TeleportLocomotionClass::Process_Delay(void)
 	if (Timer == 0) {
 		LinkedTo->WarpingOut = false;
 		if (LinkedTo->TarCom == NULL) {
-			LinkedTo->FUN_0070F770();
+			LinkedTo->Shorten_Targeting_Timer();
 			if (!LinkedTo->FUN_00709480()) {
 				LinkedTo->Enter_Idle_Mode(false, true);
 			}

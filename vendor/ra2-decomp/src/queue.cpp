@@ -132,7 +132,7 @@
 extern unsigned int DAT_00B04474[256];
 void Add_CRC(unsigned int *crc, unsigned int val);
 HWND FUN_00775B10(void);
-extern int DAT_00B779C4;
+extern int WestwoodOnline_Tournament;
 int __fastcall FUN_005422D0(IPXManagerClass *ipx);
 int __fastcall Extract_Compressed_Events(void * buf, int bufsize);
 static int Extract_Uncompressed_Events(void * buf, int bufsize);
@@ -330,7 +330,7 @@ void __fastcall Queue_Record(void);
 static void __fastcall Queue_AI_Multiplayer(void);
 void __fastcall FUN_0064DAB0(void);
 void __fastcall Print_CRCs(EventClass *ev);
-void __fastcall FUN_006516F0(int index, EventClass *ev);
+void __fastcall Write_Sync_File(int index, EventClass *ev);
 void __fastcall FUN_006BEC60(void);
 void __fastcall FUN_006BEC50(int code);
 extern unsigned char DAT_00B04880;
@@ -381,12 +381,12 @@ void __cdecl FUN_005BD1F0(DebugPage * page, char const * format, ...);
 extern int DAT_00B04874;
 extern bool ConnectionLost;
 void __fastcall Send_Statistics_Packet(bool arg);
-void __fastcall FUN_0072DDB0(void);
+void __fastcall Load_Interface_Art(void);
 void Mono_Window_Hide(void);
 void Mono_Window_Show(void);
 extern int DAT_00AFA338[8];
 extern int DAT_00AFA42C[8];
-extern int DAT_00AC50FC[64];
+extern int SavedUnitCounts[64];
 void Reset_Ping_Counters(void);
 int __fastcall Send_Packets(ConnManClass *net, char *multi_packet_buf, int multi_packet_max, int max_ahead, int my_sent);
 RetcodeType __fastcall Wait_For_Players(int first_time, ConnManClass *net, int resend_delta, int dialog_time, int timeout, char *multi_packet_buf, int my_sent, FrameSyncStruct *their);
@@ -645,7 +645,7 @@ static void __fastcall Queue_AI_Multiplayer(void)
 			DAT_00AFA338[i] = 0;
 			DAT_00AFA42C[i] = 0;
 			for (int j = 0; j < 8; j++) {
-				DAT_00AC50FC[j * 8 + i] = 0;
+				SavedUnitCounts[j * 8 + i] = 0;
 			}
 		}
 
@@ -687,7 +687,7 @@ static void __fastcall Queue_AI_Multiplayer(void)
 			}
 			Session.Suspended--;
 			Stop_Game(!is_error);
-			FUN_0072DDB0();
+			Load_Interface_Art();
 			Toggle_Display_Mode(false);
 			return;
 		}
@@ -770,7 +770,7 @@ static void __fastcall Queue_AI_Multiplayer(void)
 		}
 		Session.Suspended--;
 		Stop_Game(!is_error);
-		FUN_0072DDB0();
+		Load_Interface_Art();
 		Toggle_Display_Mode(false);
 		return;
 	}
@@ -785,7 +785,7 @@ static void __fastcall Queue_AI_Multiplayer(void)
 			Register_Game_End_Time();
 		}
 		Stop_Game(false);
-		FUN_0072DDB0();
+		Load_Interface_Art();
 		Toggle_Display_Mode(false);
 		return;
 	}
@@ -1140,10 +1140,10 @@ RetcodeType __fastcall Process_Serial_Packet(char *multi_packet_buf, int first_t
 	}
 
 	if (serial_packet->Command == SERIAL_MESSAGE) {
-		wchar_t *name = FUN_00735120(serial_packet->Name);
+		wchar_t *name = Narrow_To_Wide(serial_packet->Name);
 		if (!Session.Messages.Concat_Message(name,
 			serial_packet->ID, serial_packet->Message.Message, int(Rule->MessageDelay * TICKS_PER_MINUTE))) {
-			name = FUN_00735120(serial_packet->Name);
+			name = Narrow_To_Wide(serial_packet->Name);
 			Session.Messages.Add_Message(name,
 				serial_packet->ID, serial_packet->Message.Message,
 				serial_packet->ID,
@@ -1231,7 +1231,7 @@ void __fastcall Propose_Kick_Player(HWND window, int id)
 		return;
 	}
 
-	if (Session.Type == GAME_INTERNET && DAT_00B779C4) {
+	if (Session.Type == GAME_INTERNET && WestwoodOnline_Tournament) {
 		_DrawMessage(-1, StringTable::LoadString("TXT_CANT_KICK", NULL, "D:\\ra2mdpost\\Queue.CPP", 0xd39), listbox);
 		ListBox_Trim(listbox);
 		return;
@@ -1382,7 +1382,7 @@ BOOL CALLBACK Reconnect_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LP
 					g_PingsSent++;
 				}
 				DAT_00B04890++;
-				if (DAT_00B779C4) {
+				if (WestwoodOnline_Tournament) {
 					if (!DAT_00B0488C && DAT_00B04890 > 5 && !g_PingsReceived) {
 						DAT_00B0488C = 1;
 						DAT_00B04884++;
@@ -1538,7 +1538,7 @@ extern int DAT_00AFA42C[8];
 extern xTargetClass DAT_00AC5230[8][128];
 
 // FUNCTION: GAMEMD 0x0064B4D0
-bool __fastcall FUN_0064B4D0(unsigned char * type, int * size, EventClass::EventData::MegaMissionData * mission, xTargetClass * targets, bool store)
+bool __fastcall Compress_Megamission_List(unsigned char * type, int * size, EventClass::EventData::MegaMissionData * mission, xTargetClass * targets, bool store)
 {
 	int i;
 	bool found = false;
@@ -1592,10 +1592,10 @@ bool __fastcall FUN_0064B4D0(unsigned char * type, int * size, EventClass::Event
 	return(found);
 }
 
-extern QueueClass<EventClass, 256> MegaMissionList;
+extern QueueClass<EventClass, (MAX_EVENTS * 2)> MirrorList;
 extern unsigned int DAT_008373A0;
 int CountOtherUndefeatedHumanHouses(HouseClass * house);
-void __fastcall FUN_0064CDA0(int start, int count);
+void __fastcall Spread_Units_Around_Cell(int start, int count);
 void __fastcall Dump_Packet_Too_Late_Stuff(EventClass *event);
 
 // FUNCTION: GAMEMD 0x0064C380
@@ -1754,7 +1754,7 @@ int __fastcall Execute_DoList(int max_houses, HousesType base_house, ConnManClas
 								k = 0;
 								for (int n = 256; n; n--) {
 									k &= 0xFF;
-									FUN_006516F0(k, &DoList[j]);
+									Write_Sync_File(k, &DoList[j]);
 									k++;
 								}
 							} else {
@@ -1774,7 +1774,7 @@ int __fastcall Execute_DoList(int max_houses, HousesType base_house, ConnManClas
 					unsigned long timing = DoList.Timing(j);
 					DAT_008373A0 = timeGetTime() - timing;
 					if (DoList[j].Type == EventClass::MEGAMISSION) {
-						MegaMissionList.Add(DoList[j]);
+						MirrorList.Add(DoList[j]);
 					} else {
 						DoList[j].Execute();
 					}
@@ -1791,34 +1791,34 @@ int __fastcall Execute_DoList(int max_houses, HousesType base_house, ConnManClas
 			prevtarget.Invalidate();
 			prevdest.Invalidate();
 			int start = 0;
-			for (int m = 0; m < MegaMissionList.Count; m++) {
+			for (int m = 0; m < MirrorList.Count; m++) {
 				bool differ = false;
 				if (prevmission != -1) {
-					if (MegaMissionList[m].Data.MegaMission.Mission != (char)prevmission) {
+					if (MirrorList[m].Data.MegaMission.Mission != (char)prevmission) {
 						differ = true;
 					}
-					if (!(MegaMissionList[m].Data.MegaMission.Target == prevtarget &&
-						MegaMissionList[m].Data.MegaMission.Destination == prevdest)) {
+					if (!(MirrorList[m].Data.MegaMission.Target == prevtarget &&
+						MirrorList[m].Data.MegaMission.Destination == prevdest)) {
 						differ = true;
 					}
 				}
-				prevmission = MegaMissionList[m].Data.MegaMission.Mission;
-				prevtarget = MegaMissionList[m].Data.MegaMission.Target;
-				prevdest = MegaMissionList[m].Data.MegaMission.Destination;
+				prevmission = MirrorList[m].Data.MegaMission.Mission;
+				prevtarget = MirrorList[m].Data.MegaMission.Target;
+				prevdest = MirrorList[m].Data.MegaMission.Destination;
 				if (differ) {
 					if (m - start > 1) {
-						FUN_0064CDA0(start, m - start);
+						Spread_Units_Around_Cell(start, m - start);
 					}
 					start = m;
-				} else if (m == MegaMissionList.Count - 1) {
+				} else if (m == MirrorList.Count - 1) {
 					if (m - start + 1 > 1) {
-						FUN_0064CDA0(start, m - start + 1);
+						Spread_Units_Around_Cell(start, m - start + 1);
 					}
 				}
 			}
-			while (MegaMissionList.Count) {
-				MegaMissionList.First().Execute();
-				MegaMissionList.Next();
+			while (MirrorList.Count) {
+				MirrorList.First().Execute();
+				MirrorList.Next();
 			}
 		}
 	}
@@ -1830,19 +1830,19 @@ int __fastcall Execute_DoList(int max_houses, HousesType base_house, ConnManClas
 void __fastcall Update_Event_Destination(int start, int count, xTargetClass whom, xTargetClass * destination)
 {
 	for (int i = start; i <= start + count; i++) {
-		if (whom == MegaMissionList[i].Data.MegaMission.Whom) {
-			MegaMissionList[i].Data.MegaMission.Destination = *destination;
+		if (whom == MirrorList[i].Data.MegaMission.Whom) {
+			MirrorList[i].Data.MegaMission.Destination = *destination;
 			return;
 		}
 	}
 }
 
 // FUNCTION: GAMEMD 0x0064CDA0
-void __fastcall FUN_0064CDA0(int start, int count)
+void __fastcall Spread_Units_Around_Cell(int start, int count)
 {
-	if (!MegaMissionList[start].Data.MegaMission.Destination.Is_Valid() || MegaMissionList[start].Data.MegaMission.Destination != RTTI_CELL) return;
+	if (!MirrorList[start].Data.MegaMission.Destination.Is_Valid() || MirrorList[start].Data.MegaMission.Destination != RTTI_CELL) return;
 
-	CellClass * cellptr = MegaMissionList[start].Data.MegaMission.Destination.As_Cell();
+	CellClass * cellptr = MirrorList[start].Data.MegaMission.Destination.As_Cell();
 	if (cellptr == NULL || cellptr == &InvalidCell) return;
 
 	Cell cell = cellptr->CellID;
@@ -1850,7 +1850,7 @@ void __fastcall FUN_0064CDA0(int start, int count)
 
 	DynamicVectorClass<ObjectClass *> movers;
 	for (int i = start; i < start + count; i++) {
-		TechnoClass * techno = MegaMissionList[i].Data.MegaMission.Whom.As_Techno();
+		TechnoClass * techno = MirrorList[i].Data.MegaMission.Whom.As_Techno();
 		if (techno != NULL && techno->Is_Foot() && ((FootClass *)techno)->CurrentTube < 0) {
 			movers.Add(techno);
 		}
@@ -1982,7 +1982,7 @@ void __fastcall Queue_Record(void)
 }
 
 extern unsigned int DAT_00AC51FC;
-void __fastcall FUN_00650A90(int frame);
+void __fastcall Fill_Sync_State(int frame);
 
 // FUNCTION: GAMEMD 0x0064DAB0
 void Compute_Game_CRC(void)
@@ -2030,7 +2030,7 @@ void Compute_Game_CRC(void)
 	}
 
 	Add_CRC(&DAT_00AC51FC, Scen->RandomNumber());
-	FUN_00650A90(Frame % 256);
+	Fill_Sync_State(Frame % 256);
 }
 
 // FUNCTION: GAMEMD 0x0064DE80
@@ -2763,7 +2763,7 @@ static void Queue_Playback(void)
 
 	if (Frame >= Session.TrapPrintCRC) {
 		if (DAT_00B04880) {
-			FUN_006516F0(Frame % 256, NULL);
+			Write_Sync_File(Frame % 256, NULL);
 		} else {
 			Print_CRCs(NULL);
 		}
@@ -2892,7 +2892,7 @@ namespace Game { extern bool EnableMPSyncDebug; }
 extern int DAT_00AFA26C;
 
 // FUNCTION: GAMEMD 0x00650A90
-void __fastcall FUN_00650A90(int index)
+void __fastcall Fill_Sync_State(int index)
 {
 	if (!Game::EnableMPSyncDebug) {
 		DAT_00AFA26C = Scen->RandomNumber();
@@ -3188,7 +3188,7 @@ void __fastcall FUN_00650A90(int index)
 }
 
 // FUNCTION: GAMEMD 0x006516F0
-void __fastcall FUN_006516F0(int slot, EventClass *ev)
+void __fastcall Write_Sync_File(int slot, EventClass *ev)
 {
 	SyncFrameLog *log = &DAT_00AC6660[slot];
 	FILE *fp;
@@ -3455,7 +3455,7 @@ bool __fastcall FUN_006521C0(EventClass event)
 }
 
 extern int DAT_00B04874;
-void __fastcall FUN_0072DDB0(void);
+void __fastcall Load_Interface_Art(void);
 
 static inline void Stop_Game(bool is_cancelled)
 {
@@ -3492,7 +3492,7 @@ void __fastcall FUN_00652230(EventClass *event)
 			WWMessageBox().Process(StringTable::LoadString("TXT_QUEUE_FULL", NULL, "D:\\ra2mdpost\\Queue.CPP", 0x22ae), StringTable::LoadString("TXT_OK", NULL, "D:\\ra2mdpost\\Queue.CPP", 0x22ae), NULL, NULL);
 			Session.Suspended--;
 			Stop_Game(false);
-			FUN_0072DDB0();
+			Load_Interface_Art();
 			Toggle_Display_Mode(false);
 		}
 	}
@@ -3781,7 +3781,7 @@ int __fastcall Add_Compressed_Events(void * buf, int bufsize, int frame_delay, i
 					}
 					DebugString("Compress: New megamission run - checking for previous repeat of %d units\n",
 								numunits);
-					FUN_0064B4D0(&numunits, &size, (EventClass::EventData::MegaMissionData *)whom,
+					Compress_Megamission_List(&numunits, &size, (EventClass::EventData::MegaMissionData *)whom,
 								 (xTargetClass *)units, true);
 					*unitsptr = numunits;
 					unitsptr = (unsigned char *)buf + size + 1;
@@ -3792,7 +3792,7 @@ int __fastcall Add_Compressed_Events(void * buf, int bufsize, int frame_delay, i
 			} else {
 				DebugString("Compress: Non-megamission event - checking for previous repeat of %d units\n",
 							numunits);
-				FUN_0064B4D0(&numunits, &size, (EventClass::EventData::MegaMissionData *)whom,
+				Compress_Megamission_List(&numunits, &size, (EventClass::EventData::MegaMissionData *)whom,
 							 (xTargetClass *)units, true);
 				*unitsptr = numunits;
 				unitsptr = 0;
@@ -3814,7 +3814,7 @@ int __fastcall Add_Compressed_Events(void * buf, int bufsize, int frame_delay, i
 			if (eventtype == 4 && missiondup) {
 				numunits--;
 				DebugString("Compress: Out of buffer space at %d units\n", numunits);
-				FUN_0064B4D0(&numunits, &size, (EventClass::EventData::MegaMissionData *)whom,
+				Compress_Megamission_List(&numunits, &size, (EventClass::EventData::MegaMissionData *)whom,
 							 (xTargetClass *)units, true);
 				*unitsptr = numunits;
 			}
@@ -3842,7 +3842,7 @@ int __fastcall Add_Compressed_Events(void * buf, int bufsize, int frame_delay, i
 				memcpy((char *)buf + size, &OutList.First().Data.MegaMission.Whom, datasize);
 				size += datasize;
 				if (OutList.Count != 1 && num != cap - 1) {
-					if (FUN_0064B4D0(&numunits, &size, (EventClass::EventData::MegaMissionData *)whom,
+					if (Compress_Megamission_List(&numunits, &size, (EventClass::EventData::MegaMissionData *)whom,
 									 (xTargetClass *)units, false)) {
 						DebugString("Compress: Found early repeat megamission - splitting after %d units\n",
 									numunits);
@@ -3851,7 +3851,7 @@ int __fastcall Add_Compressed_Events(void * buf, int bufsize, int frame_delay, i
 					}
 				} else {
 					DebugString("Compress: Ended megamission run at %d units - no more events\n", numunits);
-					FUN_0064B4D0(&numunits, &size, (EventClass::EventData::MegaMissionData *)whom,
+					Compress_Megamission_List(&numunits, &size, (EventClass::EventData::MegaMissionData *)whom,
 								 (xTargetClass *)units, true);
 					*unitsptr = numunits;
 				}
@@ -3966,7 +3966,7 @@ int __fastcall Extract_Compressed_Events(void * buf, int bufsize)
 					index = eventdata.Data.MegaMission.Slot + sender * 8;
 					DAT_00AFA468[index][0] = eventdata.Data.MegaMission.Whom;
 					units = 1;
-					DAT_00AC50FC[index] = units;
+					SavedUnitCounts[index] = units;
 					if (!eventdata.Frame || !eventdata.Type) {
 						DebugString("Frame %d:Empty megamission decoded\n", Frame);
 					}
@@ -3984,7 +3984,7 @@ int __fastcall Extract_Compressed_Events(void * buf, int bufsize)
 							eventdata.Data.MegaMission.Whom.ID = next.ID;
 							units++;
 							memcpy(dest++, &eventdata.Data.MegaMission.Whom, sizeof(xTargetClass));
-							DAT_00AC50FC[index] = units;
+							SavedUnitCounts[index] = units;
 							if (numunits == 1) {
 								datasize -= sizeof(eventdata.Type);
 								DebugString("Got new unit list for player %d with %d units in slot %d\n", sender, units, eventdata.Data.MegaMission.Slot);
@@ -3999,7 +3999,7 @@ int __fastcall Extract_Compressed_Events(void * buf, int bufsize)
 				} else if (numunits == 0) {
 					pos += (datasize + sizeof(eventdata.Type));
 					index = eventdata.Data.MegaMission.Slot + sender * 8;
-					numunits = DAT_00AC50FC[index];
+					numunits = SavedUnitCounts[index];
 					leftover -= (datasize + sizeof(eventdata.Type));
 					datasize = sizeof(eventdata.Data.MegaMission.Whom);
 					reused = 1;

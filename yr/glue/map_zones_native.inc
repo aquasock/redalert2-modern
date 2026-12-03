@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // ---------------------------------------------------------------------------------------------
-// NON-EXACT NATIVE DRAFTS (lane Y3): functions unmatched in the YR tree, the text TibSun's
+// NATIVE glue (lane Y3), appended to the map unit: MapClass::Place_Down and Pick_Up, which map.h
+// declares and the tree calls (aircraft.cpp, foot.cpp) but which have no function of their own in
+// gamemd.exe (none in data/manifest.csv, where every function is matched); the text TibSun's
 // (TibSun archive code/map.cpp; SPDX GPL-3.0-or-later, Copyright 2025 Electronic Arts Inc. and
 // OpenTS contributors, EA's GPL section 7 terms; THIRD_PARTY.md); native changes are marked
-// NATIVE. Behaviour code for the native build; never part of an exact build.
+// NATIVE. Never part of an exact build. (Lane P91 retired the drafts of Update_Cell_Zone, Is_Fogged
+// and the unused Cell_Threat: upstream e6d7bf2b defines the first two exactly, as it did
+// Is_Same_Cell_Zone at 5d9f1c00.)
 // ---------------------------------------------------------------------------------------------
 
 // TibSun map.cpp's file-level helpers the functions below use.
@@ -30,75 +34,6 @@ FacingType BridgeSideFacings[BRIDGE_COUNT] = {
 };
 
 // (MapClass::Is_Same_Cell_Zone, TibSun's text, retired by lane P90: matched upstream at 5d9f1c00.)
-
-void MapClass::Update_Cell_Zone(Cell const & cell)
-{
-	CellZoneStruct * cell_data = &CellZones[Get_Cell_Zone_Index(cell)];
-
-	/*
-	 * Calculate the offsets for accessing neighbors per facing in the flattened map array.
-	 */
-	int stride = Map.PlayRect.Width + Map.PlayRect.Height + 1;
-	int offsets[FACING_COUNT] = {
-		-(stride + 0),
-		-(stride - 1),
-		1,
-		stride + 1,
-		stride + 0,
-		stride - 1,
-		-1,
-		-(stride + 1),
-	};
-
-	/*
-	 * Don't assign a zone to cells outside the map.
-	 */
-	if (cell_data->Passability != PASSABLE_OUTSIDE) {
-
-		/*
-		 * Try to find a neighboring cell that's land passable (as a baseline).
-		 */
-		CellZoneStruct * land_neighbor = NULL;
-		bool has_land_neighbor = false;
-		for (FacingType i = FACING_FIRST; i < FACING_COUNT; i++) {
-			land_neighbor = &cell_data[offsets[i]];
-			if (land_neighbor->Passability == PASSABLE_LAND) {
-				has_land_neighbor = true;
-				break;
-			}
-		}
-
-		/*
-		 * If the cell neighbors another passable cell, we need to check the
-		 * topology is not too complicated.
-		 */
-		if (has_land_neighbor && land_neighbor != NULL) {
-			int transitions = 0;
-			int prev_zone = 0;
-
-			for (FacingType j = FACING_FIRST; j < FACING_COUNT; j++) {
-				CellZoneStruct * neighbor = &cell_data[offsets[j]];
-				if (Zones[MZONE_NORMAL][neighbor->ZoneID] != Zones[MZONE_NORMAL][prev_zone] && neighbor->Passability != PASSABLE_OUTSIDE) {
-					prev_zone = neighbor->ZoneID;
-					transitions++;
-				}
-			}
-
-			/*
-			 * If there are only a few transitions, join this cell to its passable neighbor's zone.
-			 */
-			if (transitions <= 3 && cell_data->Passability == PASSABLE_LAND) {
-				cell_data->ZoneID = land_neighbor->ZoneID;
-				return;
-			}
-		}
-
-		/*
-		 * If we've failed, recalculate the map's zones completely.
-		 */
-		Map.Zone_Reset();
-	}
-}
 
 void MapClass::Place_Down(Cell const & cell, ObjectClass * object)
 {
@@ -148,23 +83,3 @@ void MapClass::Pick_Up(Cell const & cell, ObjectClass * object)
 	}
 }
 
-int MapClass::Cell_Threat(Cell const & cell, HouseClass const & house)
-{
-	int threat = house.Regions[Map.Cell_Region(Map[cell].Fetch_CellID())].Threat_Value();
-
-#if NEVER
-	if (!threat && Map[cell].IsVisible) {
-		threat = 1;
-	}
-#endif
-	return(threat);
-}
-
-#define LB2_CELL(n) ((OverlayType)(204 + (n)))	// map.cpp's LB2: the second low-bridge family's overlays
-
-// NATIVE: YR's MapClass::Is_Fogged (0x005865E0, 5 bytes: `xor al, al; ret 4`) always answers false;
-// TibSun's fog test is not used.
-bool MapClass::Is_Fogged(Coord const &)
-{
-	return(false);
-}

@@ -29,8 +29,8 @@ recovered source, which adopted text from the projects below with attribution; e
 ## Vendored rebuild tree: `vendor/ra2-rebuild`
 
 `src`, `include`, `LICENSE.md` and `manifests/adopted.csv` of redalert2-decomp (its exact tree, at the repository
-root since its 2026-11-25 layout move; `rebuild/` before) at the commit in `vendor/ra2-rebuild/PIN` (local main
-commit `66bccbbfdd`), copied unchanged by `tools/update_rebuild.sh`; `symbols.tsv` is derived from its catalog
+root since its 2026-11-25 layout move; `rebuild/` before) at the commit in `vendor/ra2-rebuild/PIN` (main
+commit `9503879be2`, 2026-12-02, every code function exact; lane P91; hashes here are those after redalert2-decomp's history rewrite of 2026-12-03), copied unchanged by `tools/update_rebuild.sh`; `symbols.tsv` is derived from its catalog
 `manifests/catalog` (names and addresses). `tools/check_tree.py` fails when a vendored file differs from its PIN digest.
 
 Most of the rebuild's text is adopted whole-file from **mischa85/RedAlert2** (`github.com/mischa85/RedAlert2`;
@@ -64,11 +64,12 @@ linked here.
 ## Vendored Yuri's Revenge tree: `vendor/ra2-decomp` and `vendor/tibsun`
 
 The Yuri's Revenge port (`yr/`) builds from the tree the decompilation repository pinned for it (`yr/` of
-redalert2-decomp, here copied from its commit `c768a31a42` (ports lane P64, 2026-11-27; earlier `887b1a2e11`) by `tools/update_yr_vendor.sh`, unchanged; each folder's
+redalert2-decomp, here copied from its commit `a753f4febd` (ports lane P91, 2026-12-02; earlier `a500da135f` by P90, `c768a31a42` by P64) by `tools/update_yr_vendor.sh`, unchanged; each folder's
 `PIN` holds the upstream commit, the redalert2-decomp commit and the SHA-256 of every file, and `tools/check_tree.py`
 fails when a file differs):
 
-- `vendor/ra2-decomp`: **ra2-decomp** (gibbo101/ra2-decomp) at commit `ac45ee9ec1dc44ae2a9c54e37570c25de0fea994` (2026-11-27; earlier `8719494727`),
+- `vendor/ra2-decomp`: **ra2-decomp** (gibbo101/ra2-decomp) at commit `e6d7bf2bf5739863a9d14d08c6d606805f0934fc` (2026-12-02, "Match ListBoxHandler, the last unmatched
+  function": every function matched or reconstructed; earlier `5d9f1c00ea`, `cb43f59e09`, `ac45ee9ec1`, `8719494727`),
   copied whole (`src/` with its `src/ra2asm/` MASM text, `include/`, `data/`, `COPYING.md`, `LICENSE`, `README.md`). Game source GPL-3.0-or-later,
   Copyright 2026 ra2-decomp contributors, with Electronic Arts' section 7 terms on files that carry Electronic Arts or
   OpenTS material (`COPYING.md`); its `data/` (the function map, manifest and names the YR tools read) MIT (`LICENSE`).

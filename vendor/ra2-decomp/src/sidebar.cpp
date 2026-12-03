@@ -164,7 +164,7 @@ SidebarClass::SidebarClass(NoInitClass const & x) :
 }
 
 // FUNCTION: GAMEMD 0x006A4FF0
-void SidebarClass::Set_Cameo_Text(bool state)
+void SidebarClass::Toggle_Cameo_Text(bool state)
 {
 }
 
@@ -710,7 +710,7 @@ bool SidebarClass::FUN_006A6290(int control)
 }
 
 // FUNCTION: GAMEMD 0x006A6300
-bool SidebarClass::AddCameo(RTTIType type, int id)
+bool SidebarClass::Add(RTTIType type, int id)
 {
 	if (!Unsorted::ArmageddonMode) {
 		int previous = FUN_006ABD10();
@@ -1006,7 +1006,7 @@ void SidebarClass::Start_Tab_Flash(int tab)
 }
 
 // FUNCTION: GAMEMD 0x006A7760
-void SidebarClass::FUN_006A7760(int tab)
+void SidebarClass::Stop_Tab_Flash(int tab)
 {
 	TabButtons[tab].StopFlashing();
 }
@@ -2113,7 +2113,7 @@ bool SidebarClass::StripClass::Recalc(void)
 					Map.PendingObjectPtr = NULL;
 					Map.PendingObject = NULL;
 					Map.PendingHouse = HOUSE_NONE;
-					Map.SetActiveFoundation(NULL);
+					Map.Set_Cursor_Shape(NULL);
 				}
 			}
 			if (tech != NULL && PlayerPtr->Fetch_Factory(tech->Fetch_RTTI(), tech->Naval, 0)) {
@@ -2237,7 +2237,7 @@ int SidebarClass::StripClass::SelectClass::Action(
 						Map.PendingObjectPtr = 0;
 						Map.PendingObject = 0;
 						Map.PendingHouse = HOUSE_NONE;
-						Map.SetActiveFoundation(NULL);
+						Map.Set_Cursor_Shape(NULL);
 						Map.Repair_Mode_Control(0);
 						Map.Sell_Mode_Control(0);
 						Map.IsPowerMode = false;
@@ -2264,7 +2264,7 @@ int SidebarClass::StripClass::SelectClass::Action(
 					Map.PendingObjectPtr = 0;
 					Map.PendingObject = 0;
 					Map.PendingHouse = HOUSE_NONE;
-					Map.SetActiveFoundation(NULL);
+					Map.Set_Cursor_Shape(NULL);
 				}
 				if (!factory->Is_Building()) {
 					VocClass::PlayGlobal(
@@ -2912,12 +2912,7 @@ char const * SidebarClass::Help_Text(int id)
 		else if (tab == 3) text = StringTable::LoadString("Tip:Tab4", NULL, "D:\\ra2mdpost\\Sidebar.CPP", 0x13e1);
 		disabled = !FUN_004E1470(&TabButtons[tab]);
 	} else {
-		int side = Scen->PlayerSideIndex;
-		int reserved;
-		if (side == 0) reserved = 26;
-		else if (side == 1) reserved = 18;
-		else reserved = 18;
-		int rows = (SidebarRect.Y - DAT_00B0B4F8 - reserved + SidebarRect.Height - 7) / 50;
+		int rows = Max_Visible_Cameos();
 		if (id >= 1000 && id < 1000 + rows * 2) return (char const *)Column[ActiveTabIndex].Help_Text(id - 1000);
 	}
 	if (disabled) {

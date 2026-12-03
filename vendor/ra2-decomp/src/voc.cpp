@@ -472,7 +472,7 @@ void __fastcall FUN_00750F40(Coord const * coord, int mask)
 }
 
 // FUNCTION: GAMEMD 0x00750FA0
-void FUN_00750FA0(void)
+void Sound_Clear_Static(void)
 {
 	SoundNode * node = (SoundNode *)DAT_00B1D320.FUN_004073C0();
 	while (node != NULL) {
@@ -604,7 +604,7 @@ void Free_Vocs(void)
 	}
 
 	if (DAT_00B1D3A4 != NULL) {
-		FUN_00750FA0();
+		Sound_Clear_Static();
 		DAT_00B1D3A4->FUN_00407510();
 		DAT_00B1D3A4 = NULL;
 	}
@@ -625,7 +625,7 @@ int __fastcall VocClass::FindIndex(char const * name)
 }
 
 // FUNCTION: GAMEMD 0x00751520
-VocEntry * __fastcall FUN_00751520(char const * name)
+VocEntry * __fastcall VocClass_From_Name(char const * name)
 {
 	if (name != NULL && stricmp(name, "<none>") != 0) {
 		for (int i = 0; i < VocArray.Count(); i++) {
@@ -638,7 +638,7 @@ VocEntry * __fastcall FUN_00751520(char const * name)
 }
 
 // FUNCTION: GAMEMD 0x00751590
-char const * __fastcall FUN_00751590(int index)
+char const * __fastcall Voc_Name(int index)
 {
 	if (index < 0 || index >= VocArray.Count()) {
 		return "<none>";
@@ -704,9 +704,9 @@ HRESULT __fastcall Voc_Static_Save(IStream * stream)
 }
 
 // FUNCTION: GAMEMD 0x00751710
-HRESULT __fastcall FUN_00751710(IStream * stream)
+HRESULT __fastcall Static_Sounds_Load(IStream * stream)
 {
-	FUN_00750FA0();
+	Sound_Clear_Static();
 	FUN_00406E80();
 	int count;
 	HRESULT result = stream->Read(&count, sizeof(count), NULL);

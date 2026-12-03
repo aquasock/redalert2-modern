@@ -162,23 +162,23 @@ class BinkHandle
 		~BinkHandle(void);
 		bool Open(char const * name);
 		void Close(void);
-		bool FUN_00432E40(Surface * surface, int x, int y);
+		bool Draw_Frame(Surface * surface, int x, int y);
 		void Redraw_Frame(Surface * surface, int x, int y);
 		void Copy_Frame(Surface * surface, int x, int y, bool subtitle);
 		void Draw_Subtitle(Surface * surface);
 		void Erase_Subtitle(Surface * surface);
 		int Current_Time(void);
 		void Update_Focus(void);
-		void FUN_00432C30(bool pause);
+		void Pause(bool pause);
 		void FUN_00432C70(void);
 		bool FUN_00432C50(void);
 		bool Render_Frame(void);
 		void Check_Frame_Ready(void);
-		void FUN_00432AB0(int x, int y);
+		void Set_Position(int x, int y);
 		void Set_Subtitle_Callback(void (__fastcall * callback)(void *));
 		void FUN_00432BD0(int frame);
 		int Frame_Time(void);
-		void FUN_00433060(void);
+		void Redraw(void);
 
 		bool Flag;
 		BinkInfo * Bink;

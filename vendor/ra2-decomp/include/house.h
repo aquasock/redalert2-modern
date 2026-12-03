@@ -418,13 +418,13 @@ class HouseClass : public AbstractClass, public IHouse, public IPublicHouse, pub
 		static void Computer_Paranoid(void);
 		static HouseClass * FindByCountryIndex(int index);
 		static int FindIndexByName(char const * name);
-		bool FUN_0050C340(int node);
+		bool Add_Wall_Nodes(int node);
 		bool Is_Allowed_To_Ally(HouseClass * house) const;
 		void Super_Weapon_Handler(void);
 		int * Factory_Counter(RTTIType rtti, unsigned char naval);
 		int Factory_Count(RTTIType rtti) const;
 		void CalculateCostMultipliers(void);
-		double FUN_0050C050(TechnoTypeClass const * type) const;
+		double Speed_Multiplier(TechnoTypeClass const * type) const;
 		double FUN_0050C0A0(TechnoTypeClass const * type) const;
 		bool FUN_0050B370(TechnoTypeClass const * type);
 		void FUN_0050E010(UnitTypeClass * type);
@@ -610,7 +610,7 @@ class HouseClass : public AbstractClass, public IHouse, public IPublicHouse, pub
 		void Fire_PsyDom(SuperClass * super);
 		void Fire_GenMutator(SuperClass * super);
 		void FUN_00509EC0(SuperClass * super);
-		void FUN_0050A350(SuperClass * super);
+		void AI_Strike_Best_Building(SuperClass * super);
 		Cell PickIonCannonTarget(void);
 		Cell PickTargetByType(QuarryType quarry);
 
@@ -652,7 +652,7 @@ class HouseClass : public AbstractClass, public IHouse, public IPublicHouse, pub
 		float FUN_0050BEB0(TechnoTypeClass const * type) const;
 		bool FUN_0050B730(void) const;
 		bool FUN_0050B760(BuildingTypeClass const * type, Cell const & cell);
-		float FUN_0050C160(void) const;
+		float Income_Multiplier(void) const;
 
 		static void Read_All(CCINIClass const & ini);
 		void Read_INI(CCINIClass const & ini);
