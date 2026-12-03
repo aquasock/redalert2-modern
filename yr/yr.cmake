@@ -65,7 +65,9 @@ endif()
 file(GLOB ra2_yr_appends "${CMAKE_CURRENT_SOURCE_DIR}/yr/glue/*.inc")   # fixups.json "append" files
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${ra2_yr_appends}
   "${CMAKE_CURRENT_SOURCE_DIR}/yr/fixups.json" "${CMAKE_CURRENT_SOURCE_DIR}/yr/tools/yr_units.py"
-  "${CMAKE_CURRENT_SOURCE_DIR}/yr/tools/yr_sdk.py" "${CMAKE_CURRENT_SOURCE_DIR}/yr/data/member_aliases.tsv")
+  "${CMAKE_CURRENT_SOURCE_DIR}/yr/tools/yr_sdk.py" "${CMAKE_CURRENT_SOURCE_DIR}/yr/data/member_aliases.tsv"
+  # lane P101: the COFF copies (yr_coff.py, below) are made again when it or its helper changes
+  "${CMAKE_CURRENT_SOURCE_DIR}/yr/tools/yr_coff.py" "${CMAKE_CURRENT_SOURCE_DIR}/tools/coff_asm_labels.py")
 include("${RA2_NATIVE_YR_GEN}/units.cmake")
 file(GLOB ra2_yr_glue CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/yr/glue/*.cpp")
 set(ra2_yr_headers "SHELL:-idirafter ${RA2_NATIVE_YR_GEN}/mingw")
@@ -640,6 +642,26 @@ add_test(NAME yr-native-lan-pair-wine COMMAND "${Python3_EXECUTABLE}" -B "${CMAK
          --work "${CMAKE_CURRENT_BINARY_DIR}/yr-lan-pair-wine" --frames 3000
          --wine-prefix-b "${CMAKE_CURRENT_BINARY_DIR}/wine/yr-lan-pair" --wine "${RA2_NATIVE_WINE}")
 set_tests_properties(yr-native-lan-pair-wine PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1800 RUN_SERIAL TRUE)
+
+# ctests yr-native-campaign-won-wine-<mission> (lane P101; label yr-campaign-won-wine): the YR won
+# replays on the Windows build under Wine (RA2_NATIVE_YR_WINDOWS_EXE, as yr-native-lan-pair-wine; a fresh prefix each,
+# deleted after), the same pass as yr-native-campaign-won-<mission>. Seven of them parted on the PC in release 0.1.1
+# (yr_coff.py's member aliases, docs/yr-port-notes.md lane P101); skipped without the build or Wine.
+if(NOT WIN32)
+  foreach(yr_won IN LISTS yr_won_all)
+    string(REPLACE "|" ";" yr_won_parts "${yr_won}")
+    list(GET yr_won_parts 0 yr_won_name)
+    list(GET yr_won_parts 1 yr_won_side)
+    list(GET yr_won_parts 2 yr_won_mission)
+    add_test(NAME yr-native-campaign-won-wine-${yr_won_name} COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/ra2/tests/ra2_campaign.py"
+             --game yr --replay "${CMAKE_CURRENT_SOURCE_DIR}/yr/tests/campaign/${yr_won_name}.replay" --side ${yr_won_side}
+             --mission ${yr_won_mission} --binary "${RA2_NATIVE_YR_WINDOWS_EXE}" --data-dir "${RA2_NATIVE_YR_DATA_DIR}"
+             --seconds 2400 --work "${CMAKE_CURRENT_BINARY_DIR}/tests/yr-campaign-won-wine-${yr_won_name}"
+             --wine-prefix "${CMAKE_CURRENT_BINARY_DIR}/wine/yr-won-${yr_won_name}" --wine "${RA2_NATIVE_WINE}")
+    set_tests_properties(yr-native-campaign-won-wine-${yr_won_name} PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 2700
+                         LABELS yr-campaign-won-wine)
+  endforeach()
+endif()
 
 # One game (lane Y5, -DRA2_NATIVE_COMBINED=ON): yr/combined.cmake.
 include("${CMAKE_CURRENT_SOURCE_DIR}/yr/combined.cmake")

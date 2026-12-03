@@ -2887,3 +2887,57 @@ no crash, trap or assertion. The committed recordings drop the step server's log
 disabled); yr-native-planning-click, -planning, -skirmish-smoke, -choose-map, -tank-bunker; RA2 skirmish, save, original,
 combat, production, allied1, walls, planning-click, forcewin, won all01 and sov01; repo-hygiene, host-paths: 18 of 18.
 check_tree clean. Lane-hours: about 1.5. Calibration used: no.
+
+## Lane P101 (2026-12-03): the Windows build's YR super weapons (seven won replays parted on Windows only)
+
+**Finding** (the Codex workers, Windows 11, release 0.1.1): all 24 RA2 won replays won natively on Windows, but only
+Soviet 6 and 7 of the nine YR ones; the rest stopped at an input whose target could not be found (Allied 3's Lightning
+Storm control at tick 1,837, Soviet 2's `@^1036536` at 1,463, ...). The Mac wins all nine.
+
+**Reproduced on the Mac** with the Windows build under Wine (ra2_campaign.py with `--binary` a wrapper that runs
+`wine yr-native.exe`; Wine 11.18 in a scratch prefix): Soviet 2 failed exactly as on the PC. The 250-frame digests of
+both builds were equal through frame 1,500, so the state the digest covers had not parted; the unique-ID counter had
+(the new `uid` field of soak-digest): the Mac had allocated one more ID by frame 2 and another at frame 100, so every
+object made later carried a different ID and the recording's `@^<id>` clicks named the wrong object on Windows (the
+new `step: @^<id> ...` line says which; there an engineer still inside a transport). lldb on the Mac build
+(ScenarioClass::Get_Unique_ID with a backtrace) named the two extra IDs: BuildingClass::Animation_AI's super weapon
+anims of the enemy's Chronosphere (GACSPH): SUPER_FOUR (still charging) at frame 1 and SUPER_ONE when it ended. The
+new soak-super dump lines showed why on Windows: the Chronosphere's SuperClass was never granted (present 0, control 0).
+
+**Cause**: HouseClass::AISupers (and the build and sidebar checks, house.cpp) read `Unsorted::SWAllowed`, which in
+gamemd.exe is Session.Options.SWAllowed (0x00A8B263); yr/data/member_aliases.tsv makes it an alias of Session + 51.
+yr/tools/yr_coff.py, which spells the generated units' assembly for COFF, took one-literal blocks as well as the
+multi-literal ones it was written for, and its literal pass and coff_asm_labels.py's pass each dropped an underscore:
+`.globl __ZN8Unsorted9SWAllowedE\n__ZN8Unsorted9SWAllowedE = _Session + 51` became `.globl ZN8...` beside a *local*
+`_ZN8...`. The game's references found no definition, so yr_data.py gave the name storage of its own (gamemd.exe's
+initial byte, 0): on Windows super weapons that DisableableFromShell were never granted and their buildings never
+offered, in campaigns and skirmishes. The same happened to the four other C++ member aliases (GameModeOptionsClass::
+Instance = Session.Options.MPModeIndex, Game::PlayerColor = Session.PrefColor, Unsorted::MuteSWLaunches,
+Game::RecordingFlag) and to radar.cpp's two RadarStatics IsDrawn aliases (their target lost its underscore). The C-name
+aliases (DAT_...) came out right, which is why nothing failed to link. Red Alert 2 (the rebuild's units go through
+coff_asm_labels.py alone) is not affected: its COFF copies have no such name.
+
+**Fix** (yr/tools/yr_coff.py): the multi-literal pass takes blocks of two literals or more and reads each literal's
+`\n` as a line break; one-literal blocks are coff_asm_labels.py's alone (and are now recognised as needing a copy). A
+check fails the configure when a COFF copy exports a `.globl` it does not define or holds a C++ name not spelled `_Z...`
+(it names all seven in the 0.1.1 copies, none now). yr/yr.cmake reconfigures when yr_coff.py or coff_asm_labels.py
+changes, so existing Windows build folders pick the fix up. The Windows build now defines the five Session names as
+globals at Session + offset, and yr_data.py defines 1,581 globals, not 1,587. Vendored files untouched.
+
+**Diagnostics kept** (yr/glue): soak-digest's `uid` (the scenario's last unique ID); RA2_NATIVE_SOAK_DUMP also logs
+`soak-techno ... id<ID>` and `soak-super` (each super weapon building's charge, the float test Animation_AI makes, the
+SuperClass flags); an `@^<id>` the step server cannot click says whether the object exists and where.
+
+**Test** (ra2/tests/ra2_campaign.py `--wine-prefix <dir> [--wine <wine>]`): the Windows build under Wine in a fresh
+prefix, deleted after. ctests `yr-native-campaign-won-wine-<mission>` (label yr-campaign-won-wine; given
+RA2_NATIVE_YR_WINDOWS_EXE, as yr-native-lan-pair-wine; skipped without it or Wine). 0.1.1's yr-native.exe fails sov02
+under it ("no game over", 111 unresolved points); the fixed one wins.
+
+**Results** (lane-p101's Windows build under Wine 11.18 on the Mac, ra2_campaign.py --game yr): Allied 1 32,608,
+Allied 3 28,362, Allied 4 72,717, Allied 5 132,330, Soviet 1 66,933, Soviet 2 9,858, Soviet 3 50,790 and Soviet 6
+120,111: each won at its recorded tick, score screen and save points checked. The packaged RA2.exe --game=yr (the PC's
+form) won Soviet 2 at 9,858. Soviet 2's 39 digests (state, RNG, uid) equal the Mac build's to the win. Soviet 7
+stops under Wine with a null call (signal 11, pc 0) at scenario frame ~20,608 (the power plant placed at 150,151 after
+`look 150 151`), and 0.1.1's exe stops there the same way under Wine, though 0.1.1 won Soviet 7 natively on the PC;
+both builds' digests agree with the PC's through 20,500: a Wine-only stop, not this fix (left for the PC check). Mac
+(ctest -L yr-campaign-won): 9 of 9.
