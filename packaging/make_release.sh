@@ -76,7 +76,9 @@ src = open(sys.argv[1]).read()
 for n in ast.parse(src).body:
     if isinstance(n, ast.Assign) and n.targets[0].id in ('GAME_EXTENSIONS', 'GAME_NAMES'):
         print(' '.join(sorted(ast.literal_eval(n.value))), end=' ')
+print()
 " tools/check_tree.py)
+[[ ${#game_ext[@]} -gt 20 ]] || die "could not read the game file lists from tools/check_tree.py"
 no_game_data() {   # <folder> [<allowed relative path>...]: no file with a game extension or name
   local dir="$1"; shift
   local bad
