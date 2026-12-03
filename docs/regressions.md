@@ -67,6 +67,7 @@ N5-origload, N3-netcrash, N3-yrkbd, N21-abort, Y14-noise, N4-mirage, N12-mirage1
 | Abort Mission screen laid out wrong at render scale 2 (Zoom gestures) (C16-abort) | iPhone Duo, display/zoom/HD | scripted, passing | ra2-main-zoom-menu |
 | After Abort Mission the zoomed screen was shown whole: tactical part in the top-left corner, bottom half black (C16-abort2) | iPhone Duo, display/zoom/HD | scripted, passing | ra2-main-zoom-abort |
 | The Mac app did not lay the game out at the window's aspect (the iOS app did) (Y8-wide) | Mac, display/zoom/HD | scripted, passing | ra2-main-widescreen |
+| After Set Game Resolution the Options screen drew over the old mode's layout; only 4:3 modes listed (P99, 2026-12-03) | Mac, display/zoom/HD | scripted, passing | ra2-native-resolution |
 | Black bars around the 800x600 menus (the user's 'no black bars'; a request) (C12-fill) | iPhone Duo / all, display/zoom/HD | needs his check | enhancements_frames.py not run on the new port |
 | Crash when a vehicle took the veteran crate (Allied 'Hail to the Chief'): SIGSEGV in Audio_List_Remove... (N30-crate) | iPhone Duo, audio/movies | needs his check | the sacrifice event offset (N30): the new port's EventClass is typed (lane P8); no crate route |
 | Music never played in the menus or in game (the theme restarted every frame) (M20-music) | Mac, audio/movies | scripted, passing | ra2-native-audio |
