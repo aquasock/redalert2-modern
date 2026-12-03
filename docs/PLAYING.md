@@ -19,7 +19,7 @@ and dialogs at fixed places, and any other build would give wrong data.
 | Your copy | Status |
 | --- | --- |
 | **Steam**: *Command & Conquer: The Ultimate Collection* (Red Alert 2 and Yuri's Revenge) | supported |
-| **EA app** (formerly Origin): *The Ultimate Collection* | expected to work: it is the same package as Steam's, but no copy has been checked yet. If RA2 refuses it, please report it. |
+| **EA app** (formerly Origin): *The Ultimate Collection* | works: checked on a real install (Red Alert 2 1.006 signed game.exe and Yuri's Revenge 1.001 gamemd.exe, both read like the retail builds; the Windows build played both games there). |
 | **Retail CD**, English, patched to **1.006** (Yuri's Revenge: patched to **1.001**) | supported |
 | Retail CD, English, **not patched** (1.000 or 1.001) | refused until you install the official 1.006 patch (next section) |
 | *The First Decade* collection | not checked; probably refused |
@@ -30,7 +30,7 @@ Steam and the EA app install the game only on Windows. On a Mac or an iPhone you
 Windows PC (see sections 3 and 4). The usual install folders are:
 
 - Steam: `C:\Program Files (x86)\Steam\steamapps\common\Command & Conquer Red Alert II`
-- EA app: `C:\Program Files\EA Games\Command and Conquer Red Alert II`
+- EA app: `C:\Program Files\EA Games\Command and Conquer Red Alert II` (older Origin installs: `C:\Program Files (x86)\Origin Games\Command and Conquer Red Alert II`)
 - Retail CD: `C:\Westwood\RA2`, or the folder you chose at install
 
 The folder you give RA2 is the one that holds `ra2.mix` and `game.exe`. If you have Yuri's Revenge, it also holds
