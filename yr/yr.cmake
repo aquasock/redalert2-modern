@@ -579,16 +579,10 @@ if(NOT WIN32)
       set_tests_properties(yr-native-campaign-won-${yr_won_name} PROPERTIES DISABLED TRUE)
     endif()
   endforeach()
-  # ctest yr-native-campaign-crash-all05 (lane P55): lane P52's YR Allied 5 recording, which ended in a crash at tick ~96,300
-  # (a tank whose bunker had been sold died: BunkerLinkedItem named the deleted bunker), replayed on to tick 97,000: no
-  # fault (ra2_campaign.py --survive; about three minutes)
-  add_test(NAME yr-native-campaign-crash-all05 COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/ra2/tests/ra2_campaign.py"
-           --game yr --replay "${CMAKE_CURRENT_SOURCE_DIR}/yr/tests/campaign/all05-crash.replay" --side allied --mission 5
-           --survive 97000 --binary $<TARGET_FILE:yr-native> --data-dir "${RA2_NATIVE_YR_DATA_DIR}"
-           --work "${CMAKE_CURRENT_BINARY_DIR}/tests/yr-campaign-crash-all05")
-  set_tests_properties(yr-native-campaign-crash-all05 PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 1200
-                       LABELS yr-campaign-won)
-  set_tests_properties(yr-native-campaign-crash-all05 PROPERTIES DISABLED TRUE)  # re-record pending (lane P94)
+  # ctest yr-native-campaign-crash-all05 (lane P55, a survive replay of lane P52's Allied 5 crash: the sold tank bunker's
+  # tank) retired by lane P95: on the e6d7bf2b pin the recording parts at frame 640 and never reaches Yuri's bunker sale,
+  # and no new Allied 5 play is certain to; yr-native-tank-bunker covers the same path (a bunker sold with a tank inside,
+  # then the tank destroyed: BuildingClass's UnloadBunker and UnitClass::Take_Damage) directly.
 endif()
 
 # ctest mission-soak-yr-allied / -soviet (lane N25; label soak, not in the default gate; named outside yr-native so

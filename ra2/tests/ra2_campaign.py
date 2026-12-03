@@ -25,9 +25,10 @@ installed game.
 yr/glue/yr_stepserver.cpp; replays in yr/tests/campaign/), skipped without gamemd.exe in --data-dir. --soak <n> adds the
 mission soak's digests every n game frames to the log (RA2_NATIVE_SOAK: where two runs of a replay part).
 
---survive <tick> (lane P55; ctest yr-native-campaign-crash-all05): a recording that ended in a fault, not a win, replayed
-past it: a copy of the replay gets "<tick> order money" (a harness line in the log at that tick) and a quit just after it.
-Pass: the game reaches that tick with no fault, trap or assertion, and the mission was not lost; no win is expected.
+--survive <tick> (lane P55; its ctest yr-native-campaign-crash-all05 retired by lane P95): a recording that ended in a
+fault, not a win, replayed past it: a copy of the replay gets "<tick> order money" (a harness line in the log at that
+tick) and a quit just after it. Pass: the game reaches that tick with no fault, trap or assertion, and the mission was
+not lost; no win is expected.
 """
 import argparse
 import glob
