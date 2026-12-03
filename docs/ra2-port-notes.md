@@ -1417,3 +1417,40 @@ only 4:3 modes were listed.
   the fix it fails (4,823 of 18,557 tiles differ, margins lit). The log names the list ("ddraw: display modes ...").
 - Left: after a widescreen change while Options is open (a window resize there), the box still names the previous
   mode until Options is opened again.
+
+## Lane P100 (2026-12-03): the in-game menu and the loading screen at other screens; high-res modes everywhere
+
+User report (Mac, a widescreen window of about 2000x1256 points): the in-game menu's eagle backdrop sat in a fixed box
+at the top left, the sidebar column at the right edge, black between and below, the command bar's left piece stopping
+under the backdrop and its right end alone by the column; and the loading screen ignored the scale setting.
+- **Pause screen, cause.** The in-play dialogs' art is laid out for the screen by Layout_Sidebar_Art: the backdrop
+  (BKGDLG.SHP, 856x736 from 1024 wide up; BKGDMD at 800, BKGDSM at 640) at the top left at its own size, the column at
+  the right edge, the command bar's pieces from both ends. It fits 1024x768, 800x600 and 640x480 exactly; at any other
+  screen (every widescreen mode, and 1280x1024 in the original too) the pieces stand apart. The user's picture matches
+  a 1630x1024 mode (856/1630 of the window's width). Yuri's Revenge does the same at its play size (checked at 1366x768).
+- **Fix.** Around Special_Dialog's loop (RA2, ra2/glue/zoom_native.inc RB_Dialog_Screen) and Ingame_Menu_Dialog's (YR,
+  yr/glue/yr_map_zoom.cpp Yr_Dialog_Screen; before only at render scale 2), on a screen other than those three the
+  dialogs are laid out at the largest of them the screen holds, at the top left (VideoModeWidth/Height, the interface
+  and sidebar art laid out again, as lane C16 does for the render scale), and the host shows that box centred
+  (enhancements.cpp ra2_enh_set_dialog_box; host.cpp update_layout and update_layout_scaled): at the picture's scale,
+  as the menus' 800x600 panel, or as large as the window holds with Menu fill's Scale to fit; Blurred backdrop draws
+  its bands around it. Only the box is shown; clicks map through it (Save, Back and Resume Mission clicked through the
+  window, RA2 and YR). 640x480, 800x600 and 1024x768 keep the original's layout, and so does a screen whose backdrop still
+  reaches the column and the command bar (the iPhone Duo's 976x720 at render scale 2: the backdrop under the column's edge).
+- **Loading screen, cause and fix.** "The scale setting" is Menu fill's Scale to fit (the user's picture implies Game
+  interface size 1x and render scale 1; Scale to fit is the setting that scales the menus): the host scaled only while a
+  menu dialog was shown, and LoadProgressManager's 800x600 picture centred on the screen is not a dialog, so it stayed
+  at the picture's scale. A scenario's start or a load now marks the loading screen until the first game frame
+  (ra2_enh_loading, from RB_Map_Zoom_Leave/Load and YR's Yr_Map_Zoom_Leave/Load), and the host shows it as the menus
+  (host.cpp menu_like: the fit, the bands). YR draws its loading screen in its 800x600 shell mode, which already filled.
+- **High-res modes (codex1's Windows check of 0.1.1).** Options listed only the three 4:3 modes on Windows (and the Mac
+  with widescreen off), though the driver offered 12: the game lists the others only with [Video] AllowHiResModes. The
+  port now sets it for the session after the settings are read (fixups rows in both games' options.cpp); Save_Settings
+  never writes the key, so the player's INI is untouched.
+- **Also.** The Mac widescreen asked ra2_enh_sidebar_height for every listed mode at each shell idle step (lane P99),
+  logging a line per mode per step (some 300,000 lines in a minute of menus) and leaving the noted height at the last
+  mode's; it now asks ra2_enh_sidebar_rows_for, which notes and logs nothing.
+- **Checks.** ctest ra2-native-pause-screen (ra2-quick) and yr-native-pause-screen (tests/pause_screen.py): the box
+  at 1366x768 centred, its backdrop, column frame and command bar lit, nothing outside it; at 1920x1080 with Scale to
+  fit and interface 2x the loading screen and the box fill the window's height; 1024x768 has no box. ra2-native-
+  resolution's fixed run has no AllowHiResModes in its INI now.

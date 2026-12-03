@@ -269,6 +269,12 @@ add_test(NAME yr-native-window-resize COMMAND "${Python3_EXECUTABLE}" -B "${CMAK
          --game yr --binary $<TARGET_FILE:yr-native> --data-dir "${RA2_NATIVE_YR_DATA_DIR}"
          --work "${CMAKE_CURRENT_BINARY_DIR}/yr-window-resize")
 set_tests_properties(yr-native-window-resize PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 400 RUN_SERIAL TRUE)
+# ctest yr-native-pause-screen (lane P100, user report 2026-12-03): the in-game menu at a 1366x768 play size, its dialogs
+# laid out in a 1024x768 box shown centred (yr/glue/yr_map_zoom.cpp Yr_Dialog_Screen); 1024x768 keeps the original's.
+add_test(NAME yr-native-pause-screen COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/pause_screen.py"
+         --game yr --binary $<TARGET_FILE:yr-native> --data-dir "${RA2_NATIVE_YR_DATA_DIR}"
+         --work "${CMAKE_CURRENT_BINARY_DIR}/yr-pause-screen")
+set_tests_properties(yr-native-pause-screen PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 400 RUN_SERIAL TRUE)
 
 # ctest yr-native-skirmish-score (lane Y4): a lost skirmish (the MCV deployed, the construction yard
 # sold in a short game), the Skirmish Score screen, Continue and Back to the main menu

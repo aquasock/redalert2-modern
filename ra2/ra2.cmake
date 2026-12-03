@@ -300,6 +300,12 @@ add_test(NAME ra2-native-resolution COMMAND "${RB_PYTHON3}" -B "${RB_ROOT}/tests
          --binary $<TARGET_FILE:ra2-native> --data-dir "${RB_DATA_DIR}" --game-exe "${RB_GAME_EXE}"
          --work "${CMAKE_CURRENT_BINARY_DIR}/tests/resolution")
 set_tests_properties(ra2-native-resolution PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 600 LABELS ra2-quick)
+# Lane P100 (user report 2026-12-03): the in-game menu at 1366x768 and 1920x1080 (its dialogs in a 1024x768 box, centred)
+# and the loading screen with Menu fill's Scale to fit (scaled as the menus are); 1024x768 keeps the original's layout.
+add_test(NAME ra2-native-pause-screen COMMAND "${RB_PYTHON3}" -B "${RB_ROOT}/tests/pause_screen.py" --game ra2
+         --binary $<TARGET_FILE:ra2-native> --data-dir "${RB_DATA_DIR}" --game-exe "${RB_GAME_EXE}"
+         --work "${CMAKE_CURRENT_BINARY_DIR}/tests/pause-screen")
+set_tests_properties(ra2-native-pause-screen PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 600 LABELS ra2-quick)
 # Lane P6: the campaign route over the user's two later Allied saves (ALL02S, ALL03U), each played on to its scripted
 # triggers (label ra2-campaign, about 2 to 3 minutes each).
 foreach(rb_save ALL02S.sav ALL03U.sav)

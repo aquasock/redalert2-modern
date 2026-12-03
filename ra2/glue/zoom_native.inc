@@ -24,6 +24,8 @@ extern "C" void ra2_enh_map_show(double, double, double, double);
 extern "C" int ra2_enh_zoom_gestures(void);
 extern "C" void ra2_enh_set_render_scale(int);
 extern "C" void ra2_enh_set_dialog_screen(int);
+extern "C" void ra2_enh_set_dialog_box(int, int);
+extern "C" void ra2_enh_loading(void);
 extern "C" int ra2_enh_sidebar_height(int screen_height);
 bool Allocate_Surfaces(const Rect & hidden_rect, const Rect & composite_rect, const Rect & tile_rect, const Rect & sidebar_rect, bool hidden_first);   // init.h
 extern bool InterfaceArtLoaded;                                  // txtlabel2.cpp, RA2 0x00AC119C
@@ -199,6 +201,7 @@ void RB_Tooltip_Zoom(bool map_side, int * x, int * y, int width, int height)
 void RB_Map_Zoom_Load(void)
 {
 	ra2_enh_in_play(0);
+	ra2_enh_loading();
 	game_zoom = ra2_enh_map_zoom() * render_scale;
 	RB_Hd_Vehicles_Start();
 }
@@ -232,6 +235,7 @@ void RB_Map_Zoom_Leave(void)
 {
 	view_asked = false;
 	ra2_enh_in_play(0);
+	ra2_enh_loading();
 	RB_Sidebar_New_Game();
 }
 
@@ -304,6 +308,33 @@ int RB_Command_Bar_Right(int width, int column_x)
 }
 
 // The in-play dialogs at the window's size (Special_Dialog around its dialog loop).
+//
+// And in a box (lane P100, user report 2026-12-03 from the Mac: the in-game menu at a widescreen mode drew its backdrop
+// at the screen's top left at its own size and the sidebar column at the right edge, black between them and below, the
+// command bar's left piece stopping under the backdrop and its right end alone by the column). The in-play dialogs'
+// art fits three screens exactly (Layout_Sidebar_Art: the backdrop BKGDLG.SHP 856x736 at 1024 wide and up, BKGDMD at
+// 800, BKGDSM at 640, at the top left; the column at the right edge; the command bar's pieces from both ends), so on
+// a larger screen (a widescreen mode, 1280x1024) the dialogs are laid out at the largest of 1024x768, 800x600 and
+// 640x480 the screen holds, at its top left, and the host shows that box centred, as the menus' 800x600 panel is shown
+// (host.cpp update_layout: at the picture's scale, or as large as the window holds with Menu fill's Scale to fit).
+// Only where the pieces would stand apart: the backdrop narrower than the map column or shorter than the rows above the
+// command bar (a screen such as the iPhone Duo's 976x720 lays the backdrop under the column's edge and keeps it whole).
+static void dialog_box(int w, int h, int * bw, int * bh)
+{
+	static const int sizes[3][2] = {{1024, 768}, {800, 600}, {640, 480}};
+	*bw = w;
+	*bh = h;
+	int back_w = w == 640 ? 640 - 168 : w == 800 ? 800 - 168 : 1024 - 168;    // BKGDSM, BKGDMD, BKGDLG
+	int back_h = w == 640 ? 480 - 32 : w == 800 ? 600 - 32 : 768 - 32;
+	if (w - 168 <= back_w && h - 32 <= back_h) return;
+	for (int i = 0; i < 3; ++i) {
+		if (w >= sizes[i][0] && h >= sizes[i][1]) {
+			*bw = sizes[i][0];
+			*bh = sizes[i][1];
+			return;
+		}
+	}
+}
 static void relayout_art(int width, int height, int sidebar_height)
 {
 	if (InterfaceArtLoaded) Relayout_Interface_Art(width, height);
@@ -320,20 +351,29 @@ void RB_Dialog_Screen(bool on)
 		saved_w = VideoModeWidth;
 		saved_h = VideoModeHeight;
 		scaled = render_scale > 1;
-		if (!scaled && RB_Sidebar_Height(saved_h) == saved_h) return;
-		set = true;
+		int w = saved_w, h = saved_h;
 		if (scaled) {
-			VideoModeWidth = (saved_w - 168) / render_scale + 168;
-			VideoModeHeight = (saved_h - 32) / render_scale + 32;
+			w = (saved_w - 168) / render_scale + 168;
+			h = (saved_h - 32) / render_scale + 32;
 		}
+		int bw = w, bh = h;
+		dialog_box(w, h, &bw, &bh);
+		bool boxed = bw != w || bh != h;
+		if (!scaled && !boxed && RB_Sidebar_Height(saved_h) == saved_h) return;
+		set = true;
+		VideoModeWidth = bw;
+		VideoModeHeight = bh;
 		relayout_art(VideoModeWidth, VideoModeHeight, VideoModeHeight);
 		if (scaled) ra2_enh_set_dialog_screen(1);
-		fprintf(stderr, "zoom: in-play dialogs at %dx%d (the screen %dx%d)\n", VideoModeWidth, VideoModeHeight, saved_w, saved_h);
+		if (boxed) ra2_enh_set_dialog_box(bw, bh);
+		fprintf(stderr, "zoom: in-play dialogs at %dx%d%s (the screen %dx%d)\n", VideoModeWidth, VideoModeHeight,
+			boxed ? " in a box" : "", saved_w, saved_h);
 	} else if (!on && set) {
 		VideoModeWidth = saved_w;
 		VideoModeHeight = saved_h;
 		set = false;
 		relayout_art(saved_w, saved_h, RB_Sidebar_Height(saved_h));
 		if (scaled) ra2_enh_set_dialog_screen(0);
+		ra2_enh_set_dialog_box(0, 0);
 	}
 }

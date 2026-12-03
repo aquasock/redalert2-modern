@@ -2218,6 +2218,12 @@
    "regex": true,
    "new": "obj->Speed = (char)(int)(\\1->Speed * 256.0); /* native: the original's _ftol int, then the low byte (lane P54) */",
    "why": "Lane P54 (the float-cast-overflow audit; clang -Wfloat-conversion over the compiled units, not reached by a replay: ExtraSyncInfo only): Fill_Sync_State (0x0062CF40) stores each infantry's, unit's and aircraft's Speed (a double, 0 to 1) times 256 into the sync log's char Speed (+0x67). At a half speed and above the product is outside char's range, so clang's direct double-to-char conversion is undefined. The original loads the speed, multiplies by 256.0 (fmul qword [0x0079A700]), calls _ftol (0x0077F110) and stores al (0x0062D26C, 0x0062D45C, 0x0062D6AF): the int's low byte. The product never leaves int's range, and clang's int-to-char conversion keeps the low byte, so the row gives the original's byte (1.0 is 0, 0.5 is -128)."
+  },
+  {
+   "file": "src/options.cpp",
+   "old": "\tAllowHiResModes = ConfigINI.Get_Bool(\"Video\", \"AllowHiResModes\", AllowHiResModes);\n",
+   "new": "\tAllowHiResModes = ConfigINI.Get_Bool(\"Video\", \"AllowHiResModes\", AllowHiResModes);\n\tAllowHiResModes = true;   /* native (P100): every mode the port lists, for the session */\n",
+   "why": "Native addition (lane P100, codex1's real-PC check of 0.1.1, 2026-12-03; not original behaviour): the Options dialog's Set Game Resolution lists modes wider than 1024 or taller than 768 only with [Video] AllowHiResModes (Main_Options_Dialog_Proc's mode list, as the original). On Windows (and the Mac with widescreen off) the port's driver offers 12 modes (lane P99: the usual 16:9 and 16:10 ones) but only 640x480, 800x600 and 1024x768 reached the list unless the player's INI set the key. Set for the session after the settings are read, on every platform; Save_Settings never writes the key, so the player's INI is untouched."
   }
  ]
 }
