@@ -2818,3 +2818,28 @@ They need re-recording on this pin (seven won replays and crash-all05); not re-r
 **Checks**: yr-native-planning-click and -planning, YR skirmish-smoke, save, choose-map; RA2 skirmish, save, original,
 combat, production, allied1, walls, planning-click, forcewin, won all01 and sov01; repo-hygiene, host-paths: 18 of 18.
 check_tree clean.
+
+## Lane P96 (2026-12-03): the chrono screen effect (Allied 1's time warp) with Map zoom and Zoom gestures
+
+**Report** (the user, Duo, 2026-12-03): after Allied 1's first objective the time warp's "swirl appeared in the bottom
+right". The effect is the trigger action "set chrono screen effect" (TAction_SET_CHRONO_SCREEN_EFFECT 0x006E2F90 ->
+FUN_0053B460, the LetsDoTheTimeWarpOut/InAgain sounds): FUN_0053B560 each frame swirls the snapshot of the compositing
+surface into it (FUN_0053BBA0, FUN_0053C0A0 for 565), whitens to white, renders again and swirls back. Yuri's Revenge
+only (Red Alert 2 has no such action); the IonBlast ripple (Psychic Dominator, the ion cannon action) is a separate path,
+drawn about its own cell and correct at every zoom (checked in a skirmish).
+**Cause.** The swirl is about the compositing surface's centre (width / 2, (height - command bar) / 2) out to its
+corners. The surface is the map column (tactical width x screen height), so at 1x the swirl is centred on the map
+(measured: about 316,284 at 800x600). With Map zoom the view is a smaller rectangle at the surface's top left, and with
+Zoom gestures (render scale 2, the iPhone's default) the surface is twice the window's map column: the centre lay at the
+shown part's bottom right corner (632,568 in the window) and most of the swirl off the picture.
+**Fix** (yr/fixups.json, five rows in ion.cpp; glue/yr_map_zoom.cpp Yr_Chrono_Swirl_Area, _Centre, _Radius2): while the
+view is zoomed or the render scale is above 1 the swirl is made over the view (TacticalRect, clipped to the surfaces),
+about the shown part's centre and out to the original's radius divided by the zoom (logged once per change as `zoom:
+chrono swirl about ...`); sources are clamped to the view (the rest of the surface is never shown and is stale).
+Unzoomed without a render scale the rows answer the original's own expressions (float(width / 2), the corner radius).
+**Test** yr-native-chrono-swirl (yr/tests/yr_chrono_swirl.py; harness `timewarp <frames>` and `super <name> home [dx
+dy]`, glue/yr_harness.cpp): four skirmish runs (defaults; Zoom gestures; Map zoom 2x; Zoom gestures + interface 1.5x
++ a pinch to 1.3x), the swirl's frames predicted from the frame before with the original's formula: the error about the
+map's centre must be under 20 and under 0.6 of that about the bottom right corner. With the fix 11.4/32.5, 10.4/24.7,
+13.3/27.1, 11.0/29.5; without it (the glue bypassed) the three scaled runs fail (35.0/12.1, 34.3/13.3, 41.2/25.0) and
+1x passes.

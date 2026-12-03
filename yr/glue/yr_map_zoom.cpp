@@ -33,6 +33,8 @@
 #include "gscreen.h"
 #include "goptions.h"
 #include <stdio.h>
+#include <string.h>
+#include <math.h>
 
 extern bool IgnoreInput;                         // the player's input ignored (globals.h; gamemd.exe 0x00A8ED9C)
 extern int Frame;                                 // the game frame (globals.h)
@@ -449,4 +451,68 @@ void Yr_Dialog_Screen(bool on)
         ra2_enh_set_dialog_screen(0);
         fprintf(stderr, "zoom: in-play dialogs end\n");
     }
+}
+
+// The chrono screen effect (TActionClass::TAction_SET_CHRONO_SCREEN_EFFECT 0x006E2F90, the "time warp" a mission's
+// trigger plays: Allied 1's time machine after its first objective; lane P96, the user's Duo report 2026-12-03 "the
+// swirl appeared in the bottom right"). FUN_0053BBA0 swirls the whole compositing surface, less the command bar's
+// rows, about the surface's centre (width / 2, height / 2), out to the radius of its corners. The compositing surface
+// is the map column (the tactical rectangle's width, the screen's height), so in the original the swirl is centred on
+// the map. With the zoom or the render scale the surface is larger than what the host shows (the view at its top
+// left, the part shown of it over the window's map area) and that centre lay at or past the shown part's bottom
+// right, the rest of the swirl off the picture. Native fixups (yr/fixups.json, ion.cpp) ask here instead: the swirl is
+// made over the view (TacticalRect: what lies outside it is never shown, and it holds the current picture where the
+// rest of the surface is stale), about the shown part's point and out to the radius that the original's centre and
+// corners stand for (the tactical rectangle's, divided by the zoom). Unzoomed without a render scale every answer is
+// the original's.
+namespace {
+bool swirl_on = false;          // this frame's swirl is laid out here (else the original's)
+float swirl_cx = 0, swirl_cy = 0, swirl_r2 = 0;   // its centre (from the view's top left) and radius squared
+}
+void Yr_Chrono_Swirl_Area(unsigned short **dest, unsigned short const **source, int *width, int *height, int *dest_pad,
+                          int source_stride)
+{
+    swirl_on = false;
+    if (*dest == NULL || *source == NULL) return;
+    if (!zoomed && render_scale == 1) return;
+    Rect full = Get_Title_Screen_Area();
+    Rect view = TacticalRect;
+    if (full.Width <= 0 || full.Height <= 0 || view.Width <= 0 || view.Height <= 0 || show_w <= 0 || show_h <= 0) return;
+    // The view inside the surfaces' rows the original swirls (the two surfaces are the compositing surface's size).
+    int x0 = view.X < 0 ? 0 : view.X, y0 = view.Y < 0 ? 0 : view.Y;
+    int x1 = view.X + view.Width, y1 = view.Y + view.Height;
+    if (x1 > *width) x1 = *width;
+    if (y1 > *height) y1 = *height;
+    if (x1 <= x0 || y1 <= y0) return;
+    // The original's centre and corner (the map column above the command bar) in tactical-rectangle pixels, and in the
+    // view's at the zoom.
+    double half_w = (full.X + full.Width) / 2.0, half_h = (full.Y + full.Height) / 2.0;
+    double k = show_w / full.Width;   // view pixels to a tactical-rectangle pixel (1 / the zoom)
+    double cx = view.X + show_ox + (half_w - full.X) * k, cy = view.Y + show_oy + (half_h - full.Y) * k;
+    int dest_stride = *dest_pad + *width;
+    *dest += y0 * dest_stride + x0;
+    *source += y0 * source_stride + x0;
+    *dest_pad = dest_stride - (x1 - x0);
+    *width = x1 - x0;
+    *height = y1 - y0;
+    swirl_cx = (float)(cx - x0);
+    swirl_cy = (float)(cy - y0);
+    swirl_r2 = (float)((half_w * half_w + half_h * half_h) * k * k);
+    swirl_on = true;
+    static int last[4] = {-1, -1, -1, -1};
+    int now[4] = {(int)cx, (int)cy, (int)sqrt(swirl_r2), x1 - x0};
+    if (memcmp(now, last, sizeof now)) {
+        memcpy(last, now, sizeof now);
+        fprintf(stderr, "zoom: chrono swirl about %d,%d radius %d over the view %d,%d %dx%d (shown %.1f,%.1f %.1fx%.1f)\n", now[0], now[1],
+                now[2], x0, y0, x1 - x0, y1 - y0, view.X + show_ox, view.Y + show_oy, show_w, show_h);
+    }
+}
+float Yr_Chrono_Swirl_Centre(int axis, int size)
+{
+    if (swirl_on) return axis ? swirl_cy : swirl_cx;
+    return float(size / 2);
+}
+float Yr_Chrono_Swirl_Radius2(float original)
+{
+    return swirl_on ? swirl_r2 : original;
 }

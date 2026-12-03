@@ -321,6 +321,15 @@ add_test(NAME yr-native-map-zoom COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CUR
          --work "${CMAKE_CURRENT_BINARY_DIR}/yr-map-zoom")
 set_tests_properties(yr-native-map-zoom PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 400)
 
+# ctest yr-native-chrono-swirl (lane P96): the chrono screen effect (Allied 1's time warp, the trigger action "set chrono
+# screen effect") swirls the map about its centre with Map zoom, Zoom gestures (render scale 2) and Game interface size,
+# as the original at 1x (the user's Duo report 2026-12-03: the swirl at the bottom right; glue/yr_map_zoom.cpp
+# Yr_Chrono_Swirl_Area)
+add_test(NAME yr-native-chrono-swirl COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/yr/tests/yr_chrono_swirl.py"
+         --binary $<TARGET_FILE:yr-native> --data-dir "${RA2_NATIVE_YR_DATA_DIR}"
+         --work "${CMAKE_CURRENT_BINARY_DIR}/yr-chrono-swirl")
+set_tests_properties(yr-native-chrono-swirl PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+
 # ctest yr-native-zoom-abort (lane N21): Abort Mission with Game interface size 1.5x and Zoom gestures on (render
 # scale 2): no picture after the in-game menu shows the game's screen whole (the zoomed map in its top left corner,
 # the user's Duo report); Main_Loop's end clears it (glue/yr_app_hooks.cpp, glue/yr_map_zoom.cpp Yr_Map_Zoom_End)

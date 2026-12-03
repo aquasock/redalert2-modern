@@ -1841,6 +1841,36 @@
    "old": "\tFUN_0064DAB0();\n\tDAT_00B04474[Frame & 255] = DAT_00AC51FC;\n",
    "new": "\tFUN_0064DAB0();\n\tDAT_00B04474[Frame & 255] = DAT_00AC51FC;\n\tYr_Native_Log_Frame_CRC(Frame, DAT_00AC51FC);   // NATIVE: RA2_NATIVE_CRC_LOG (glue/queue_native.inc)\n",
    "why": "Native diagnostic only (lane YW2, LAN tests), carried by lane P64 to upstream's matched Queue_AI_Multiplayer (0x006475F0; the port's draft logged it before): with RA2_NATIVE_CRC_LOG set each network frame's game CRC goes to the log, so two games' logs compare frame by frame. The game state is untouched."
+  },
+  {
+   "file": "src/ion.cpp",
+   "old": "void __fastcall FUN_0053C0A0(unsigned short * dest, unsigned short const * source,\n\tunsigned short alpha, int width, int height, int dest_pad, int source_stride);\n",
+   "new": "void __fastcall FUN_0053C0A0(unsigned short * dest, unsigned short const * source,\n\tunsigned short alpha, int width, int height, int dest_pad, int source_stride);\nvoid Yr_Chrono_Swirl_Area(unsigned short ** dest, unsigned short const ** source, int * width, int * height, int * dest_pad, int source_stride);   // NATIVE (lane P96): glue/yr_map_zoom.cpp\nfloat Yr_Chrono_Swirl_Centre(int axis, int size);\nfloat Yr_Chrono_Swirl_Radius2(float original);\n",
+   "why": "Native addition (lane P96, Map zoom, Zoom gestures and Game interface size; not original behaviour): the chrono screen effect (TAction_SET_CHRONO_SCREEN_EFFECT 0x006E2F90, the time warp Allied 1's trigger plays after its first objective) swirls the compositing surface about its centre (FUN_0053BBA0 0x0053BBA0, FUN_0053C0A0 0x0053C0A0). With the zoom or the render scale the surface is larger than what the host shows (the view at its top left), so the swirl's centre lay at the shown part's bottom right (the user's Duo report, 2026-12-03). The declarations for the rows below."
+  },
+  {
+   "file": "src/ion.cpp",
+   "old": "\tunsigned short const * source = (unsigned short const *)DAT_00A9FA9C_Surface->Lock(Point2D(0, 0));\n",
+   "new": "\tunsigned short const * source = (unsigned short const *)DAT_00A9FA9C_Surface->Lock(Point2D(0, 0));\n\tYr_Chrono_Swirl_Area(&dest, &source, &width, &height, &dest_pad, source_stride);   /* NATIVE (lane P96) */\n",
+   "why": "Native addition (lane P96, Map zoom, Zoom gestures and Game interface size; not original behaviour): the chrono screen effect (TAction_SET_CHRONO_SCREEN_EFFECT 0x006E2F90, the time warp Allied 1's trigger plays after its first objective) swirls the compositing surface about its centre (FUN_0053BBA0 0x0053BBA0, FUN_0053C0A0 0x0053C0A0). With the zoom or the render scale the surface is larger than what the host shows (the view at its top left), so the swirl's centre lay at the shown part's bottom right (the user's Duo report, 2026-12-03). Yr_Chrono_Swirl_Area (glue/yr_map_zoom.cpp) makes the swirl over the view (TacticalRect: the rest of the surface is never shown) about the shown part's centre, out to the radius of the original's (the tactical rectangle's half diagonal) divided by the zoom; unzoomed without a render scale it changes nothing (the original's whole surface)."
+  },
+  {
+   "file": "src/ion.cpp",
+   "old": "float center_x = float(width / 2);",
+   "new": "float center_x = Yr_Chrono_Swirl_Centre(0, width);   /* NATIVE (lane P96) */",
+   "why": "Native addition (lane P96, Map zoom, Zoom gestures and Game interface size; not original behaviour): the chrono screen effect (TAction_SET_CHRONO_SCREEN_EFFECT 0x006E2F90, the time warp Allied 1's trigger plays after its first objective) swirls the compositing surface about its centre (FUN_0053BBA0 0x0053BBA0, FUN_0053C0A0 0x0053C0A0). With the zoom or the render scale the surface is larger than what the host shows (the view at its top left), so the swirl's centre lay at the shown part's bottom right (the user's Duo report, 2026-12-03). The swirl's centre across (all three loops): float(width / 2) as the original unless Yr_Chrono_Swirl_Area laid the swirl out."
+  },
+  {
+   "file": "src/ion.cpp",
+   "old": "float center_y = float(height / 2);",
+   "new": "float center_y = Yr_Chrono_Swirl_Centre(1, height);   /* NATIVE (lane P96) */",
+   "why": "Native addition (lane P96, Map zoom, Zoom gestures and Game interface size; not original behaviour): the chrono screen effect (TAction_SET_CHRONO_SCREEN_EFFECT 0x006E2F90, the time warp Allied 1's trigger plays after its first objective) swirls the compositing surface about its centre (FUN_0053BBA0 0x0053BBA0, FUN_0053C0A0 0x0053C0A0). With the zoom or the render scale the surface is larger than what the host shows (the view at its top left), so the swirl's centre lay at the shown part's bottom right (the user's Duo report, 2026-12-03). The swirl's centre down (all three loops): float(height / 2) as the original unless Yr_Chrono_Swirl_Area laid the swirl out."
+  },
+  {
+   "file": "src/ion.cpp",
+   "old": "float radius_squared = center_x * center_x + center_y * center_y;",
+   "new": "float radius_squared = Yr_Chrono_Swirl_Radius2(center_x * center_x + center_y * center_y);   /* NATIVE (lane P96) */",
+   "why": "Native addition (lane P96, Map zoom, Zoom gestures and Game interface size; not original behaviour): the chrono screen effect (TAction_SET_CHRONO_SCREEN_EFFECT 0x006E2F90, the time warp Allied 1's trigger plays after its first objective) swirls the compositing surface about its centre (FUN_0053BBA0 0x0053BBA0, FUN_0053C0A0 0x0053C0A0). With the zoom or the render scale the surface is larger than what the host shows (the view at its top left), so the swirl's centre lay at the shown part's bottom right (the user's Duo report, 2026-12-03). The swirl's radius squared (all three loops): the original's unless Yr_Chrono_Swirl_Area laid the swirl out (the original's at the zoom)."
   }
  ]
 }
