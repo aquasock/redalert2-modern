@@ -3003,16 +3003,9 @@ extern "C" int ra2_host_touch_click(void) { return left_press_touch ? 1 : 0; }
 // Game interface size shows it larger (as the iOS app's start does); a window squarer than 4:3
 // keeps 800 wide and grows taller (app_mode.hpp game_resolution's rule). Off unless the Mac app
 // (or RA2_NATIVE_WIDESCREEN=1, tests); never in play.
-extern "C" int ra2_host_widescreen_target(int cur_w, int cur_h, int *w, int *h)
+void widescreen_mode(int lines, double aspect, int &tw, int &th)
 {
-    if (!widescreen_on() || !window || ra2_enh_game_in_play() || ra2port::movie_playing()) return 0;
-    if (SDL_GetTicks() - window_resized_ms < 300 || cur_w <= 0 || cur_h <= 0) return 0;
-    int ww = 0, wh = 0;
-    SDL_GetWindowSize(window, &ww, &wh);
-    if (ww <= 0 || wh <= 0) return 0;
-    int lines = widescreen_lines > 0 ? widescreen_lines : cur_h;
-    double aspect = (double)ww / wh;
-    int tw, th = lines;
+    th = lines;
     int sidebar = ra2_enh_sidebar_height(th);
     double ratio = sidebar > 0 && sidebar < th ? (double)th / sidebar : 1.0;
     // (w - 168) + 168 * ratio == lines * aspect: the map at one scale, the sidebar column at ratio.
@@ -3022,6 +3015,57 @@ extern "C" int ra2_host_widescreen_target(int cur_w, int cur_h, int *w, int *h)
         th = ((int)((800 + kSidebarWidth * (ratio - 1)) / aspect + 0.5)) & ~1;
         if (th < lines) th = lines;
     }
+}
+// Set Game Resolution's modes on a widescreen host (lane P99, user report 2026-12-03: only 4:3 modes
+// were listed, and a 4:3 pick was widened again to the window's aspect during the mode's trial,
+// leaving the Options screen laid out for the old mode): the usual line counts, each at the width
+// widescreen_mode gives it for the window's aspect, so the mode the player picks is the one the
+// window keeps (no second change). Line counts above the display's own pixel rows are left out (as
+// DirectDraw lists only the modes the display has). The port lists them in place of its fixed
+// modes (port/src/ddraw_dsound.cpp EnumDisplayModes); updated at every shell idle step (below).
+extern "C" void ra2port_set_display_modes(const int *pairs, int count);   // port/src/ddraw_dsound.cpp
+void update_widescreen_modes()
+{
+    int ww = 0, wh = 0;
+    SDL_GetWindowSize(window, &ww, &wh);
+    if (ww <= 0 || wh <= 0) return;
+    int rows = 0;
+    if (SDL_DisplayID display = SDL_GetDisplayForWindow(window)) {
+        if (const SDL_DisplayMode *mode = SDL_GetDesktopDisplayMode(display))
+            rows = (int)(mode->h * (mode->pixel_density > 0 ? mode->pixel_density : 1.0f) + 0.5f);
+    }
+    static const int kLines[] = {480, 600, 720, 768, 900, 1024, 1080, 1200, 1440};
+    int pairs[2 * (sizeof kLines / sizeof kLines[0])];
+    int count = 0;
+    double aspect = (double)ww / wh;
+    for (int lines : kLines) {
+        if (rows > 0 && lines > rows && lines > 600) continue;
+        int tw = 0, th = 0;
+        widescreen_mode(lines, aspect, tw, th);
+        pairs[2 * count] = tw;
+        pairs[2 * count + 1] = th;
+        ++count;
+    }
+    static int last[2 * (sizeof kLines / sizeof kLines[0])], last_count = -1;
+    if (count == last_count && !memcmp(pairs, last, sizeof(int) * 2 * count)) return;
+    memcpy(last, pairs, sizeof(int) * 2 * count);
+    last_count = count;
+    ra2port_set_display_modes(pairs, count);
+}
+// (The game side asks nothing while a mode's trial is under way: ra2/glue/ownrdraw_native.inc, lane P99.)
+extern "C" int ra2_host_widescreen_target(int cur_w, int cur_h, int *w, int *h)
+{
+    if (!widescreen_on() || !window) return 0;
+    update_widescreen_modes();
+    if (ra2_enh_game_in_play() || ra2port::movie_playing()) return 0;
+    if (SDL_GetTicks() - window_resized_ms < 300 || cur_w <= 0 || cur_h <= 0) return 0;
+    int ww = 0, wh = 0;
+    SDL_GetWindowSize(window, &ww, &wh);
+    if (ww <= 0 || wh <= 0) return 0;
+    int lines = widescreen_lines > 0 ? widescreen_lines : cur_h;
+    double aspect = (double)ww / wh;
+    int tw, th;
+    widescreen_mode(lines, aspect, tw, th);
     if (tw == cur_w && th == cur_h) return 0;
     // A 4:3 window (within a pixel) keeps the player's mode: the original's frames.
     if (fabs(aspect - (double)cur_w / cur_h) * cur_h < 1.0 && cur_h == lines) return 0;

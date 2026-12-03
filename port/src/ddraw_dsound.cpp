@@ -44,6 +44,8 @@ const DWORD DDSCAPS_PRIMARYSURFACE = 0x200, DDSD_PIXELFORMAT = 0x1000, DDSD_PITC
 
 int display_width = 800, display_height = 600, display_bits = 16;
 int play_mode_width = 0, play_mode_height = 0;   // the host's in-game size (ra2port_set_play_mode)
+int host_modes[16][2];                            // the host's own mode list (ra2port_set_display_modes)
+int host_mode_count = 0;
 
 struct Clipper {
     virtual HRESULT QueryInterface(const void *, void **o) { *o = this; return DD_OK; }
@@ -295,8 +297,14 @@ struct DirectDraw {
         // Yuri's Revenge runs its shell at 800x600 and only the game at the host's play size
         // (lane Y11, user report 2026-11-17: Set Game Resolution blank on the Duo): the play size
         // the host chose (ra2port_set_play_mode) is listed too, so the box selects it there.
-        static const int usual[][2] = {{640, 480}, {800, 600}, {1024, 768}, {1280, 1024}};
-        int modes[6][2];
+        // Lane P99 (user report 2026-12-03: only 4:3 modes were selectable): the usual widescreen modes
+        // too (16:9 and 16:10, as a display's DirectDraw lists them; the game shows any mode wider than
+        // 1024 or taller than 768 only with RA2.INI's AllowHiResModes, as the original does), and on a
+        // host whose game mode follows its window (the Mac app's widescreen, platform/sdl/host.cpp
+        // update_widescreen_modes) the host's modes at the window's aspect in their place.
+        static const int usual[][2] = {{640, 480}, {800, 600}, {1024, 768}, {1280, 720}, {1280, 800}, {1280, 1024},
+                                       {1366, 768}, {1440, 900}, {1600, 900}, {1680, 1050}, {1920, 1080}, {1920, 1200}};
+        int modes[sizeof usual / sizeof usual[0] + 16 + 2][2];
         int count = 0;
         auto add = [&](int w, int h) {
             if (w <= 0 || h <= 0) return;
@@ -312,9 +320,21 @@ struct DirectDraw {
             modes[at][1] = h;
             ++count;
         };
-        for (auto &m : usual) add(m[0], m[1]);
+        if (host_mode_count > 0) {
+            for (int i = 0; i < host_mode_count; ++i) add(host_modes[i][0], host_modes[i][1]);
+        } else {
+            for (auto &m : usual) add(m[0], m[1]);
+        }
         add(display_width, display_height);
         add(play_mode_width, play_mode_height);
+        {
+            // The list in the log (the Options dialog's Set Game Resolution; tests/resolution_change.py reads it).
+            char line[512];
+            int used = snprintf(line, sizeof line, "ddraw: display modes%s:", host_mode_count > 0 ? " (the host's)" : "");
+            for (int i = 0; i < count && used > 0 && used < (int)sizeof line; ++i)
+                used += snprintf(line + used, sizeof line - used, " %dx%d", modes[i][0], modes[i][1]);
+            fprintf(stderr, "%s\n", line);
+        }
         for (int i = 0; i < count; ++i) {
             auto &m = modes[i];
             DDSURFACEDESC d = {};
@@ -751,6 +771,18 @@ void ra2port_set_play_mode(int width, int height)
 {
     play_mode_width = width;
     play_mode_height = height;
+}
+// The host's own modes (platform/sdl/host.cpp update_widescreen_modes, lane P99: the Mac app's modes at
+// its window's aspect), listed by EnumDisplayModes above in place of the fixed ones; none: the fixed ones.
+void ra2port_set_display_modes(const int *pairs, int count)
+{
+    if (count < 0 || !pairs) count = 0;
+    if (count > 16) count = 16;
+    for (int i = 0; i < count; ++i) {
+        host_modes[i][0] = pairs[2 * i];
+        host_modes[i][1] = pairs[2 * i + 1];
+    }
+    host_mode_count = count;
 }
 HRESULT DirectDrawCreate(void *guid, DirectDraw **out, void *outer)
 {

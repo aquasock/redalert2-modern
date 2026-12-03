@@ -57,9 +57,20 @@ void RB_Static_Movie_Name(HWND window, char const * name)
 	snprintf(rb_static_movies[free_slot].name, sizeof(rb_static_movies[free_slot].name), "%s", name);
 }
 
+// Lane P99 (user report 2026-12-03: after Set Game Resolution the Options screen drew over the old mode's layout): the
+// mode prompt (Mode_Prompt_Dialog) and the trial's "keep this mode?" (Test_Display_Mode_Dialog) both run the shell's idle
+// step with IDD_OPT_CONFIRM_MODE on top. A change here then (the trial's 4:3 mode widened to the window's aspect) left
+// the Options dialog's own steps after the trial on stale numbers: Options.ScreenWidth/Height and
+// Relayout_Interface_Art(TempOptions...) were the trial's mode, not the screen's, and a cancelled trial "restored" the
+// widened mode. No change while a trial's dialog is on top; the next idle step after it (the Options dialog's own)
+// makes it with every dialog laid out again by Change_Display_Mode. The host now lists the modes at the window's aspect
+// (host.cpp update_widescreen_modes), so a picked mode is normally kept as it is.
+static int const RB_CONFIRM_MODE_DIALOG = 217;   // IDD_OPT_CONFIRM_MODE (language.h)
+
 void RB_Widescreen_Check(void)
 {
 	int w = 0, h = 0;
+	if (WS_Top_Window_ID() == RB_CONFIRM_MODE_DIALOG) return;
 	if (!ra2_host_widescreen_target(VideoModeWidth, VideoModeHeight, &w, &h)) return;
 	fprintf(stderr, "widescreen: %dx%d -> %dx%d for the window\n", VideoModeWidth, VideoModeHeight, w, h);
 	RB_Static_Movie playing[16];

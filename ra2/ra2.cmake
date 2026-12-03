@@ -294,6 +294,12 @@ foreach(rb_route skirmish soak exit audio save resave original combat combatsave
     set_tests_properties(${rb_test} PROPERTIES LABELS ra2-quick)
   endif()
 endforeach()
+# Lane P99 (user report 2026-12-03): Set Game Resolution in the shell's Options, the Mac's widescreen modes and Windows'
+# fixed ones, small to large and back; each picture after the change against a fresh start at that mode (leftovers).
+add_test(NAME ra2-native-resolution COMMAND "${RB_PYTHON3}" -B "${RB_ROOT}/tests/resolution_change.py"
+         --binary $<TARGET_FILE:ra2-native> --data-dir "${RB_DATA_DIR}" --game-exe "${RB_GAME_EXE}"
+         --work "${CMAKE_CURRENT_BINARY_DIR}/tests/resolution")
+set_tests_properties(ra2-native-resolution PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 600 LABELS ra2-quick)
 # Lane P6: the campaign route over the user's two later Allied saves (ALL02S, ALL03U), each played on to its scripted
 # triggers (label ra2-campaign, about 2 to 3 minutes each).
 foreach(rb_save ALL02S.sav ALL03U.sav)

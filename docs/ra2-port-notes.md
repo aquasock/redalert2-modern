@@ -1387,3 +1387,33 @@ vendor/ra2-rebuild/PIN's commit and public-snapshot lines now name 9503879be2a6f
 (private/backups/commit-map-20261203.txt in redalert2-native). check_tree clean.
 Port fix (shared platform, both games): port/src/user32.cpp's combo box takes a create or move height as the dropped
 height only when it is taller than the selection field, as Windows does (see yr-port-notes, lane P92).
+
+## Lane P99 (2026-12-03): Set Game Resolution on the Mac (redraw, widescreen modes)
+
+User report (Mac): after Set Game Resolution 1280 x 1024 x 16 the Options screen drew over the old mode's layout, and
+only 4:3 modes were listed.
+- **Cause.** The Mac app's widescreen (lane Y8: the game mode follows the window's aspect, host.cpp
+  ra2_host_widescreen_target, asked at every shell idle step by glue/ownrdraw_native.inc) fired inside the mode's trial:
+  Test_Display_Mode_Dialog runs Title_Screen_Restore under its "keep this mode?" dialog, so the 4:3 trial mode
+  (1280x1024) was widened at once (1640x1024 in a 16:10 window). The Options dialog's own steps after the trial then
+  stored the trial's mode in Options and called Relayout_Interface_Art(1280, 1024) on a 1640x1024 screen (the column
+  art and the monitor at the old places, the dialogs moved by the first change); a cancelled trial "restored" the
+  widened mode. Neither the back buffer nor the SDL texture was at fault (both are made again at the new size). Windows,
+  iOS (widescreen off: their own modes) and Yuri's Revenge (its shell stays 800x600; Options sets only the play size)
+  never take that path; checked clean both ways at 800x600 <-> 1024x768 and 800x600 <-> 1280x720.
+- **Fix.** RB_Widescreen_Check asks nothing while IDD_OPT_CONFIRM_MODE (the prompt or the trial) is the top dialog;
+  the next idle step (the Options dialog's) makes any change, and Change_Display_Mode lays every dialog out again.
+- **Modes.** The port's list was fixed (640x480, 800x600, 1024x768, 1280x1024, plus the current and play modes): a
+  widescreen host (the Mac app) now gives the port its own list (host.cpp update_widescreen_modes,
+  ra2port_set_display_modes): 480, 600, 720, 768, 900, 1024, 1080, 1200 and 1440 lines, each at the width widescreen
+  gives it for the window's aspect (1440x900 in a 16:10 window, 1280x720 and 1920x1080 in a 16:9 one), those above the
+  display's pixel rows left out, so a picked mode is the one the window keeps. The fixed list (Windows, iOS, Yuri's
+  Revenge, the Mac with RA2_NATIVE_WIDESCREEN=0) gains 1280x720, 1280x800, 1366x768, 1440x900, 1600x900, 1680x1050,
+  1920x1080 and 1920x1200; as in the original, the game shows modes wider than 1024 or taller than 768 only with
+  RA2.INI's (RA2MD.INI's) AllowHiResModes (the Mac widescreen sets it for the session when it widens; iOS writes it).
+  Played: RA2 skirmishes at 1366x768 and 1920x1080, a YR skirmish at 1280x720 picked in its Options.
+- **Check.** ctest ra2-native-resolution (tests/resolution_change.py, ra2-quick): the widescreen pick, a window resize
+  during the trial, and the fixed list up and down, each picture against a fresh start at that mode; on the code before
+  the fix it fails (4,823 of 18,557 tiles differ, margins lit). The log names the list ("ddraw: display modes ...").
+- Left: after a widescreen change while Options is open (a window resize there), the box still names the previous
+  mode until Options is opened again.
