@@ -66,6 +66,7 @@ if(WIN32)
       add_executable(${host} WIN32 "${CMAKE_CURRENT_SOURCE_DIR}/yr/combined/one_game.cpp")
       target_sources(${host} PRIVATE "${ra2_win_icon_dir}/ra2native.rc")
       target_include_directories(${host} PRIVATE "${ra2_win_icon_dir}")
+      set_target_properties(${host} PROPERTIES OUTPUT_NAME RA2)   # RA2.exe, the players' program (lane P98)
     else()
       add_executable(${host} "${CMAKE_CURRENT_SOURCE_DIR}/yr/combined/one_game.cpp")
     endif()
@@ -230,7 +231,7 @@ if(RA2_NATIVE_ONE_EXECUTABLE)
     # settings and imported files carry over; it asks only for Yuri's Revenge's files.
     # The bundle id is the old app's (io.github.ra2native.RA2) unless RA2_ONE_BUNDLE_ID names another.
     set(RA2_ONE_BUNDLE_ID "io.github.ra2native.RA2" CACHE STRING "Bundle id of the iOS combined app (RA2YR.app)")
-    ra2_ios_app(ra2yr-one RA2YR "${RA2_ONE_BUNDLE_ID}" "Red Alert 2")
+    ra2_ios_app(ra2yr-one RA2YR "${RA2_ONE_BUNDLE_ID}" "RA2")   # home-screen name RA2 (lane P98)
   endif()
 endif()
 # The iOS combined app in the "RA2 Duo Validation" Simulator (label one-ios, opt in: RA2_ONE_IOS_SIM=ON in the Mac

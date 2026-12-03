@@ -23,11 +23,15 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
 # SDL3: built statically from a source folder (required for iOS: no dylib may ship in an iOS app), else the
 # installed package (Homebrew's dylib on the Mac, bundled into the app by packaging/make_app.sh).
-set(RA2_SDL_SOURCE "" CACHE PATH "SDL 3.4.2 source folder to build statically (iOS)")
+# The Mac release build (build.sh mac / mac-one, lane P98) also builds SDL from source, with the same deployment target
+# as the game (CMAKE_OSX_DEPLOYMENT_TARGET), so the app runs on Macs older than the one it was built on.
+set(RA2_SDL_SOURCE "" CACHE PATH "SDL 3.4.2 source folder to build (iOS and Windows; the Mac release build)")
 if(RA2_SDL_SOURCE)
   # The combined app on Windows shares one SDL3.dll between its host and its two engine DLLs (one SDL owns the window
-  # both games draw in): SDL3::SDL3 is then the shared library; the static one stays for the link closure.
-  if(WIN32 AND RA2_NATIVE_COMBINED)
+  # both games draw in): SDL3::SDL3 is then the shared library; the static one stays for the link closure. The Mac
+  # links SDL3::SDL3 as the shared library always (libSDL3.0.dylib, bundled by packaging/make_app.sh), the same shape as
+  # Homebrew's. iOS links one executable, so SDL stays static there.
+  if((WIN32 AND RA2_NATIVE_COMBINED) OR (APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS"))
     set(SDL_SHARED ON CACHE BOOL "" FORCE)
   else()
     set(SDL_SHARED OFF CACHE BOOL "" FORCE)
@@ -167,7 +171,9 @@ if(RA2_NATIVE_YR)
       set(RA2_IOS_APP_NAME "${name}")
       set(dir "${CMAKE_CURRENT_BINARY_DIR}/ios-${exe}")
       configure_file("${CMAKE_CURRENT_SOURCE_DIR}/packaging/ios/Info.plist.in" "${dir}/Info.plist.in" @ONLY)
-      set(sdl_licence "${RA2_SDL_SOURCE}/LICENSE.txt")
+      # SDL3's licence as licenses/SDL3-LICENSE.txt (lane P98: the release's notices share that folder).
+      set(sdl_licence "${dir}/SDL3-LICENSE.txt")
+      configure_file("${RA2_SDL_SOURCE}/LICENSE.txt" "${sdl_licence}" COPYONLY)
       target_sources(${target} PRIVATE "${sdl_licence}")
       set_source_files_properties("${sdl_licence}" PROPERTIES MACOSX_PACKAGE_LOCATION "licenses")
       set_target_properties(${target} PROPERTIES

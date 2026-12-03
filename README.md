@@ -44,23 +44,26 @@ On a Mac with Apple silicon:
 | Command | Result |
 | --- | --- |
 | `./build.sh mac` | `build/mac/RA2.app`: Red Alert 2 for the Mac |
-| `./build.sh ios simulator` | `build/ios-simulator/RA2YR.app`: the iPhone/iPad app, both games in one executable, for the Simulator (home-screen name "Red Alert 2"; bundle id `io.github.ra2native.RA2`, the old app's, so its saves, settings and imported files carry over; `-DRA2_ONE_BUNDLE_ID=` names another). `./build.sh ios simulator --ra2`: Red Alert 2 alone, `RA2.app` (bundle id `io.github.ra2native.RA2Single`) |
+| `./build.sh ios simulator` | `build/ios-simulator/RA2YR.app`: the iPhone/iPad app, both games in one executable, for the Simulator (home-screen name "RA2"; bundle id `io.github.ra2native.RA2`, the old app's, so its saves, settings and imported files carry over; `-DRA2_ONE_BUNDLE_ID=` names another). `./build.sh ios simulator --ra2`: Red Alert 2 alone, `RA2.app` (bundle id `io.github.ra2native.RA2Single`) |
 | `RA2_IOS_TEAM=<team id> ./build.sh ios device` | `build/ios-device/RA2YR.app`, signed for your devices |
 | `./build.sh mac-one` | `build/mac/RA2YR.app`: Red Alert 2 and Yuri's Revenge in one Mac app |
 | `./build.sh windows` / `yr-windows` | `build/windows/RA2Native.exe` / `YRNative.exe` (each self-contained) |
-| `./build.sh windows-one` | `build/windows-one/RA2YRNative/`: both games for Windows (the folder is the app) |
+| `./build.sh windows-one` | `build/windows-one/RA2/`: both games for Windows, `RA2.exe` (the folder is the app) |
 | `./build.sh all` | mac, mac-one, ios simulator, windows, yr-windows and windows-one in turn |
+| `packaging/make_release.sh` | `dist/`: the binary release (Mac zip, Windows zip, unsigned iOS .ipa, notes, SHA-256 sums; players: `docs/PLAYING.md`) |
 
 Prerequisites (the script downloads and installs nothing):
 
 - Xcode (for iOS; the command line tools are enough for the Mac), CMake 3.24 or later, Ninja and Python 3
   (`brew install cmake ninja`).
-- Mac: SDL3 from Homebrew (`brew install sdl3`); the app bundles its library and licence.
 - All builds: the llvm-mingw 20261020 macOS release (`llvm-mingw-20261020-ucrt-macos-universal`,
   github.com/mstorsjo/llvm-mingw) extracted, at `RA2_LLVM_MINGW` or under `toolchains/`. The game's Win32 and
   DirectX headers come from it at build time; nothing of it is copied or linked.
-- iOS and Windows: the SDL 3.4.2 source, `RA2_SDL_SOURCE` or `toolchains/SDL3-3.4.2.tar.gz` (SHA-256 checked). It is
-  built statically into the app (windows-one: as the one `SDL3.dll` beside the thin host and the two engine DLLs).
+- All builds: the SDL 3.4.2 source, `RA2_SDL_SOURCE` or `toolchains/SDL3-3.4.2.tar.gz` (SHA-256 checked). iOS builds
+  it statically into the app; windows-one as the one `SDL3.dll` beside the thin host and the two engine DLLs; the Mac
+  as `libSDL3.0.dylib` in the app's Frameworks, with the deployment target `RA2_MAC_MIN` (default 13.0), so the Mac
+  app runs on macOS 13 and later (lane P98). `RA2_MAC_SDL=system` uses Homebrew's SDL3 instead (`brew install sdl3`;
+  the app then needs the build Mac's macOS).
 - Windows: llvm-mingw (above) is also the cross compiler (`cmake/llvm-mingw-x86_64.cmake`); the executables link libc++
   statically and need only Windows 10 or later. The Windows build's checks (`ctest --test-dir build/windows`, label
   `ra2-wine`, and the YR and one-game rows) run the .exe under Wine when `RA2_NATIVE_WINE` names one, else skip.
@@ -69,7 +72,9 @@ Prerequisites (the script downloads and installs nothing):
   `io.github.ra2native.RA2Single` for `--ra2`'s RA2.app; a wildcard profile covers both);
   `packaging/ios_sign.py` signs. Install with `xcrun devicectl device install app --device <udid> build/ios-device/RA2YR.app`.
 
-The Mac and Simulator apps are signed ad hoc (this Mac only); nothing is notarised or signed for distribution.
+The Mac and Simulator apps are signed ad hoc; nothing is notarised or signed with a developer identity. The release
+(`packaging/make_release.sh`) ships the Mac app ad-hoc signed and the iOS app unsigned, for players to sign with
+their own Apple ID (`docs/PLAYING.md`).
 
 ### Building on a Windows PC
 
@@ -93,7 +98,7 @@ In Git Bash or MSYS2, from the checkout:
 ```
 export RA2_LLVM_MINGW=C:/ra2/llvm-mingw-20261020-ucrt-x86_64
 export RA2_SDL_SOURCE=C:/ra2/SDL3-3.4.2
-./build.sh windows-one        # build/windows-one/RA2YRNative/
+./build.sh windows-one        # build/windows-one/RA2/
 ```
 
 Without bash (PowerShell; the same steps `build.sh windows-one` takes):
@@ -106,8 +111,8 @@ cmake -S . -B build/windows-one -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/llvm-mingw
 cmake --build build/windows-one --target RA2YRNative ra2yr-native ra2-engine yr-engine
 ```
 
-The game is `RA2YRNative.exe` with `ra2-engine.dll`, `yr-engine.dll` and `SDL3.dll` beside it in `build/windows-one`
-(`build.sh` also copies the four, and SDL's licence, into `build/windows-one/RA2YRNative/`). For Red Alert 2 alone:
+The game is `RA2.exe` (target `RA2YRNative`) with `ra2-engine.dll`, `yr-engine.dll` and `SDL3.dll` beside it in `build/windows-one`
+(`build.sh` also copies the four, and the licence and source notices, into `build/windows-one/RA2/`). For Red Alert 2 alone:
 the same configure without the two `RA2_NATIVE_` options and `--target RA2Native ra2-native` (`build/windows`).
 Use forward slashes in the paths given to CMake. The Wine checks do not apply on Windows.
 

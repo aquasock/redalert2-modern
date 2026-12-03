@@ -90,18 +90,30 @@ run time as it reads `game.exe`.
 
 | Library | Version | Licence | Use |
 | --- | --- | --- | --- |
-| SDL3 | 3.4.2 (iOS, built from source); Homebrew's on the Mac | zlib | window, input, audio, texture upload |
-| zlib | the system's (`-lz`) | zlib | `.zip` unpacking for mod import (platform/sdl/mod_import.cpp) |
+| SDL3 | 3.4.2, built from source (iOS statically; Windows and the Mac as a library beside the app); Homebrew's on the Mac with `RA2_MAC_SDL=system` | zlib | window, input, audio, texture upload |
+| zlib | the system's (`-lz`, Mac and iOS) | zlib | `.zip` unpacking for mod import (platform/sdl/mod_import.cpp) |
+| llvm-mingw's runtime (Windows only) | 20261020 | libc++, libc++abi, libunwind and compiler-rt: Apache-2.0 with LLVM exception; mingw-w64 CRT start-up and winpthreads: ZPL, MIT and public domain | the C++ standard library, unwinder and C runtime start-up, linked statically into `RA2.exe` and the engine DLLs (`-static`) |
 
-The Mac app bundles Homebrew's SDL3 library with its licence (`packaging/make_app.sh`); the iOS app links SDL3
-statically and carries its `LICENSE.txt` (`ra2/ra2.cmake`; `packaging/audit_ios_bundle.py` requires it).
-Neither library is copied into Git.
+The Mac app bundles the SDL3 library with its licence (`packaging/make_app.sh`); the iOS app links SDL3
+statically and carries its licence (`ra2/ra2.cmake`, `yr/combined.cmake`; `packaging/audit_ios_bundle.py` requires
+it); the Windows folder carries `SDL3.dll` and its licence. The LLVM exception asks no notice for the runtime in
+binary form; the release's Windows zip carries llvm-mingw's `LICENSE.TXT` anyway. Neither library is copied into Git.
+
+## Release artifacts
+
+`packaging/make_release.sh` (lane P98) builds the binary release into `dist/`: the Mac app (zip), the Windows
+folder (zip) and an unsigned iOS .ipa. Each carries, in a `licenses` folder (Mac: `RA2.app/Contents/Resources/
+licenses`; iOS: `RA2YR.app/licenses`; Windows: `RA2/licenses`), written by `packaging/notices.sh`: this repository's
+`LICENSE` (GPL-3.0), `vendor/ra2-rebuild/LICENSE.md`, `vendor/ra2-decomp/COPYING.md` and `LICENSE`,
+`vendor/tibsun/LICENSE.md`, SDL3's licence, this file, a `SOURCE.txt` naming the exact commits (this repository's,
+and the vendored trees' from their `PIN` files) and the release `README.txt` (packaging/release/README.txt).
 
 ## Build-time only
 
 - **llvm-mingw** 20261020 (`github.com/mstorsjo/llvm-mingw`, the macOS universal release): its mingw-w64 Win32 and
-  DirectX headers are read at build time and rewritten into the build folder by `yr/tools/yr_sdk.py`; nothing of
-  it is copied into Git or linked into the apps (mingw-w64 headers: ZPL and public domain).
+  DirectX headers are read at build time and rewritten into the build folder by `yr/tools/yr_sdk.py` (mingw-w64
+  headers: ZPL and public domain); nothing of it is copied into Git or linked into the Mac and iOS apps. The Windows
+  build is compiled with it and links its runtime statically (the table above).
 - CMake, Ninja, Python 3, Xcode.
 
 ## App icon

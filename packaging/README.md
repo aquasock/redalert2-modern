@@ -2,9 +2,18 @@
 
 `make_app.sh` turns the native game build into `RA2.app`, a normal Mac app you
 start from Finder. The bundle holds only the game program, the SDL3 library it
-uses (with its zlib licence), a placeholder icon drawn by `make_icon.py` and
-`Info.plist`. It never contains game data or a game.exe. It is signed ad hoc for
-use on this Mac only: it is not notarised and must not be published.
+uses (with its zlib licence), the icon (`icon/`), `Info.plist` and the licence and
+source notices (`notices.sh`, in `Contents/Resources/licenses`). It never contains
+game data or a game.exe. It is signed ad hoc, not notarised. `build.sh mac` and
+`mac-one` build SDL from source with the deployment target `RA2_MAC_MIN` (default
+13.0), so the app runs on macOS 13 and later.
+
+The binary release (lane P98) is `make_release.sh`: the Mac app as `RA2.app` in
+`dist/RA2-mac.zip`, the Windows folder in `dist/RA2-windows-x64.zip` and the iOS
+app as an unsigned `dist/RA2-ios-unsigned.ipa`, each with the notices, plus the
+release notes and SHA-256 sums. It refuses a signed or provisioned iOS bundle and
+any game data, and runs the asset audits (header of the script). The player guide
+is `docs/PLAYING.md`.
 
 ```
 cmake -S native -B build/native -G Ninja -DRA2_NATIVE_SUBSYSTEM=all -DRA2_NATIVE_LINK_CLOSURE=ON
@@ -101,7 +110,7 @@ What to try, two Macs on the same Wi-Fi or Ethernet network:
    please send both Macs' logs.
 
 The macOS firewall: when it is on (System Settings, Network, Firewall), the
-first LAN game asks "Do you want the application Red Alert 2 to accept
+first LAN game asks "Do you want the application RA2 to accept
 incoming network connections?". Choose Allow; with Deny the other Mac's packets
 are blocked and the lobby stays empty. Because this build is signed for local
 use only, macOS may ask again after each new build of the app. With the

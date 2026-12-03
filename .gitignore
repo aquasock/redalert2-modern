@@ -15,3 +15,5 @@ __pycache__/
 *.dll
 *.sav
 *.SAV
+# The binary release (packaging/make_release.sh)
+/dist/

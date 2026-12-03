@@ -8,7 +8,7 @@
 #   ./build.sh ios [simulator|device] --ra2   Red Alert 2 alone:                 build/ios-<platform>/RA2.app
 #   ./build.sh windows                Red Alert 2 for Windows (x86_64):          build/windows/RA2Native.exe
 #   ./build.sh yr-windows             Yuri's Revenge for Windows (x86_64):       build/windows/YRNative.exe
-#   ./build.sh windows-one            both games for Windows:                    build/windows-one/RA2YRNative/
+#   ./build.sh windows-one            both games for Windows:                    build/windows-one/RA2/RA2.exe
 #   ./build.sh all                    mac, mac-one, ios simulator, windows, yr-windows and windows-one in turn
 #
 # Each configures its own build folder (Release), builds the game, packages it and prints the result's path.
@@ -21,10 +21,11 @@
 # RA2_SDL_SOURCE, and CMake, Ninja and Python 3 on PATH (README "Building on a Windows PC").
 #
 # Prerequisites: a Mac on Apple silicon; Xcode (the command line tools are enough for mac), CMake 3.24+, Ninja,
-# Python 3 (brew install cmake ninja); for mac, SDL3 from Homebrew (brew install sdl3); for every build the
+# Python 3 (brew install cmake ninja); for every build the
 # llvm-mingw 20261020 macOS release extracted (its Win32 headers are read at build time, never copied):
-# RA2_LLVM_MINGW=<folder>, or extracted under toolchains/; for ios the SDL 3.4.2 source: RA2_SDL_SOURCE=<folder>,
-# or toolchains/SDL3-3.4.2.tar.gz (SHA-256 checked) or an extracted toolchains/SDL3-3.4.2/.
+# RA2_LLVM_MINGW=<folder>, or extracted under toolchains/; the SDL 3.4.2 source: RA2_SDL_SOURCE=<folder>,
+# or toolchains/SDL3-3.4.2.tar.gz (SHA-256 checked) or an extracted toolchains/SDL3-3.4.2/ (the Mac builds: RA2_MAC_MIN,
+# default 13.0, the minimum macOS; RA2_MAC_SDL=system for Homebrew's SDL3 instead, brew install sdl3).
 set -euo pipefail
 root=$(cd "$(dirname "$0")" && pwd)
 cd "$root"
@@ -75,14 +76,28 @@ sdl_source() {
   native_dir "$d"
 }
 
+# The Mac builds (lane P98): SDL 3.4.2 built from source as a dylib (bundled into the app) with the game's deployment
+# target, RA2_MAC_MIN (default 13.0), so the app runs on macOS 13 and later rather than only on the macOS the build Mac
+# runs (Homebrew's bottle and the compiler's default follow it). RA2_MAC_SDL=system keeps the installed SDL3 package
+# (Homebrew's; the app then needs the build Mac's macOS or later).
+mac_sdl_options() {
+  if [[ "${RA2_MAC_SDL:-source}" == system ]]; then
+    if ! { command -v brew >/dev/null 2>&1 && brew --prefix sdl3 >/dev/null 2>&1; }; then
+      [[ -n "${SDL3_DIR:-}" ]] || die "SDL3 not found: brew install sdl3 (or set SDL3_DIR to an SDL3 CMake package)"
+    fi
+    sdl_opts=(-DRA2_SDL_SOURCE=)
+  else
+    local sdl; sdl=$(sdl_source)
+    sdl_opts=(-DRA2_SDL_SOURCE="$sdl" -DCMAKE_OSX_DEPLOYMENT_TARGET="${RA2_MAC_MIN:-13.0}")
+  fi
+}
+
 build_mac() {
   common_checks
-  if ! { command -v brew >/dev/null 2>&1 && brew --prefix sdl3 >/dev/null 2>&1; }; then
-    [[ -n "${SDL3_DIR:-}" ]] || die "SDL3 not found: brew install sdl3 (or set SDL3_DIR to an SDL3 CMake package)"
-  fi
+  local sdl_opts; mac_sdl_options
   local mingw; mingw=$(llvm_mingw)
   local b="${RA2_BUILD_DIR:-build/mac}"
-  RA2_LLVM_MINGW="$mingw" cmake -S . -B "$b" -G Ninja -DCMAKE_BUILD_TYPE=Release "$@"
+  RA2_LLVM_MINGW="$mingw" cmake -S . -B "$b" -G Ninja -DCMAKE_BUILD_TYPE=Release "${sdl_opts[@]}" "$@"
   RA2_LLVM_MINGW="$mingw" cmake --build "$b" --target ra2-native
   RA2_APP_ID="${RA2_APP_ID:-io.github.ra2native.RA2Modern}" sh packaging/make_app.sh "$b/ra2-native" "$b"
   echo "Built: $b/RA2.app"
@@ -92,13 +107,11 @@ build_mac_one() {
   # Both games (yr/combined.cmake): the thin host ra2yr-native with the engine bundles ra2-engine.so (Red Alert 2 from
   # the rebuild) and yr-engine.so (Yuri's Revenge from vendor/ra2-decomp), packaged as RA2YR.app.
   common_checks
-  if ! { command -v brew >/dev/null 2>&1 && brew --prefix sdl3 >/dev/null 2>&1; }; then
-    [[ -n "${SDL3_DIR:-}" ]] || die "SDL3 not found: brew install sdl3 (or set SDL3_DIR to an SDL3 CMake package)"
-  fi
+  local sdl_opts; mac_sdl_options
   local mingw; mingw=$(llvm_mingw)
   local b="${RA2_BUILD_DIR:-build/mac}"
   RA2_LLVM_MINGW="$mingw" cmake -S . -B "$b" -G Ninja -DCMAKE_BUILD_TYPE=Release -DRA2_NATIVE_YR=ON \
-        -DRA2_NATIVE_COMBINED=ON "$@"
+        -DRA2_NATIVE_COMBINED=ON "${sdl_opts[@]}" "$@"
   RA2_LLVM_MINGW="$mingw" cmake --build "$b" --target ra2yr-native ra2-engine yr-engine
   sh packaging/make_app.sh --one-game "$b/ra2yr-native" "$b"
   echo "Built: $b/RA2YR.app"
@@ -180,20 +193,21 @@ build_yr_windows() {
 }
 
 build_windows_one() {
-  # The thin host RA2YRNative.exe loads ra2-engine.dll or yr-engine.dll from its own folder; all three share SDL3.dll.
-  # ra2yr-native.exe is the console host the Wine tests run. RA2YRNative/ holds only what a PC needs.
+  # The thin host RA2.exe (target RA2YRNative) loads ra2-engine.dll or yr-engine.dll from its own folder; all three
+  # share SDL3.dll. ra2yr-native.exe is the console host the Wine tests run. RA2/ holds only what a PC needs, with the
+  # licence and source notices (packaging/notices.sh) in RA2/licenses.
   local b="${RA2_BUILD_DIR:-build/windows-one}"
   common_checks windows; local mingw; mingw=$(llvm_mingw)
   windows_configure "$b" "$mingw" -DRA2_NATIVE_YR=ON -DRA2_NATIVE_COMBINED=ON "$@"
   RA2_LLVM_MINGW="$mingw" cmake --build "$b" --target RA2YRNative ra2yr-native ra2-engine yr-engine
-  local pkg="$b/RA2YRNative" f
-  /bin/rm -rf "$pkg"; mkdir -p "$pkg"
-  for f in RA2YRNative.exe ra2-engine.dll yr-engine.dll SDL3.dll; do
+  local pkg="$b/RA2" f
+  /bin/rm -rf "$pkg" "$b/RA2YRNative"; mkdir -p "$pkg"
+  for f in RA2.exe ra2-engine.dll yr-engine.dll SDL3.dll; do
     [[ -f "$b/$f" ]] || die "$b/$f was not built"
     /bin/cp -f "$b/$f" "$pkg/$f"
   done
-  /bin/cp -f "$(sdl_source)/LICENSE.txt" "$pkg/SDL3-LICENSE.txt"
-  echo "Built: $pkg (RA2YRNative.exe, ra2-engine.dll, yr-engine.dll, SDL3.dll: copy the folder to the Windows PC)"
+  sh packaging/notices.sh "$pkg/licenses" "$(sdl_source)/LICENSE.txt" --windows-runtime "$mingw/LICENSE.TXT"
+  echo "Built: $pkg (RA2.exe, ra2-engine.dll, yr-engine.dll, SDL3.dll, licenses/: copy the folder to the Windows PC)"
 }
 
 what="${1:-}"
