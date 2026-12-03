@@ -19,7 +19,8 @@ player's tanks (MTNK) at X,Y, the view centred on it (look):
   2. the tank selected, the bar's Planning Mode button pressed (@cmd=PlanningMode): planning mode on; a move click
      (@=X+3,Y-3): the tank stays where it is (the stuck pattern, a planned waypoint);
   3. the button pressed again: planning mode off and the tank drives to the planned cell;
-  4. a plain move click (@=X-3,Y+3): the tank drives there.
+  4. a plain move click (@=X-3,Y+3, or the first cell 3 away with no object on or beside it: a click on a unit
+     selects it): the tank drives there.
 Skipped (77) without the installed game (gamemd.exe in --data-dir) and for the Windows build. POSIX (the step server's
 socket).
 
@@ -50,6 +51,20 @@ def tanks(work):
         if m and m.group(2) == 'veh' and m.group(3) == 'MTNK':
             out[int(m.group(1))] = ((int(m.group(4)), int(m.group(5))), int(m.group(6)))
     return out
+
+
+def free_cell(work, here):
+    """The first cell 3 away from `here` (south-west first, as before) with no object on it or beside it."""
+    taken = []
+    for line in ra2_step.send(work, ['objects'])[0]:
+        m = OBJ.match(line)
+        if m:
+            taken.append((int(m.group(4)), int(m.group(5))))
+    for dx, dy in ((-3, 3), (3, 3), (-3, -3), (0, 3), (3, 0), (-3, 0), (0, -3)):
+        cell = (here[0] + dx, here[1] + dy)
+        if all(max(abs(cell[0] - c[0]), abs(cell[1] - c[1])) > 1 for c in taken):
+            return cell
+    return (here[0] - 3, here[1] + 3)
 
 
 def click(spec):
@@ -144,10 +159,14 @@ def check(work):
     if done is None or done[0] == (x, y):
         failures.append('the planned move was not carried out when planning mode ended: %s' % (done,))
 
-    # 4. a plain move order
+    # 4. a plain move order, to a cell with no object on or beside it: a click on a unit selects it (ACTION_SELECT), so
+    # a cell a harvester is crossing is not a move order (lane P94: with upstream's corrected pathfinding table, e70d26da,
+    # the Chrono Miner harvesting by the tank's first cell stood at the old target, 3 cells south-west, at the click)
     here = done[0] if done else (x, y)
-    ra2_step.send(work, ['look %d %d' % here] + click('@^%d' % tank) + ['advance 20'] +
-                  click('@=%d,%d' % (here[0] - 3, here[1] + 3)) + ['advance 300'])
+    ra2_step.send(work, ['look %d %d' % here] + click('@^%d' % tank) + ['advance 20'])
+    target = free_cell(work, here)
+    print('4. move click at %d,%d' % target)
+    ra2_step.send(work, click('@=%d,%d' % target) + ['advance 300'])
     moved = tanks(work).get(tank)
     print('4. the tank after a move click: %s' % (moved,))
     if moved is None or moved[0] == here:
