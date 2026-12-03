@@ -3,11 +3,12 @@
 """ctest yr-native-tank-bunker (lane P55; built with -DRA2_NATIVE_YR=ON): a tank in a tank bunker and the bunker
 let go of each other when either is destroyed or the bunker is sold.
 
-The cause of YR Allied 5's crash (lane P52, tick ~95,600; ctest yr-native-campaign-crash-all05): Yuri's AI sold two
-tank bunkers (NATBNK) with lasher tanks inside. BuildingClass::Do_MISSION_DECONSTRUCTION (glue/building_native.inc, a
-NON-EXACT draft from TibSun's text, which has no bunkers) did not let the tank out, so the tank's BunkerLinkedItem kept
-pointing at the deleted bunker, and when the tank died UnitClass::Take_Damage called ClearBunker through it. gamemd.exe
-calls UnloadBunker there (0x0044AAA4); the draft now does too.
+The cause of YR Allied 5's crash (lane P52, tick ~95,600; its replay check yr-native-campaign-crash-all05 was retired by
+lane P95, this test covers the path): Yuri's AI sold two tank bunkers (NATBNK) with lasher tanks inside.
+BuildingClass::Do_MISSION_DECONSTRUCTION (glue/building_native.inc, a NON-EXACT draft from TibSun's text, which has no
+bunkers) did not let the tank out, so the tank's BunkerLinkedItem kept pointing at the deleted bunker, and when the tank
+died UnitClass::Take_Damage called ClearBunker through it. gamemd.exe calls UnloadBunker there (0x0044AAA4); the draft
+now does too.
 
 Through the menus into a skirmish (yr_standins.py's route), harness orders (glue/yr_harness.cpp):
   frame 60   a tank bunker (NATBNK) spawned for the player; 81 the player's first Grizzly (MTNK) clicked onto it;

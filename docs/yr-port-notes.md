@@ -2818,3 +2818,31 @@ They need re-recording on this pin (seven won replays and crash-all05); not re-r
 **Checks**: yr-native-planning-click and -planning, YR skirmish-smoke, save, choose-map; RA2 skirmish, save, original,
 combat, production, allied1, walls, planning-click, forcewin, won all01 and sov01; repo-hygiene, host-paths: 18 of 18.
 check_tree clean.
+
+## Lane P95 (2026-12-03): the YR won replays re-recorded on the e6d7bf2b pin (user's go, 2026-12-03)
+
+Each mission replayed on the current build (lane-p95 = main 50b68b9) through the step server, following the old
+recording's plan; recordings and scripts in private/campaign_saves/yr/<mission>/p95 and scripts/p95 (start.sh, q.py,
+lockstep.py from P77 pointed at P94's old-table build, the chains a1chain95.py, a3y95.py, a4/a4chain95.py, a5chain95.py,
+s1*95.py, s3p95.py). P77's lockstep.py (the old recording on P94's build with the old A* table, the same commands on this
+build, each "@^ID" click translated) located where each run parts in substance, not just in the digests. Nothing in the
+game, glue or fixups was changed. No crash, trap or assertion in any run. Each new recording reruns with
+ra2_campaign.py --game yr to the same win tick.
+
+| Mission | Result | Notes |
+| --- | --- | --- |
+| Allied 1 | won at tick 32,608 | Parts at frame 10, so a new play with the old plan: P52's a1p1-a1p6 unchanged from 2,400 (the tanks south, the IFV's engineer at CAPOWR01, four engineers and two more at the plants); CAPOWR02 stayed the PowerHouse's (600/736), so three more engineers took it (800/736, Obj01 complete at 22,484); P68's a1p7 and a1p8 (Tanya freed, her route to Alcatraz), P77's reactor C4 (Tanya's death sends the carriers; the Dominator at 301/1,000); the carriers' attack order left them idle at 55,88, a force fire took the Dominator |
+| Allied 3 | won at tick 28,362 | Parts at frame 50: a new play. P78's a3t.py (the storm at 1,861 on Yuri's three reactors: Yuri 1,000/1,020, the nuke stopped at "left 334" for the whole game, as P78) and a3x.py, the tanks held at home to 14,500 (30 Grizzlies; to 8,500 the route's nest cost 20 of them), P78's storm on the Arabs/MSGuardHouse nest. Two initiates kill the Weather Control Device while the army is out (19,000), so a3y95.py (P78's a3y.py) keeps four tanks home, buys Grizzlies with the route's crate money (98-100,95: 10,000 credits, about 18,000) and gathers them at 80,95 (28 tanks); the storm held for the silo (fired early at 80,95 the silo was back to full before the tanks came): the gattlings, then the storm and 22 tanks on the silo: gone at 28,161 |
+| Allied 4 | won at tick 72,717 | Parts at frame 950: P79's chain from a fresh start. a4o.py's engineers were both sent at one derrick and the survivor never re-sent: no derrick by 9,032; re-sent after 450 ticks, two derricks. With a4p.py as it stood the four tank destroyers died at home (9,647-10,123) and raids razed the base (14,765-18,653): lost at 36,089. a4p.py with GGIs and tank destroyers in its Mgr: P79's a4r.py, a4s.py (Tanya and the Dominator ours at 22,399), a4dom.py, a4b.py and a4w.py unchanged, won during a4w.py |
+| Allied 5 | won at tick 132,330 | Parts at frame 640: P77's route from a fresh start (P68's a5a.py, a5b.py, a5war.py; P77's a5p2.py and a5e2.py): both houses razed by 128,610; the last BadGuy1 object, an ostrich (CAOS) at 106,141, hunted down by the nearest twelve units as P77 did |
+| Soviet 7 | won at tick 174,227 | Identical to the old run to frame 107,620. The old recording preloaded to 149,801 leaves 13 APOCs at home and 16,425 credits (the old run had 19 at the beacon approach); P75's s7q.py with ARMYN and WANT 22 (24 was never reached: 23 for 80,000 ticks): 22 APOCs out at 160,000, 14 at the beacon approach, the beacon gone at 168,360; P75's s7r.py: the castle gone at 173,968 |
+| Soviet 1 | not won (box) | The old recording equals the new to about 15,000 (lockstep) and parts on the landing's fight east (Boris and the tesla troopers die by 20,000). From 14,002 (the unlocked landing): P79's s1a.py holds (Boris alive at 17,625); s1b.py's Boris dies walking to the second pillbox (133,101); s1x95.py with the whole group at the defences: Destroy_Time Defenses at 27,008 (Boris lost). s1e.py's captures were retaken by the Arabs' engineers and the army lost (t1); s1pow95.py (the army at any enemy engineer near a plant of ours, then the next plant's guards, then two engineers) holds four plants (power 677), the reinforcements come, the Jurassic trip passes, and s1h.py reaches the Soviet base at 48,433 (Boris reinforced, 28,100 credits). A naval yard (NAYARD at 64,104) for P79's s1l.py's amphibious APCs was gone with the 15 built infantry by 61,183, no APC built. Resume point: sov01/p95/t2-base-61183.replay (or --until 50447, the base taken) |
+| Soviet 3 | not won (box) | The plain preload loses the base (refinery, war factory) before 24,682 and has no income; P77's lockstep translation (sov03/p95/lock.replay) matches the old state at 24,682 (refinery, ten Grizzlies, 1,500 credits). From there P77's s3run3.py (WANT 16 WAIT 90, P79's GUNS): 14 Grizzlies by 45,140, the four gattlings fall, Boris's strike takes the Dominator to 373/1,000 and Boris dies at 50,656 (initiates), the Dominator repairs, the tanks are lost (t2); WANT 18 WAIT 150: Boris dies with the Dominator untouched (t3); from t2 after Boris, s3p95.py (Grizzlies bought and gathered): the income (425 credits) never builds an army (t4). Next: the initiates at 52-57,25-31 cleared before Boris walks, or the tanks with Boris at the Dominator |
+
+crash-all05 (lane P55's survive replay of the sold tank bunker) retired: its recording parts at frame 640 and never
+reaches the AI's bunker sale, and no new Allied 5 play is certain to; yr-native-tank-bunker covers the same path (a bunker
+sold with a tank inside, then the tank destroyed: UnloadBunker and Take_Damage) directly and passes. Lane-hours: about 7.
+**Checks** (build/p95): yr-campaign-won 7 of 7 enabled (all01, all03, all04, all05, sov02, sov06, sov07; sov01 and
+sov03 disabled); yr-native-planning-click, -planning, -skirmish-smoke, -choose-map, -tank-bunker; RA2 skirmish, save,
+original, combat, production, allied1, walls, planning-click, forcewin, won all01 and sov01; repo-hygiene, host-paths:
+18 of 18. check_tree clean. Calibration used: no.
