@@ -2,8 +2,8 @@
 # tools/update_rebuild.sh: src/, include/ and LICENSE.md, adopted.csv (manifests/adopted.csv);
 # symbols.tsv derived from manifests/catalog (tools/make_symbols.py).
 # Never edit these files: port changes go in ra2/fixups.json and ra2/glue. tools/check_tree.py checks this list.
-commit 51c8fbe49b27dde1b889521793860a5e9ba8518e
-public-snapshot 51c8fbe49b27dde1b889521793860a5e9ba8518e
+commit 9503879be2a6fbf9cf798ab28428fa9e524a468f
+public-snapshot 9503879be2a6fbf9cf798ab28428fa9e524a468f
 sha256 85637c76b1b9e30e67cdd9ad514e5fe5837eac57bbeb479957d860739c70d470 LICENSE.md
 sha256 692f8d867cba9bd5916c7196217d6ed7e2219e170083e252fa20bb527ee9bff8 adopted.csv
 sha256 ec381be8a6bda4fd4b6a9f859db6fc727da9328d85b1fc65543c1577cadca177 include/_WSProto.h

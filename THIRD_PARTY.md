@@ -30,7 +30,7 @@ recovered source, which adopted text from the projects below with attribution; e
 
 `src`, `include`, `LICENSE.md` and `manifests/adopted.csv` of redalert2-decomp (its exact tree, at the repository
 root since its 2026-11-25 layout move; `rebuild/` before) at the commit in `vendor/ra2-rebuild/PIN` (main
-commit `51c8fbe49b`, 2026-12-02, every code function exact; lane P91), copied unchanged by `tools/update_rebuild.sh`; `symbols.tsv` is derived from its catalog
+commit `9503879be2`, 2026-12-02, every code function exact; lane P91; hashes here are those after redalert2-decomp's history rewrite of 2026-12-03), copied unchanged by `tools/update_rebuild.sh`; `symbols.tsv` is derived from its catalog
 `manifests/catalog` (names and addresses). `tools/check_tree.py` fails when a vendored file differs from its PIN digest.
 
 Most of the rebuild's text is adopted whole-file from **mischa85/RedAlert2** (`github.com/mischa85/RedAlert2`;
@@ -64,7 +64,7 @@ linked here.
 ## Vendored Yuri's Revenge tree: `vendor/ra2-decomp` and `vendor/tibsun`
 
 The Yuri's Revenge port (`yr/`) builds from the tree the decompilation repository pinned for it (`yr/` of
-redalert2-decomp, here copied from its commit `1000f95e7e` (ports lane P91, 2026-12-02; earlier `5cb1058596` by P90, `c768a31a42` by P64) by `tools/update_yr_vendor.sh`, unchanged; each folder's
+redalert2-decomp, here copied from its commit `a753f4febd` (ports lane P91, 2026-12-02; earlier `a500da135f` by P90, `c768a31a42` by P64) by `tools/update_yr_vendor.sh`, unchanged; each folder's
 `PIN` holds the upstream commit, the redalert2-decomp commit and the SHA-256 of every file, and `tools/check_tree.py`
 fails when a file differs):
 

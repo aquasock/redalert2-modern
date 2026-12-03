@@ -111,10 +111,16 @@ bool closed_combo(const Window *w)
 {
     return w && (w->style & 3) != 1 && !strcasecmp(w->cls.c_str(), "ComboBox");
 }
+// The height a create, a template or a move gives is the dropped size only when it is taller than
+// the selection field, as Windows does: its combo box keeps the dropped rectangle when a move gives
+// the field's own height or less, so a dialog relayout that moves its controls by their window
+// rectangles leaves the drop lists as they were. Yuri's Revenge's dialog relayout
+// (OwnerDraw::UpdateControlPosition 0x0060C4A0: each child moved by its GetWindowRect) does that,
+// and the Enhancements page's drop lists opened one row tall (lane P92, yr-native-interface-size).
 int combo_height(Window *w, int h)
 {
     if (!closed_combo(w)) return h;
-    w->drop_height = h;
+    if (h > w->sel_height + 6) w->drop_height = h;
     return w->sel_height + 6;
 }
 

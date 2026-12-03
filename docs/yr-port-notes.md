@@ -2767,3 +2767,29 @@ size drop list does not take the scripted pick (the page accepts 1x), so the 1.5
 (lane Y3's combo, git show 00f3236:yr/glue/ownrdraw_combo_native.inc) drew and picked its own drop list; the exact handler
 uses ComboDropWindowHandler. Next: trace the drop list's click in the exact code natively (row height, the 0x199 item, the
 close path; RA2's Combo_Proc needed a repaint/CB_SHOWDROPDOWN row, ra2/fixups.json lane P12).
+
+## Lane P92 (2026-12-03): the Enhancements drop lists on the exact ComboBoxHandler; pins renamed
+
+**yr-native-interface-size (fixed).** The drop list opened one row tall (ComboDropWin 181x23), so the scripted pick at
+y 182 fell outside it and closed the list without a choice. Traced under lldb: CB_GETDROPPEDCONTROLRECT answered the
+selection field's own rectangle (25 rows). Resize_Dialog (0x00775BC0) moves each combo by its dropped rectangle (121
+rows, right), then OwnerDraw::UpdateControlPosition (0x0060C4A0, FUN_0060B740 per child) moves every child again by
+its GetWindowRect, which for a combo is the field (25), and the port's combo box (port/src/user32.cpp combo_height) took
+any create or move height as the dropped height. Windows keeps the dropped rectangle when a move gives the field's own
+height or less; the port now does the same (shared platform code, both games; no original case moved a combo by a
+smaller height on purpose). The exact list then opens 4 rows of 23 from y 143: the test's pick moved from y 182
+(1.25x in the exact list; the retired draft's rows lay differently) to y 200 (1.5x). Passes.
+**Two rows like RA2's Combo_Proc rows (ra2/fixups.json lane P12)**: window dumps showed the open list without its
+backing (the page's rows through it) and, after the pick, the list's '1.25x' left on the page. yr/fixups.json now
+invalidates the dialog (and the list) when ComboBoxHandler's CB_SHOWDROPDOWN opens or closes the list and tells the
+box's previous procedure the dropped state (the arrow drawn pressed; a second click on the arrow closes the list).
+Checked on dumps: the open list is framed and opaque, the closed page clean.
+**Pins**: redalert2-decomp's history was rewritten (2026-12-03; contents unchanged): vendor/ra2-rebuild/PIN names
+9503879be2 (was 51c8fbe49b), the YR PINs' redalert2-decomp line a753f4febd (was 1000f95e7e); the upstream hashes
+(e6d7bf2b, dbfbfbfa) are unchanged. Sections above keep the hashes of their day.
+**Open**: yr-native-planning-click fails at its step 4 (after planning mode ends, a plain move click leaves the tank where
+it is) on the P91 and P92 builds; the pre-P91 binary (redalert2-modern main's build of 2026-11-28) passes all four
+steps, so the e6d7bf2b pin's matched code changed it (the planning helpers P91 removed were dead). Not traced (time
+box). The YR won replays all01, all03, all04 (game lost) and all05, sov01 (no win in 2400 s) fail on P91's build
+(sov02 passes): the matched code changes the simulation; a campaign lane re-records them. P91's full run stopped during sov03 (its ctest process ended without a summary), so sov03, sov06, sov07, crash-all05 and one-game-toggle did not run there.
+**member_aliases.tsv** regenerated with RA2_LLVM_MINGW set, as the ctest runs it: P91's regeneration (no toolchain in its shell) had left every offset_win64 empty, which the ctest (and the Windows build's aliases) need.

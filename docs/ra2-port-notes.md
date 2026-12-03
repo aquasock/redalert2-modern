@@ -1377,3 +1377,13 @@ drafts until today (only src/ownrdraw.cpp and LICENSE.md change on the vendored 
 - Still compiled with RB_NON_MATCHING (default ON): upstream's 54 "unplaced" parked blocks (TibSun text of functions
   the RA2 executable does not contain) and BlitTransLucent50<T>::BlitForward's C loop in blitblit.h (the exact row is
   binary-derived __asm). None is a draft of an original function; turning the option off is a separate check.
+
+## Lane P92 (2026-12-03): pins renamed after redalert2-decomp's history rewrite
+
+redalert2-decomp's history was rewritten (account name and email; every commit hash changed, file contents unchanged).
+vendor/ra2-rebuild/PIN's commit and public-snapshot lines now name 9503879be2a6fbf9cf798ab28428fa9e524a468f (was
+51c8fbe49b, the tree P91 pinned); the YR PINs' redalert2-decomp line names a753f4febd27a01e738d18f07eb164c3d55b2ab0 (was
+1000f95e7e). Earlier lane sections keep the hashes of their day; the old-to-new map is the owner's
+(private/backups/commit-map-20261203.txt in redalert2-native). check_tree clean.
+Port fix (shared platform, both games): port/src/user32.cpp's combo box takes a create or move height as the dropped
+height only when it is taller than the selection field, as Windows does (see yr-port-notes, lane P92).

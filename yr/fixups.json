@@ -575,6 +575,18 @@
    "why": "Lane P91 (pointer width; found by yr-native-choose-map after the e6d7bf2b pin: signal 11 in Scenario_Select_Callback reading a MultiMission through a cut pointer): WinNode::id is a list or combo row's item data (CB_/LB_SETITEMDATA store lparam there; 0x199 and GETITEMDATA return it). ListBoxHandler and ComboBoxHandler, exact upstream since e6d7bf2b, keep it there, and the Choose Map list, the load/save lists and the lobby lists keep pointers in it, cut to 32 bits by the int. Pointer-sized natively, as the RA2 tree's TextNode::ID row (ra2/fixups.json, lane P8)."
   },
   {
+   "file": "src/ownrdraw.cpp",
+   "old": "\t\t\t\tOwnerDraw::Dialogs.remove(dropdown_window);\n\t\t\t\tdata->ComboBox.dropdown = NULL;\n\t\t\t}\n",
+   "new": "\t\t\t\tOwnerDraw::Dialogs.remove(dropdown_window);\n\t\t\t\tdata->ComboBox.dropdown = NULL;\n\t\t\t\tCallWindowProc(proc, window, CB_SHOWDROPDOWN, FALSE, 0);   /* NATIVE (lane P92): see the row */\n\t\t\t\tInvalidateRect(GetParent(window), NULL, FALSE);\n\t\t\t}\n",
+   "why": "Lane P92 (as RA2's Combo_Proc rows, ra2/fixups.json lane P12; found by yr-native-interface-size's window dumps once the drop lists opened at their full height): OwnerDraw::ComboBoxHandler (0x00617250) is exact upstream since e6d7bf2b and, like RA2's Combo_Proc, closes its drop list without repainting the dialog under it, so the list's rows stayed on the screen over the rows below (the Enhancements page left '1.25x' between Map zoom and Picture scaling). The port keeps no update regions, so nothing else repaints the page; the parent is invalidated, and the box's previous procedure (the port's combo state, which answers CB_GETDROPPEDSTATE for the paint's arrow and the click's open-or-close test) is told the list closed. Port behaviour, not the original's text; the retired draft (lane Y3) did the same."
+  },
+  {
+   "file": "src/ownrdraw.cpp",
+   "old": "\t\tShowWindow(dropdown_window, SW_SHOWNORMAL);\n\n\t\tdata->ComboBox.dropdown = dropdown_window;\n\t\tbreak;\n",
+   "new": "\t\tShowWindow(dropdown_window, SW_SHOWNORMAL);\n\n\t\tdata->ComboBox.dropdown = dropdown_window;\n\t\tCallWindowProc(proc, window, CB_SHOWDROPDOWN, TRUE, 0);   /* NATIVE (lane P92): see the row */\n\t\tInvalidateRect(dropdown_window, NULL, FALSE);\n\t\tInvalidateRect(GetParent(window), NULL, FALSE);\n\t\tbreak;\n",
+   "why": "Lane P92 (as the row above; RA2's Combo_Proc open-path row, lane P12): the drop list's frame and backing reach the screen only through the dialog's repaint (the dialog painted, then its ComboDropWin children last); without it the open list had no backing and the page's rows showed through it. The list and the parent are invalidated after the list is shown, and the box's previous procedure is told it dropped, so the paint draws the arrow pressed and a second click on the arrow closes the list (WM_LBUTTONDOWN posts CB_SHOWDROPDOWN with !CB_GETDROPPEDSTATE)."
+  },
+  {
    "file": "src/map.cpp",
    "append": "map_zones_native.inc",
    "why": "MapClass's zone and pathfinding functions, Place_Down/Pick_Up, threat, bridge repair and fog tests, unmatched in the YR tree; TibSun's text, adopted with attribution (lane Y3). (Is_Same_Cell_Zone retired by lane P90: matched upstream at 5d9f1c00.)"
