@@ -2846,3 +2846,20 @@ sold with a tank inside, then the tank destroyed: UnloadBunker and Take_Damage) 
 sov03 disabled); yr-native-planning-click, -planning, -skirmish-smoke, -choose-map, -tank-bunker; RA2 skirmish, save,
 original, combat, production, allied1, walls, planning-click, forcewin, won all01 and sov01; repo-hygiene, host-paths:
 18 of 18. check_tree clean. Calibration used: no.
+
+## Lane P97 (2026-12-03): YR Soviet 1 and Soviet 3 re-recorded on the e6d7bf2b pin (user's go, 2026-12-03)
+
+Resumed from lane P95's recordings through the step server (scripts in private/campaign_saves/yr/scripts/p97, recordings
+and checkpoints in private/campaign_saves/yr/sov01/p97 and sov03/p97). Nothing in the game, glue or fixups was changed;
+no crash, trap or assertion. The committed recordings drop the step server's log-only harness orders (`locals`, `path`,
+`units`); each reruns with ra2_campaign.py --game yr to the same win tick.
+
+| Mission | Result | Notes |
+| --- | --- | --- |
+| Soviet 1 | won at tick 66,933 | P95's t2-base-61183.replay to 50,447 (the base taken, 26,000 credits, power 471/710). What took P95's naval yard: two Allied Grand Cannons (GTGCAN 71,94 and 75,98) beside Yuri's gattling 75,93 and three lashers, all in reach of the shore by 66,106. s1a97.py: two power plants (971/710) and Rhinos to 16, then every Rhino at the lashers, the gattling and both cannons (ten Rhinos lost; clear at 59,239). s1b97.py: NAYARD at 66,106 (60,022), unharmed after. s1c97.py (P79's s1l.py with a third APC): three SAPCs, 4 dogs and 10 conscripts plus Boris loaded at 75,101, sailed 64,92 - 60,78 - 56,65 and driven onto the beach 52,64 (all three survived), unloaded; the Dominator took Boris's first airstrike (963/1,000) and the win (SP3.6c) followed at 66,933 |
+| Soviet 3 | won at tick 50,790 | P95's lock.replay to 24,810. s3a97.py phase a: Grizzlies bought from the income and gathered at 48,45 (14 by 34,494); the sniper's move clicks had landed on objects (a tank on 49,48): moved by free cells, past two lashers that wounded it. Phase b: the sniper killed the initiates at 55,27-30 before it fell (37,444); the tanks took the gattlings 51,36, 51,33 and 56,29, then Yuri's barracks YABRCK 64,30 (no more initiates; attacked from its south, out of the Dominator's gattling ring at 59-65,18-24). Phase c: Boris at 52,30, the tanks (7-8) guarding him against anything within 9 cells, his airstrike on YAPPET every 600 ticks: 802, 504, then gone at 47,666 with Boris alive; Player Wins_Delay, won at 50,790 |
+
+**Checks** (build/p97): yr-campaign-won 9 of 9 (all01, all03, all04, all05, sov01, sov02, sov03, sov06, sov07; none
+disabled); yr-native-planning-click, -planning, -skirmish-smoke, -choose-map, -tank-bunker; RA2 skirmish, save, original,
+combat, production, allied1, walls, planning-click, forcewin, won all01 and sov01; repo-hygiene, host-paths: 18 of 18.
+check_tree clean. Lane-hours: about 1.5. Calibration used: no.
