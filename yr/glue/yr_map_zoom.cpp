@@ -51,6 +51,8 @@ extern "C" void ra2_enh_in_play(int on);
 extern "C" __attribute__((weak)) int ra2_enh_zoom_gestures(void) { return 0; }
 extern "C" __attribute__((weak)) void ra2_enh_set_render_scale(int) {}
 extern "C" __attribute__((weak)) void ra2_enh_set_dialog_screen(int) {}
+extern "C" __attribute__((weak)) void ra2_enh_set_dialog_box(int, int) {}
+extern "C" __attribute__((weak)) void ra2_enh_loading(void) {}
 extern GameOptionsClass Options;
 bool Yr_Sidebar_Remake(int screen_height);   // glue/yr_interface_size.cpp (lane N19)
 void Yr_Hd_Vehicles_Start();   // glue/yr_hd_vehicles.cpp: HD vehicles taken when a game starts or loads (lane N19)
@@ -235,6 +237,7 @@ void Yr_Tooltip_Zoom(bool map_side, int *x, int *y, int width, int height)
 void Yr_Map_Zoom_Load()
 {
     ra2_enh_in_play(0);
+    ra2_enh_loading();   // its loading screen shown as the menus are (lane P100, host.cpp menu_like)
     Yr_Hd_Vehicles_Start();
     game_zoom = ra2_enh_map_zoom() * render_scale;
 }
@@ -255,6 +258,7 @@ void Yr_Map_Zoom_Leave()
 {
     view_asked = false;
     ra2_enh_in_play(0);
+    ra2_enh_loading();   // its loading screen shown as the menus are (lane P100, host.cpp menu_like)
 }
 
 // The scenario has started (Start_Scenario after its display mode change, native fixup): the game takes
@@ -418,7 +422,14 @@ void Yr_Art_Relayout()
 // backdrop left in a corner. For the dialogs' time the screen size is the window's (Options' size): each
 // dialog is laid out at the top left of the screen as the original lays it out at the window's size, the
 // interface art and backdrop layouts are made for it, and the host shows that part at the window's scale
-// (ra2_enh_set_dialog_screen). Restored when the loop ends; at render scale 1 nothing changes.
+// (ra2_enh_set_dialog_screen). Restored when the loop ends.
+//
+// And in a box (lane P100, as Red Alert 2's RB_Dialog_Screen; user report 2026-12-03 from the Mac, the in-game menu at a
+// widescreen mode, checked here at 1366x768): the in-play dialogs' art (the backdrop at the top left at its own size,
+// 856x736 from 1024 wide up; the column at the right edge; the command bar's pieces from both ends) fits 1024x768, 800x600
+// and 640x480 exactly, so at a larger play size the backdrop and the column stood apart with black between and below.
+// They are laid out at the largest of those the screen (or the window's size at a render scale) holds, at the top left,
+// and the host shows that box centred (ra2_enh_set_dialog_box; host.cpp update_layout), as the menus' panel.
 namespace Drawing { extern int RenderWidth; extern int RenderHeight; }
 extern int VideoModeWidth, VideoModeHeight;
 void __fastcall Relayout_Interface_Art(int width, int height);   // the dialogs' backdrop layout for a size (txtlabel2.cpp)
@@ -427,19 +438,41 @@ void Yr_Dialog_Screen(bool on)
 {
     static int saved_w = 0, saved_h = 0, saved_mw = 0, saved_mh = 0;
     if (on && !dialog_screen) {
-        if (render_scale == 1) return;
+        int w = Drawing::RenderWidth, h = Drawing::RenderHeight;
+        if (render_scale > 1) {
+            w = (w - 168) / render_scale + 168;
+            h = (h - 32) / render_scale + 32;
+        }
+        static const int sizes[3][2] = {{1024, 768}, {800, 600}, {640, 480}};
+        int bw = w, bh = h;
+        // Only where the pieces would stand apart (the backdrop, BKGDSM/MD/LG, narrower than the map column or shorter
+        // than the rows above the command bar; the iPhone Duo's 976x720 keeps the backdrop whole under the column's edge).
+        int back_w = w == 640 ? 640 - 168 : w == 800 ? 800 - 168 : 1024 - 168;
+        int back_h = w == 640 ? 480 - 32 : w == 800 ? 600 - 32 : 768 - 32;
+        bool apart = w - 168 > back_w || h - 32 > back_h;
+        for (int i = 0; apart && i < 3; ++i) {
+            if (w >= sizes[i][0] && h >= sizes[i][1]) {
+                bw = sizes[i][0];
+                bh = sizes[i][1];
+                break;
+            }
+        }
+        bool boxed = bw != w || bh != h;
+        if (render_scale == 1 && !boxed) return;
         saved_w = Drawing::RenderWidth;
         saved_h = Drawing::RenderHeight;
         saved_mw = VideoModeWidth;
         saved_mh = VideoModeHeight;
         dialog_screen = true;
-        int w = (saved_w - 168) / render_scale + 168, h = (saved_h - 32) / render_scale + 32;
+        w = bw;
+        h = bh;
         Drawing::RenderWidth = VideoModeWidth = w;
         Drawing::RenderHeight = VideoModeHeight = h;
         relayout_art(w, h, true);
         if (FUN_0072E260()) Relayout_Interface_Art(w, h);
-        ra2_enh_set_dialog_screen(1);
-        fprintf(stderr, "zoom: in-play dialogs at %dx%d (the screen %dx%d)\n", w, h, saved_w, saved_h);
+        if (render_scale > 1) ra2_enh_set_dialog_screen(1);
+        if (boxed) ra2_enh_set_dialog_box(w, h);
+        fprintf(stderr, "zoom: in-play dialogs at %dx%d%s (the screen %dx%d)\n", w, h, boxed ? " in a box" : "", saved_w, saved_h);
     } else if (!on && dialog_screen) {
         Drawing::RenderWidth = saved_w;
         Drawing::RenderHeight = saved_h;
@@ -449,6 +482,7 @@ void Yr_Dialog_Screen(bool on)
         Yr_Art_Relayout();
         if (FUN_0072E260()) Relayout_Interface_Art(saved_w, saved_h);
         ra2_enh_set_dialog_screen(0);
+        ra2_enh_set_dialog_box(0, 0);
         fprintf(stderr, "zoom: in-play dialogs end\n");
     }
 }

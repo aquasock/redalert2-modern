@@ -1871,6 +1871,12 @@
    "old": "float radius_squared = center_x * center_x + center_y * center_y;",
    "new": "float radius_squared = Yr_Chrono_Swirl_Radius2(center_x * center_x + center_y * center_y);   /* NATIVE (lane P96) */",
    "why": "Native addition (lane P96, Map zoom, Zoom gestures and Game interface size; not original behaviour): the chrono screen effect (TAction_SET_CHRONO_SCREEN_EFFECT 0x006E2F90, the time warp Allied 1's trigger plays after its first objective) swirls the compositing surface about its centre (FUN_0053BBA0 0x0053BBA0, FUN_0053C0A0 0x0053C0A0). With the zoom or the render scale the surface is larger than what the host shows (the view at its top left), so the swirl's centre lay at the shown part's bottom right (the user's Duo report, 2026-12-03). The swirl's radius squared (all three loops): the original's unless Yr_Chrono_Swirl_Area laid the swirl out (the original's at the zoom)."
+  },
+  {
+   "file": "src/options.cpp",
+   "old": "\tAllowHiResModes = INI_RA2MD.Get_Bool(\"Video\", \"AllowHiResModes\", AllowHiResModes);\n",
+   "new": "\tAllowHiResModes = INI_RA2MD.Get_Bool(\"Video\", \"AllowHiResModes\", AllowHiResModes);\n\tAllowHiResModes = true;   /* NATIVE (lane P100): every mode the port lists, for the session */\n",
+   "why": "Native addition (lane P100, codex1's real-PC check of 0.1.1, 2026-12-03; not original behaviour): the Options dialog's Set Game Resolution lists modes wider than 1024 or taller than 768 only with RA2MD.INI's [Video] AllowHiResModes (the Options dialog's mode list in mainopt.cpp, as the original). On Windows (and the Mac with widescreen off) the port's driver offers 12 modes (lane P99: the usual 16:9 and 16:10 ones) but only 640x480, 800x600 and 1024x768 reached the list unless the player's INI set the key. Set for the session after the settings are read, on every platform; Save_Settings never writes the key, so the player's INI is untouched."
   }
  ]
 }

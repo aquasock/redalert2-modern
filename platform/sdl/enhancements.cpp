@@ -476,7 +476,28 @@ extern "C" int ra2_enh_render_scale(void) { return render_scale; }
 int dialog_screen = 0;
 extern "C" void ra2_enh_set_dialog_screen(int on) { dialog_screen = on; }
 extern "C" int ra2_enh_dialog_screen(void) { return dialog_screen; }
-extern "C" int ra2_enh_sidebar_height(int screen_height)
+// The in-play dialogs' box (lane P100, user report 2026-12-03 from the Mac: the in-game menu at a widescreen mode had its
+// backdrop at the screen's top left and its column at the right edge, black between): the in-play dialogs' art (the
+// backdrop, the column, the command bar's pieces) fits 1024x768, 800x600 and 640x480 exactly, so on a screen where they would stand apart the
+// game lays them out at the largest of those the screen holds, at its top left (ra2/glue/zoom_native.inc RB_Dialog_Screen,
+// yr/glue/yr_map_zoom.cpp Yr_Dialog_Screen), and the host shows that box centred (host.cpp update_layout), as the menus'
+// 800x600. 0x0: no box (the dialogs fill the screen, as in the original at its own modes).
+int dialog_box_w = 0, dialog_box_h = 0;
+extern "C" void ra2_enh_set_dialog_box(int w, int h)
+{
+    dialog_box_w = w > 0 && h > 0 ? w : 0;
+    dialog_box_h = w > 0 && h > 0 ? h : 0;
+}
+bool ra2_enh_dialog_box(int *w, int *h)
+{
+    *w = dialog_box_w;
+    *h = dialog_box_h;
+    return dialog_box_w > 0;
+}
+// The rows alone, nothing noted (lane P100: the Mac's widescreen asks it for every listed mode at each shell idle step,
+// host.cpp widescreen_mode; through ra2_enh_sidebar_height that logged a line per mode per step, some 300,000 lines a
+// minute in the menus, and left the noted height at the last listed mode's).
+extern "C" int ra2_enh_sidebar_rows_for(int screen_height)
 {
     load();
     double ratio = atof(current["uisize"].c_str());
@@ -495,6 +516,11 @@ extern "C" int ra2_enh_sidebar_height(int screen_height)
         while (h < screen_height && !ra2_enh_sidebar_buttons_inside(h)) h += 2;   // a few rows less enlarged
         if (h > screen_height) h = screen_height;
     }
+    return h;
+}
+extern "C" int ra2_enh_sidebar_height(int screen_height)
+{
+    int h = ra2_enh_sidebar_rows_for(screen_height);
     if (h != sidebar_rows || screen_height != sidebar_for)
         fprintf(stderr, "enhancements: sidebar %d of %d screen rows (interface %sx)\n", h, screen_height, current["uisize"].c_str());
     sidebar_for = screen_height;
@@ -522,6 +548,7 @@ int view_rect[4] = {0, 0, 0, 0}, full_rect[4] = {0, 0, 0, 0};   // the view and 
 double show_rect[4] = {0, 0, 0, 0};    // the part of the view shown (continuous zoom: fractional; lane C16)
 int show_generation = 0;               // counts the changes of view and shown part (the host's layout follows)
 bool in_play = false;          // a game frame ran since the last scenario start or load, and the game goes on
+bool loading = false;          // a scenario started or a game was loaded, and no game frame has run since (lane P100)
 }
 // The zoom for the game that starts now (the setting; 1 without one).
 extern "C" double ra2_enh_map_zoom(void)
@@ -572,7 +599,16 @@ bool ra2_enh_tactical_rect(int full[4])
 }
 // In play (a game frame ran) or not (a scenario starting or loading: its loading screen
 // and movies are shown whole).
-extern "C" void ra2_enh_in_play(int on) { in_play = on != 0; }
+extern "C" void ra2_enh_in_play(int on)
+{
+    in_play = on != 0;
+    if (in_play) loading = false;
+}
+// A scenario starts or a game is loaded (lane P100, user report 2026-12-03: the loading screen ignored Menu fill's Scale
+// to fit): its loading screen (LoadProgressManager, an 800x600 picture centred on the screen as the menus' panel) is
+// shown as the menus are until the game's first frame (host.cpp menu_like).
+extern "C" void ra2_enh_loading(void) { loading = true; }
+bool ra2_enh_loading_shown() { return loading && !in_play; }
 // The host's question (the touch controls, lane C10; the split layout, C11): has a game frame
 // run since the last scenario start or load, and is the game still on? Cleared when Main_Loop
 // reports the game over (the score screen, the next mission's movies and the menus).

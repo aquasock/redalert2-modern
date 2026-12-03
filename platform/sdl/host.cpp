@@ -26,6 +26,8 @@ int ra2_enh_map_generation();
 bool ra2_enh_tactical_rect(int full[4]);
 extern "C" int ra2_enh_zoom_gestures(void);
 bool ra2_enh_game_in_play();   // platform/sdl/enhancements.cpp: a game frame ran since the scenario started
+bool ra2_enh_loading_shown();  // platform/sdl/enhancements.cpp: a scenario's loading screen, before its first frame (P100)
+bool ra2_enh_dialog_box(int *w, int *h);   // platform/sdl/enhancements.cpp: the in-play dialogs' box (P100)
 // A scripted point "@ID..." as game pixels (port/src/run_progress.cpp asks the
 // skirmish harness); 0 when it has no answer.
 extern "C" int ra2port_resolve_point(const char *spec, int *x, int *y);
@@ -157,6 +159,8 @@ std::vector<Region> regions;
 bool layout_dirty = true;
 bool menu_fill_on = false;        // the Menu fill enhancement (fill_menu_bands)
 bool menu_scale_fit = false;      // Menu fill: Scale to fit (update_layout)
+bool menu_like();                 // a menu, or a scenario's loading screen, is shown (below)
+bool dialog_box_shown(int *w, int *h);
 
 // The touch controls (Scout1248): on where the screen is touched (iOS), or with
 // RA2_NATIVE_TOUCH_UI=1 (tests). A column of toggles at the usable part's left edge:
@@ -287,6 +291,7 @@ bool is_fullscreen() { return window && (SDL_GetWindowFlags(window) & SDL_WINDOW
 int render_scale = 1;                       // the game's screen to the window's (lane C16; update_layout_scaled)
 extern "C" int ra2_enh_render_scale(void);
 extern "C" int ra2_enh_sidebar_height(int screen_height);   // enhancements.cpp: the sidebar surface's rows (widescreen)
+extern "C" int ra2_enh_sidebar_rows_for(int screen_height); // enhancements.cpp: the same, nothing noted or logged (P100)
 extern "C" int ra2_enh_dialog_screen(void);   // platform/sdl/enhancements.cpp: in-play dialogs at the window's size (C16)
 // Widescreen (lane Y8; link/native_widescreen.cpp): the Mac app's game mode follows its window, so
 // after the window's first size the game's mode changes never resize the window.
@@ -392,6 +397,23 @@ float pixel_density()
     if (!window || !SDL_GetWindowSize(window, &ww, &wh) || !SDL_GetWindowSizeInPixels(window, &pw, &ph) || ww <= 0) return 1.0f;
     return (float)pw / (float)ww;
 }
+// The menus' presentation (Menu fill: the panel centred, at the picture's scale or scaled to fit, the bands black or
+// blurred) is also the loading screen's (lane P100, user report 2026-12-03 from the Mac: "the loading screen doesn't
+// follow the scale setting": with Scale to fit the menus filled the window and the mission's or skirmish's loading
+// screen, LoadProgressManager's 800x600 picture centred on the screen as the menus' panel, was shown at the picture's
+// scale, small in the middle). Not during a movie or in play.
+bool menu_like()
+{
+    if (ra2port::movie_playing() || ra2_enh_game_in_play()) return false;
+    return ra2port_menu_shown() || ra2_enh_loading_shown();
+}
+// The in-play dialogs laid out in a box at the screen's top left (lane P100: the in-game menu at a widescreen mode or
+// 1280x1024; ra2/glue/zoom_native.inc RB_Dialog_Screen): shown centred as the menus' panel.
+bool dialog_box_shown(int *w, int *h)
+{
+    if (!ra2_enh_dialog_box(w, h) || !ra2_enh_game_in_play() || !ra2port_menu_shown() || ra2port::movie_playing()) return false;
+    return *w <= pic_w && *h <= pic_h;
+}
 // The split layout applies in play only (C11, user report 2026-11-13): the sidebar surface is
 // made shorter from the start (the next game's interface size), but the menus, the movies
 // (the Movies menu's, a mission's briefing) and the loading and score screens draw over the
@@ -426,14 +448,23 @@ bool update_layout_scaled()
         if (ra2_enh_dialog_screen()) {
             // The in-play dialogs laid out at the window's size at the screen's top left (lane C16,
             // link/native_map_zoom.cpp Native_Dialog_Screen): that part at the window's scale, as the
-            // original at the window's size.
-            double px = usable.x + (usable.w - nominal_w * scale) / 2, py = usable.y + (usable.h - nominal_h * scale) / 2;
-            picture = hostos::Rect{px, py, nominal_w * scale, nominal_h * scale};
+            // original at the window's size. In a box when the window's size is not one their art fits
+            // (lane P100): the box centred, as large as the window holds with Menu fill's Scale to fit.
+            double dw = nominal_w, dh = nominal_h;
+            int bw = 0, bh = 0;
+            bool boxed = dialog_box_shown(&bw, &bh);
+            if (boxed) {
+                dw = bw;
+                dh = bh;
+                if (menu_scale_fit) scale = SDL_min(usable.w / dw, usable.h / dh);
+            }
+            double px = usable.x + (usable.w - dw * scale) / 2, py = usable.y + (usable.h - dh * scale) / 2;
+            picture = boxed ? hostos::Rect{px, py, pic_w * scale, pic_h * scale} : hostos::Rect{px, py, nominal_w * scale, nominal_h * scale};
             regions.clear();
             // Only that part is shown (lane N20): with a Game interface size the window is wider than the
             // part, and the rest of the screen (the last game frame past the dialogs) showed beside it.
-            regions.push_back(Region{0, 0, nominal_w, nominal_h, px, py, nominal_w * scale, nominal_h * scale});
-            log_layout("host: layout: in-play dialogs at %.0fx%.0f, the screen's top left\n", nominal_w, nominal_h);
+            regions.push_back(Region{0, 0, dw, dh, px, py, dw * scale, dh * scale});
+            log_layout("host: layout: in-play dialogs at %.0fx%.0f%s, the screen's top left\n", dw, dh, boxed ? " in a box" : "");
             if (system_toolbar) hostos::keys_button_place(keys_rect());
             return true;
         }
@@ -488,8 +519,7 @@ bool update_layout_scaled()
         // Menu fill's Scale to fit (lane N28, user report 2026-11-21 from the Duo: Red Alert 2's menus
         // letterboxed on all four sides with Zoom gestures on): the 800x600 menu at the screen's centre
         // as large as the window holds, as update_layout shows it without a render scale.
-        bool fit = menu_scale_fit && ra2port_menu_shown() && !ra2port::movie_playing() && !ra2_enh_game_in_play()
-                   && pic_w >= 800 && pic_h >= 600;
+        bool fit = menu_scale_fit && menu_like() && pic_w >= 800 && pic_h >= 600;
         if (fit) scale = SDL_min(usable.w / 800, usable.h / 600);
         picture = hostos::Rect{cx - pic_w * scale / 2, cy - pic_h * scale / 2, pic_w * scale, pic_h * scale};
         regions.clear();
@@ -582,18 +612,33 @@ void update_layout()
     // rest of a larger screen, black, overflows the window and is cut). Menus only, not during a movie
     // or in play.
     double fit_w = pw, fit_h = pic_h;
-    if (menu_scale_fit && !split_on && !zoom_on && ra2port_menu_shown() && !ra2port::movie_playing()
-            && !ra2_enh_game_in_play() && pic_w >= 800 && pic_h >= 600) {
+    if (menu_scale_fit && !split_on && !zoom_on && menu_like() && pic_w >= 800 && pic_h >= 600) {
         fit_w = 800;
         fit_h = 600;
     }
     double scale = SDL_min(usable.w / fit_w, usable.h / fit_h);
     split_scale = scale;
-    picture = hostos::Rect{usable.x + (usable.w - pw * scale) / 2, usable.y + (usable.h - pic_h * scale) / 2, pw * scale, pic_h * scale};
-    if (fit_w != pw || fit_h != pic_h || (ra2port_menu_shown() && !ra2_enh_game_in_play()))
-        log_layout("host: layout: menu %dx%d at the scale of %.0fx%.0f: picture %.0f,%.0f %.0fx%.0f in %.0fx%.0f\n", pic_w, pic_h,
-                   fit_w, fit_h, picture.x, picture.y, picture.w, picture.h, usable.w, usable.h);
     regions.clear();
+    int bw = 0, bh = 0;
+    if (!split_on && !zoom_on && dialog_box_shown(&bw, &bh)) {
+        // The in-play dialogs in a box at the screen's top left (lane P100): the box centred, at the picture's scale
+        // (as the menus' 800x600 panel), or as large as the window holds with Menu fill's Scale to fit; only the box is
+        // shown (the rest of the screen holds the last game frame).
+        if (menu_scale_fit) scale = SDL_min(usable.w / bw, usable.h / bh);
+        split_scale = scale;
+        double px = usable.x + (usable.w - bw * scale) / 2, py = usable.y + (usable.h - bh * scale) / 2;
+        picture = hostos::Rect{px, py, pic_w * scale, pic_h * scale};
+        regions.push_back(Region{0, 0, (double)bw, (double)bh, px, py, bw * scale, bh * scale});
+        log_layout("host: layout: in-play dialogs in a box %dx%d of %dx%d: %.0f,%.0f %.0fx%.0f in %.0fx%.0f\n", bw, bh, pic_w, pic_h,
+                   px, py, bw * scale, bh * scale, usable.w, usable.h);
+        if (system_toolbar) hostos::keys_button_place(keys_rect());
+        return;
+    }
+    picture = hostos::Rect{usable.x + (usable.w - pw * scale) / 2, usable.y + (usable.h - pic_h * scale) / 2, pw * scale, pic_h * scale};
+    if (fit_w != pw || fit_h != pic_h || (ra2port_menu_shown() && !ra2_enh_game_in_play()) || menu_like())
+        log_layout("host: layout: %s %dx%d at the scale of %.0fx%.0f: picture %.0f,%.0f %.0fx%.0f in %.0fx%.0f\n",
+                   ra2port_menu_shown() ? "menu" : "loading screen", pic_w, pic_h,
+                   fit_w, fit_h, picture.x, picture.y, picture.w, picture.h, usable.w, usable.h);
     if (split_on || zoom_on) {
         double map_w = pic_w - kSidebarWidth;
         auto add = [](double sx, double sy, double sw, double sh, double dx, double dy, double dw, double dh) {
@@ -1889,17 +1934,31 @@ void draw_overlay(float density)
 // before. RA2_NATIVE_MENU_FILL=backdrop|off overrides the setting (tests). Returns whether it
 // drew the picture itself.
 SDL_Texture *menu_blur[4] = {nullptr, nullptr, nullptr, nullptr};
-bool menu_fill_active()
+// The panel (game pixels): the menus' and the loading screen's 800x600 at the screen's centre, or the in-play dialogs'
+// box at its top left (lane P100).
+bool menu_fill_active(double panel[4])
 {
     if (!menu_fill_on || !texture) return false;
-    if (!ra2port_menu_shown() || ra2port::movie_playing() || ra2_enh_game_in_play()) return false;
+    int bw = 0, bh = 0;
+    if (dialog_box_shown(&bw, &bh)) {
+        panel[0] = panel[1] = 0;
+        panel[2] = bw;
+        panel[3] = bh;
+        return true;
+    }
+    if (!menu_like()) return false;
+    panel[0] = (pic_w - 800) / 2;
+    panel[1] = (pic_h - 600) / 2;
+    panel[2] = 800;
+    panel[3] = 600;
     return pic_w >= 800 && pic_h >= 600;
 }
 bool fill_menu_bands(float density)
 {
-    if (!menu_fill_active()) return false;
+    double p[4];
+    if (!menu_fill_active(p)) return false;
     double scale = picture.w / pic_w;
-    double gx0 = (pic_w - 800) / 2, gy0 = (pic_h - 600) / 2;            // the panel in game pixels
+    double gx0 = p[0], gy0 = p[1], gw = p[2], gh = p[3];                // the panel in game pixels
     double wx0 = picture.x + gx0 * scale, wy0 = picture.y + gy0 * scale; // ... and in window points
     int ww = 0, wh = 0;
     SDL_GetWindowSize(window, &ww, &wh);
@@ -1919,7 +1978,7 @@ bool fill_menu_bands(float density)
         SDL_SetRenderTarget(renderer, menu_blur[i]);
         SDL_FRect to = {0, 0, (float)sizes[i][0], (float)sizes[i][1]};
         if (i == 0) {
-            SDL_FRect src = {(float)gx0, (float)gy0, 800, 600};
+            SDL_FRect src = {(float)gx0, (float)gy0, (float)gw, (float)gh};
             SDL_RenderTexture(renderer, texture, &src, &to);
         } else {
             SDL_RenderTexture(renderer, menu_blur[i - 1], nullptr, &to);
@@ -1928,8 +1987,8 @@ bool fill_menu_bands(float density)
     SDL_SetRenderTarget(renderer, old);
     SDL_SetTextureScaleMode(texture, mode_before);
     // Cover the whole window at the panel's aspect (4:3), centred: uniform scale, the overflow cut.
-    double cover = SDL_max(ww / 800.0, wh / 600.0);
-    double cw = 800 * cover, ch = 600 * cover;
+    double cover = SDL_max(ww / gw, wh / gh);
+    double cw = gw * cover, ch = gh * cover;
     SDL_FRect back = {(float)((ww - cw) / 2 * density), (float)((wh - ch) / 2 * density), (float)(cw * density),
                       (float)(ch * density)};
     SDL_RenderTexture(renderer, menu_blur[3], nullptr, &back);
@@ -1938,8 +1997,8 @@ bool fill_menu_bands(float density)
     SDL_FRect whole = {0, 0, (float)(ww * density), (float)(wh * density)};
     SDL_RenderFillRect(renderer, &whole);
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
-    SDL_FRect src = {(float)gx0, (float)gy0, 800, 600};
-    SDL_FRect panel = {(float)(wx0 * density), (float)(wy0 * density), (float)(800 * scale * density), (float)(600 * scale * density)};
+    SDL_FRect src = {(float)gx0, (float)gy0, (float)gw, (float)gh};
+    SDL_FRect panel = {(float)(wx0 * density), (float)(wy0 * density), (float)(gw * scale * density), (float)(gh * scale * density)};
     SDL_RenderTexture(renderer, texture, &src, &panel);
     return true;
 }
@@ -2038,7 +2097,9 @@ void present_now(const void *pixels, int width, int height, int pitch)
         if (split_wanted(&ratio) != split_on) layout_dirty = true;
         // The menus' scale (lane Y11b) follows the game: a menu shown or gone, a game starting.
         static int menu_state = -1;
-        int menu_now = ra2port_menu_shown() && !ra2port::movie_playing() && !ra2_enh_game_in_play();
+        int box_w = 0, box_h = 0;
+        int menu_now = (menu_like() ? 1 : 0) | (ra2port_menu_shown() ? 2 : 0);
+        if (dialog_box_shown(&box_w, &box_h)) menu_now |= 4 | box_w << 3 | box_h << 15;
         if (menu_now != menu_state) {
             menu_state = menu_now;
             layout_dirty = true;
@@ -2075,7 +2136,10 @@ void present_now(const void *pixels, int width, int height, int pitch)
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderClear(renderer);
         SDL_FRect dst = {(float)(picture.x * density), (float)(picture.y * density), (float)(picture.w * density), (float)(picture.h * density)};
-        if (texture && !regions.empty()) {
+        int box_w = 0, box_h = 0;
+        if (texture && !regions.empty() && dialog_box_shown(&box_w, &box_h) && fill_menu_bands(density)) {
+            // The in-play dialogs' box with Menu fill's Blurred backdrop (lane P100): drawn with its bands.
+        } else if (texture && !regions.empty()) {
             // Split or zoomed: each region of the picture at its own scale (the map view larger
             // with the zoom, the sidebar column's rows that its surface holds filling the height).
             for (const Region &r : regions) {
@@ -3006,7 +3070,7 @@ extern "C" int ra2_host_touch_click(void) { return left_press_touch ? 1 : 0; }
 void widescreen_mode(int lines, double aspect, int &tw, int &th)
 {
     th = lines;
-    int sidebar = ra2_enh_sidebar_height(th);
+    int sidebar = ra2_enh_sidebar_rows_for(th);
     double ratio = sidebar > 0 && sidebar < th ? (double)th / sidebar : 1.0;
     // (w - 168) + 168 * ratio == lines * aspect: the map at one scale, the sidebar column at ratio.
     tw = ((int)((th * aspect - kSidebarWidth * (ratio - 1)) / 8 + 0.5)) * 8;

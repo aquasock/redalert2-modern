@@ -10,8 +10,10 @@ app's widescreen (host.cpp ra2_host_widescreen_target, lane Y8): during the mode
 steps after the trial then laid the interface out again for the trial's mode on a screen of another size. Now no
 widescreen change is made while a trial's dialog is on top (ra2/glue/ownrdraw_native.inc), and a widescreen host lists
 the modes at its window's aspect (host.cpp update_widescreen_modes) in place of the port's fixed ones, so a picked mode
-is kept; the fixed list (Windows, iOS, the Mac with widescreen off) has the usual 16:9 and 16:10 modes too (shown,
-as by the original, with RA2.INI's AllowHiResModes).
+is kept; the fixed list (Windows, iOS, the Mac with widescreen off) has the usual 16:9 and 16:10 modes too. The
+original shows modes wider than 1024 or taller than 768 only with RA2.INI's AllowHiResModes; the port sets it for the
+session on every platform (lane P100, codex1's Windows check of 0.1.1: Options listed only the three 4:3 modes there),
+so the fixed run's INI has no AllowHiResModes and its 1280 x 720 row is reached only through that.
 
 Runs (each a fresh write folder; the clicks timed from each dialog's settling, "sN+ms"):
   wide      RA2_NATIVE_WIDESCREEN=1, window 1440x900, RA2.INI 800x600 (widened to 960x600 at the main menu):
@@ -19,7 +21,7 @@ Runs (each a fresh write folder; the clicks timed from each dialog's settling, "
             1440 x 900 row, Ok to the prompt and to the trial; the picture must match wide-ref and its margins outside
             the centred 800x600 menu be black; one widescreen change only (the main menu's), no second after the pick.
   wide-ref  the same window started at 1440x900: Options.
-  fixed     RA2_NATIVE_WIDESCREEN=0 (Windows' fixed modes), RA2.INI 800x600 with AllowHiResModes: Options, the list
+  fixed     RA2_NATIVE_WIDESCREEN=0 (Windows' fixed modes), RA2.INI 800x600 without AllowHiResModes: Options, the list
             (must hold 1280x720, 1366x768, 1920x1080), 1280 x 720 (small to large), Ok, Ok, the picture against
             fixed-ref-1280x720; then 800 x 600 (large to small), Ok, Ok, the picture against fixed-ref-800x600.
   fixed-ref-1280x720, fixed-ref-800x600: started at those modes: Options.
@@ -240,7 +242,7 @@ def main():
                   (int(ok_at[0] * 0.8), int(ok_at[1] * 0.8)), (1600, 900))
 
     # fixed: 800x600 -> 1280x720 (row 3: 640x480, 800x600, 1024x768, 1280x720, ...) -> 800x600 (row 1).
-    hires = [('AllowHiResModes', 'yes')]
+    hires = []    # no AllowHiResModes in the INI: the port sets it for the session (lane P100)
     script = options_clicks(800, 600)[2]
     up, up_ok = pick_clicks(2, 800, 600, 3, 1280, 720)
     down, down_ok = pick_clicks(4, 1280, 720, 1, 800, 600)
