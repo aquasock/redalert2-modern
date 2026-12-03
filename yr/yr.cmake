@@ -576,7 +576,7 @@ if(NOT WIN32)
     # Lane P94: these recordings were made before ra2-decomp e6d7bf2b corrected A* passability data (e70d26da); they part
     # from the simulation and wait for re-recording (owner, on the user's word 2026-12-03). sov02 and sov06 still win.
     # Lane P95 re-recorded Allied 1 (won at 32,608), Allied 5 (132,330), Allied 3 (28,362), Soviet 7 (174,227) and
-    # Allied 4 (72,717).
+    # Allied 4 (72,717); Soviet 1 and Soviet 3 not won in its box (docs/yr-port-notes.md, lane P95) and stay disabled.
     if(yr_won_name MATCHES "^(sov01|sov03)$")
       set_tests_properties(yr-native-campaign-won-${yr_won_name} PROPERTIES DISABLED TRUE)
     endif()
