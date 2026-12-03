@@ -44,6 +44,7 @@ sys.path.insert(0, os.path.join(HERE, '..', 'tools'))
 import game_process  # noqa: E402
 import mission_soak  # noqa: E402
 import ra2_step  # noqa: E402
+import wine as winehost  # noqa: E402
 
 SKIP = 77
 BAD = re.compile(r'AddressSanitizer|unrecovered|\btrap\b|signal \d+|SIG(SEGV|BUS|ILL|ABRT|FPE)|crash:|assert|not written|step-replay: .*not a recorded',
@@ -66,11 +67,30 @@ def main():
     ap.add_argument('--game', default='ra2', choices=['ra2', 'yr'], help='the game (lane P50): ra2-native or yr-native')
     ap.add_argument('--soak', type=int, default=0, help='the mission soak\'s digests every n game frames (diagnostics)')
     ap.add_argument('--survive', type=int, default=0, help='pass when this tick is reached with no fault (lane P55)')
+    ap.add_argument('--wine-prefix', default='', help='--binary is the Windows build, run under Wine in this fresh prefix '
+                    '(lane P101); skipped (77) without the build or Wine')
+    ap.add_argument('--wine', default='', help='the wine executable (else $RA2_NATIVE_WINE or PATH)')
     a = ap.parse_args()
     exe = 'gamemd.exe' if a.game == 'yr' else 'game.exe'
     if not a.data_dir or not os.path.isfile(os.path.join(a.data_dir, exe)):
         print('campaign-won: skipped: no installed game (%s) in --data-dir' % exe)
         return SKIP
+    prefix = None
+    if a.wine_prefix:
+        wine = winehost.find_wine(a.wine)
+        if not os.path.isfile(a.binary) or not wine:
+            print('campaign-won: skipped: %s' % ('no Wine' if os.path.isfile(a.binary) else 'no Windows build (--binary)'))
+            return SKIP
+        prefix = winehost.Prefix(wine, a.wine_prefix)
+    try:
+        return run(a, exe, prefix)
+    finally:
+        if prefix:
+            prefix.close()
+            shutil.rmtree(prefix.folder, ignore_errors=True)
+
+
+def run(a, exe, prefix):
     with open(a.replay) as f:
         text = f.read()
     m = re.search(r'^(\d+) # game over: won', text, re.M)
@@ -107,6 +127,8 @@ def main():
         env['UBSAN_OPTIONS'] = 'print_stacktrace=1:halt_on_error=0:log_path=' + os.path.join(work, 'ubsan')
     cmd = [a.binary, '--data-dir', a.data_dir, '--run-to=never', '--run-seconds=%d' % a.seconds, '--write-dir=' + write,
            '--input-script=' + script, '--game-args=-noaudio -CD.']
+    if prefix:
+        cmd, env = prefix.command(cmd), prefix.env(env)
     log = os.path.join(work, 'run.log')
     with open(log, 'w') as out:
         try:
@@ -114,7 +136,7 @@ def main():
         except subprocess.TimeoutExpired:
             code = -1
     with open(log, errors='replace') as f:
-        out = f.read()
+        out = f.read().replace('\r\n', '\n')   # under Wine the Windows build writes CRLF
     lines = out.splitlines()
     bad = []
     hits = [l for l in lines if BAD.search(l) and not l.startswith('input-script')]

@@ -2927,3 +2927,17 @@ globals at Session + offset, and yr_data.py defines 1,581 globals, not 1,587. Ve
 **Diagnostics kept** (yr/glue): soak-digest's `uid` (the scenario's last unique ID); RA2_NATIVE_SOAK_DUMP also logs
 `soak-techno ... id<ID>` and `soak-super` (each super weapon building's charge, the float test Animation_AI makes, the
 SuperClass flags); an `@^<id>` the step server cannot click says whether the object exists and where.
+
+**Test** (ra2/tests/ra2_campaign.py `--wine-prefix <dir> [--wine <wine>]`): the Windows build under Wine in a fresh
+prefix, deleted after. ctests `yr-native-campaign-won-wine-<mission>` (label yr-campaign-won-wine; given
+RA2_NATIVE_YR_WINDOWS_EXE, as yr-native-lan-pair-wine; skipped without it or Wine). 0.1.1's yr-native.exe fails sov02
+under it ("no game over", 111 unresolved points); the fixed one wins.
+
+**Results** (lane-p101's Windows build under Wine 11.18 on the Mac, ra2_campaign.py --game yr): Allied 1 32,608,
+Allied 3 28,362, Allied 4 72,717, Allied 5 132,330, Soviet 1 66,933, Soviet 2 9,858, Soviet 3 50,790 and Soviet 6
+120,111: each won at its recorded tick, score screen and save points checked. The packaged RA2.exe --game=yr (the PC's
+form) won Soviet 2 at 9,858. Soviet 2's 39 digests (state, RNG, uid) equal the Mac build's to the win. Soviet 7
+stops under Wine with a null call (signal 11, pc 0) at scenario frame ~20,608 (the power plant placed at 150,151 after
+`look 150 151`), and 0.1.1's exe stops there the same way under Wine, though 0.1.1 won Soviet 7 natively on the PC;
+both builds' digests agree with the PC's through 20,500: a Wine-only stop, not this fix (left for the PC check). Mac
+(ctest -L yr-campaign-won): 9 of 9.
