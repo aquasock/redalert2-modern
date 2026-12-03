@@ -2793,3 +2793,28 @@ steps, so the e6d7bf2b pin's matched code changed it (the planning helpers P91 r
 box). The YR won replays all01, all03, all04 (game lost) and all05, sov01 (no win in 2400 s) fail on P91's build
 (sov02 passes): the matched code changes the simulation; a campaign lane re-records them. P91's full run stopped during sov03 (its ctest process ended without a summary), so sov03, sov06, sov07, crash-all05 and one-game-toggle did not run there.
 **member_aliases.tsv** regenerated with RA2_LLVM_MINGW set, as the ctest runs it: P91's regeneration (no toolchain in its shell) had left every offset_win64 empty, which the ctest (and the Windows build's aliases) need.
+
+## Lane P94 (2026-12-02): planning-click and the won replays on the e6d7bf2b pin: the corrected A* table
+
+**Cause (both).** Not a click-path, planning, glue or alias regression. Upstream e70d26da ("Place 143 more data symbols at
+their original addresses", inside the 5d9f1c00..e6d7bf2b range) corrected six tables to gamemd.exe's values, among them
+AStarClass::Find_Path_Hierarchical's static `_passability_scores` ({1,0,0,1,0,1,1} -> {1,0,0,1,1,0,1,1}; gamemd.exe
+holds the new eight floats at file offset 0x3E3794, the old ones nowhere) and FootClass::Basic_Path's movement-zone table
+(two water entries); 1f89468f made FireDeathWeapon scale by 0.5 (not RAD_90). Units now take other routes from the first
+frames: the mission soak's digests of Allied 1 part from main's (P90 pin) at frame 7 (three Yuri initiates step east on
+main, north-east now). A build of lane-p91 with only the old A* table put back (a temporary fixup row, not committed)
+gives digests equal to main's to frame 6,000, passes the old planning-click and wins all nine replays and crash-all05:
+the table alone explains every failure.
+**yr-native-planning-click**: step 4's target (3 cells south-west of the tank) holds a harvesting Chrono Miner at the
+click on the new routes, so the click selects the miner (lldb on DisplayClass::Mouse_Left_Release: object the CMIN,
+ACTION_SELECT), as gamemd.exe would. Fixed in the test: step 4 clicks the first cell 3 away (south-west first) with no
+object on or beside it. No game, glue or fixups change.
+**Won replays** (build/p94, lane-p91 with the test fix): sov02 and sov06 win; all01, all03 and all04 are lost (ticks
+331,800, 43,948, 231,793); all05, sov01, sov03 and sov07 run to the end of their recordings (131,434, 102,543, 91,742,
+156,119) with no win (stopped there, not run to 2,400 s); crash-all05 loses the mission at tick 10,153. With the old A*
+table put back all ten pass. The recordings were made on the wrong table, so their clicks no longer fit the play; the
+digests part in each mission's own scenario at frame 10 (all01), 50 (all03), 950 (all04), 640 (all05), 1,930 (sov01).
+They need re-recording on this pin (seven won replays and crash-all05); not re-recorded by this lane.
+**Checks**: yr-native-planning-click and -planning, YR skirmish-smoke, save, choose-map; RA2 skirmish, save, original,
+combat, production, allied1, walls, planning-click, forcewin, won all01 and sov01; repo-hygiene, host-paths: 18 of 18.
+check_tree clean.
