@@ -586,9 +586,7 @@ if(NOT WIN32)
     # from the simulation and wait for re-recording (owner, on the user's word 2026-12-03). sov02 and sov06 still win.
     # Lane P95 re-recorded Allied 1 (won at 32,608), Allied 5 (132,330), Allied 3 (28,362), Soviet 7 (174,227) and
     # Allied 4 (72,717); Soviet 1 and Soviet 3 not won in its box (docs/yr-port-notes.md, lane P95) and stay disabled.
-    if(yr_won_name MATCHES "^(sov01|sov03)$")
-      set_tests_properties(yr-native-campaign-won-${yr_won_name} PROPERTIES DISABLED TRUE)
-    endif()
+    # Lane P97 re-recorded Soviet 1 (won at 66,933) and Soviet 3 (50,790); all nine run.
   endforeach()
   # ctest yr-native-campaign-crash-all05 (lane P55, a survive replay of lane P52's Allied 5 crash: the sold tank bunker's
   # tank) retired by lane P95: on the e6d7bf2b pin the recording parts at frame 640 and never reaches Yuri's bunker sale,
