@@ -67,12 +67,40 @@ void RB_Static_Movie_Name(HWND window, char const * name)
 // (host.cpp update_widescreen_modes), so a picked mode is normally kept as it is.
 static int const RB_CONFIRM_MODE_DIALOG = 217;   // IDD_OPT_CONFIRM_MODE (language.h)
 
+// Lane P102 (a player's report after 0.1.2: no zooming out below 1x). Zoom gestures' render scale (glue/zoom_native.inc
+// RB_Render_Size: the screen twice the window's in its map column, what lets the map zoom out to 0.5x) was taken only
+// where a mode is set: at the start and at Set Game Resolution. Two faults followed. (1) Trackpad and wheel zoom turned
+// on in the Enhancements page took effect only at the app's next start, so the gestures zoomed in but stopped at 1x
+// going out. (2) With it on and the Mac's widescreen, this check compared the scaled screen (1880x1504 for 1024x768)
+// with the window's mode, asked for a widened mode and Change_Display_Mode scaled that again: the menus changed mode
+// at every idle step, for ever. The check now works on the mode's own size (the scaled screen's map column and
+// height less the command bar divided by the scale, as RB_Dialog_Screen does; the host keeps the lines unscaled too,
+// host.cpp present_now), and a render scale that no longer matches the setting is put right here, in the menus, by
+// setting the same mode again (Change_Display_Mode takes the scale).
+extern "C" int ra2_enh_render_scale(void);
+extern "C" int ra2_enh_zoom_gestures(void);
+bool ra2_enh_game_in_play();   // platform/sdl/enhancements.cpp: a game frame ran since the scenario started
+
 void RB_Widescreen_Check(void)
 {
 	int w = 0, h = 0;
 	if (WS_Top_Window_ID() == RB_CONFIRM_MODE_DIALOG) return;
-	if (!ra2_host_widescreen_target(VideoModeWidth, VideoModeHeight, &w, &h)) return;
-	fprintf(stderr, "widescreen: %dx%d -> %dx%d for the window\n", VideoModeWidth, VideoModeHeight, w, h);
+	int scale = ra2_enh_render_scale();
+	int cur_w = VideoModeWidth, cur_h = VideoModeHeight;
+	if (scale > 1) {
+		cur_w = (cur_w - 168) / scale + 168;
+		cur_h = (cur_h - 32) / scale + 32;
+	}
+	if (ra2_host_widescreen_target(cur_w, cur_h, &w, &h)) {
+		fprintf(stderr, "widescreen: %dx%d -> %dx%d for the window\n", cur_w, cur_h, w, h);
+	} else {
+		if (ra2_enh_game_in_play() || cur_w <= 0 || cur_h <= 0) return;
+		int wanted = ra2_enh_zoom_gestures() && cur_w >= 800 && cur_h >= 600 ? 2 : 1;
+		if (wanted == scale) return;
+		w = cur_w;
+		h = cur_h;
+		fprintf(stderr, "zoom: render scale %d -> %d for Zoom gestures: the mode %dx%d set again\n", scale, wanted, w, h);
+	}
 	RB_Static_Movie playing[16];
 	int count = 0;
 	for (int i = 0; i < 16; i++) {

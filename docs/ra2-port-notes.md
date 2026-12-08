@@ -1454,3 +1454,40 @@ under the backdrop and its right end alone by the column; and the loading screen
   at 1366x768 centred, its backdrop, column frame and command bar lit, nothing outside it; at 1920x1080 with Scale to
   fit and interface 2x the loading screen and the box fill the window's height; 1024x768 has no box. ra2-native-
   resolution's fixed run has no AllowHiResModes in its INI now.
+
+## Lane P102 (2026-12-07): a player's report after 0.1.2 (game speed, campaign hover, zooming out)
+
+The report: "Game speed option is missing, hovering over the campaign selection doesn't highlight the one you're hovering
+over with the voice line, and you can't zoom out beyond the default." (The HD request for infantry, buildings and terrain
+is out of scope by design: HD vehicles redraws the voxel models, which are 3D and can be drawn at any resolution; the
+rest of the game's art is fixed-size 2D sprites.)
+
+- **Game speed: as the original.** Skirmish and network games have the setup's Game Speed slider, which the port applies
+  (the installation's RA2.INI with [Skirmish] GameSpeed 6: 10.4 frames a second; 3: 20.8). The campaign has none in the
+  original: Main_Loop runs a single-player campaign at GameSpeed 2 ("Fast") unless GameControlsShown, SessionClass::Resume
+  sets 2 again, and Game_Controls_Dialog_Proc hides the in-game Game Speed slider and its labels in a campaign; only
+  the original's own command-line switch `-SPEEDCONTROL` (init.cpp; YR's DAT_00A8EDDC) shows it. The port passes it
+  through (`--game-args=-SPEEDCONTROL`): the campaign's Game Controls then show the slider at Fast (checked by
+  picture), both games. No port change.
+- **Campaign hover: fixed (port/src/user32.cpp).** The sides (0x6EA, 0x6EB, 0x6EC; YR 0x6EA, 0x6EC) are statics without
+  SS_NOTIFY, which Windows' hit test passes through to the dialog, and Campaign_Choice_Dialog_Proc (0x005147A0; YR's twin)
+  lights the side and queues its voice on WM_NCHITTEST; the default dialog procedure writes the hint line from it. The
+  port never sent WM_NCHITTEST. DispatchMessageA now sends it, with the point in screen coordinates, to a shown dialog
+  under the cursor where no control takes the point (ra2port_window_at's rule), before each mouse message, not while a
+  window has the capture. Both games light the side, show "Play the Allied Story Campaign." and the like, and play the
+  voice (one more buffer playing half a second after the mouse rests; the old binary none). Touch: the tap's move comes
+  first, so the voice plays on the choice. ctests ra2-native-campaign-hover (ra2-quick) and yr-native-campaign-hover
+  (tests/campaign_hover.py).
+- **Zooming out: works, behind Trackpad and wheel zoom; two faults fixed.** Map zoom below 1x was designed in (lane C16,
+  YR N20): with the zoom row on, the game's screen is made twice the window's in its map column (the render scale), so the
+  wheel, a trackpad pinch or a two-finger pinch zooms from 0.5x to 3x. It is behind the setting (off on the Mac and
+  Windows, on for iPhone/iPad) because the game then draws four times the map pixels, and the in-play dialogs need their
+  own layout. The faults (ra2/glue/ownrdraw_native.inc RB_Widescreen_Check, platform/sdl/host.cpp present_now):
+  (1) Red Alert 2 took the render scale only where a mode is set (WinMain, Set Game Resolution), so turning the zoom row
+  on in the Enhancements page zoomed in but stopped at 1x going out until the app started again (YR takes it at each
+  game's start); the shell's idle step now sets the mode again when the scale no longer matches the setting (checked by
+  hand: "render scale 1 -> 2" in the main menu, then a skirmish zoomed to 0.5x). (2) With the zoom row on and the Mac's
+  widescreen, the widescreen check took the scaled screen (1880x1504 for 1024x768) for the mode and asked for a mode
+  twice as large, which was scaled again: the menus changed mode at every idle step, for ever. The check and the host's
+  noted lines now use the mode's own size. ctest ra2-main-widescreen's new zoom run. The rows' help now says 0.5x to 3x
+  and Map zoom's says "Below 1x: the zoom row".

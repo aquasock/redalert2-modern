@@ -390,6 +390,12 @@ if(NOT WIN32)
            --binary $<TARGET_FILE:ra2-native> --data-dir "${RB_DATA_DIR}" --game-exe "${RB_GAME_EXE}"
            --work "${CMAKE_CURRENT_BINARY_DIR}/tests/planning-click")
   set_tests_properties(ra2-native-planning-click PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 900 LABELS ra2-step)
+  # Lane P102 (a player's report after 0.1.2): the campaign menu's sides light up and give their hint under the mouse
+  # (the port's window layer now sends WM_NCHITTEST, port/src/user32.cpp; tests/campaign_hover.py).
+  add_test(NAME ra2-native-campaign-hover COMMAND "${RB_PYTHON3}" -B "${RB_ROOT}/tests/campaign_hover.py"
+           --game ra2 --binary $<TARGET_FILE:ra2-native> --data-dir "${RB_DATA_DIR}" --game-exe "${RB_GAME_EXE}"
+           --work "${CMAKE_CURRENT_BINARY_DIR}/tests/campaign-hover")
+  set_tests_properties(ra2-native-campaign-hover PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 300 LABELS ra2-quick)
   # Lane P33: the step server's frame clock (16 ms of the game's clock a loop frame, whatever the machine's speed):
   # Allied 1 twice, once slowed 5 ms a frame; the clock advances 600 over 600 ticks in both (ra2/tests/ra2_frame_clock.py).
   add_test(NAME ra2-native-frame-clock COMMAND "${RB_PYTHON3}" -B "${RB_DIR}/tests/ra2_frame_clock.py"

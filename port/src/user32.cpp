@@ -943,6 +943,17 @@ LRESULT DispatchMessageA(const MSG *msg)
                 }
             }
         }
+        // WM_NCHITTEST (lane P102, a player's report after 0.1.2: the campaign menu's sides did not light up or say
+        // their line under the mouse). Windows asks the window under the cursor for its hit test before each mouse
+        // message, the children first: a control that answers HTTRANSPARENT (a static without SS_NOTIFY, a group box)
+        // or is disabled passes it on to its dialog, the point in screen coordinates. The campaign menu's three sides
+        // are such statics (0x6EA, 0x6EB, 0x6EC: SS_BLACKFRAME), and its procedure lights the side under the point
+        // and queues its voice there (RA2 Campaign_Choice_Dialog_Proc 0x005147A0, YR's twin in init.cpp); the
+        // default dialog procedure fills the hint line (0x695) from it. The dialog is the target here exactly when
+        // no control claims the point (ra2port_window_at's rule). Not while a window has the capture: Windows
+        // hit-tests no window then.
+        if (!capture_hwnd && msg->message <= 0x0209 && at && win(at) && win(at)->is_dialog)
+            SendMessageA(at, 0x0084, 0, (LPARAM)((((int)p.y) & 0xFFFF) << 16 | (((int)p.x) & 0xFFFF)));
         if (at && at != main_hwnd) {
             // The main window still sees the motion (the game's mouse); the
             // control gets it in client coordinates.
