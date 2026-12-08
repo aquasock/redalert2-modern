@@ -267,3 +267,36 @@ Report to wormeyman that saves round-trip within Linux but that cross-platform s
 - User Test: N/A
 
 ---
+
+## 9 COMMIT Unreleased 2026-12-08T09:25:42-07:00
+
+#### Coming From:
+
+Unreleased 3bc0467
+
+#### Purpose:
+
+Add an enhancement that scales RA2's Bink movies to the picture, after establishing that the game's own Stretch Movies option cannot do it.
+
+#### Outcome:
+
+The user reported that RA2's movies play as a small 640x480 image in the middle of a 1080-line picture and asked whether the original author offered a fix. Investigation showed the game's own Stretch Movies option cannot help: `Movie.cpp`'s stretch logic is reached only on the VQA branch of `Play_Movie`, while every RA2 movie is Bink and travels the `BinkHandle` path, a class with no stretch code and no `StretchRect` member, so the option is vestigial, inherited from Tiberian Sun's VQA movies. A first attempt to enable it by reporting `DDCAPS_BLTSTRETCH` in the port's `IDirectDraw` `GetCaps` was reverted without commit once that was established, because it would have enabled a checkbox that does nothing. The feature was then built as an enhancement instead: `port/src/bink.cpp` records the rectangle the last full-movie frame was drawn into (`movie_rect`), `port/include/ra2port/win32_port.hpp` declares it beside `set_movie_scale`, and `platform/sdl/host.cpp` enlarges that rectangle at composite time from the picture texture, keeping its shape and centred, so the game's own surfaces are untouched. `platform/sdl/enhancements.cpp` gains the row Scale movies (Off/On, default Off, so the original look stays the default). A first version scaled inside `bink_video_copy_565` and was wrong: the game draws a movie over its own 640x480 rectangle and assumes only that much of the picture changed, so the enlarged frame survived into the next screen and the Movies & Credits menu came back with its backdrop stretched full-screen and its buttons still at the old size. That version was reverted and `port/src/bink_video.cpp` is unchanged in this cycle; the composite-time version supersedes it. Verified by the user's own play: the intro movie and the Allied 1 briefing fill the 1920x1080 picture with their aspect kept and black side bars, the menu after a movie is correct rather than distorted, a skirmish runs, and the user reported it working. `tools/check_tree.py --game-exe` reports clean over 2914 files with 2549 vendored files matching their PIN. A core-syntax audit was performed: `.ai/core.md` was not changed, entry 9 follows the canonical template and ordering with six sections, the log holds nine entries against the 100-entry limit, and no settled history was rewritten.
+
+#### Next Steps:
+
+Offer the enhancement to wormeyman for PR #4, since it is platform-independent and would benefit the Mac and Windows builds too, and note in the docs that the game's own Stretch Movies checkbox remains a no-op. The campaign replay sweep is still unrun: `all01` lost at tick 12393 with 24 of 34 object clicks failing to resolve, and that failure is unexplained.
+
+#### Files Modified:
+
+- platform/sdl/enhancements.cpp
+- platform/sdl/host.cpp
+- port/include/ra2port/win32_port.hpp
+- port/src/bink.cpp
+
+#### Status:
+
+- Build: PASS
+- Deployment: PASS
+- User Test: PASS
+
+---
