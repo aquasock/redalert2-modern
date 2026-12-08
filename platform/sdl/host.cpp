@@ -55,6 +55,7 @@ extern "C" __attribute__((weak)) int ra2_native_leave_network_game(void) { retur
 // link/native_touch_cursor.cpp). Weak default: nothing to hide.
 extern "C" __attribute__((weak)) int ra2_native_hide_game_cursor(void) { return 1; }
 extern "C" int ra2port_last_frame(void);
+extern "C" void ra2port_dump_windows(void);   // port/src/user32.cpp: the window tree (RA2_NATIVE_DUMP_WINDOWS)
 extern "C" int ra2port_text_input_wanted(void);   // port/src/user32.cpp: an edit control has the focus
 extern "C" int ra2port_focus_at(int x, int y);   // port/src/user32.cpp: the pixel is on the focused control
 // The game's own text fields (lane C14; link/native_text_entry.cpp): a Westwood NewEdit control
@@ -1640,6 +1641,8 @@ void pump_events()
     post_nsevent_keys();
     release_held_buttons();
     play_timed();
+    static const bool dump_windows = getenv("RA2_NATIVE_DUMP_WINDOWS") != nullptr;
+    if (dump_windows) ra2port_dump_windows();
     if (SDL_IsMainThread()) present_deferred();
     HWND w = ra2port::main_window();
     // The touch controls follow the game: play, menus, cutscenes (lane C10).

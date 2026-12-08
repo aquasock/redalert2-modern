@@ -509,3 +509,32 @@ Commit the fix and offer it to wormeyman for #4. The present counter (`RA2_NATIV
 - Build: PASS
 - Deployment: PASS
 - User Test: PASS
+
+## 17 COMMIT Unreleased 2026-12-08T13:05:00-07:00
+
+#### Coming From:
+
+Unreleased b2acba1
+
+#### Purpose:
+
+Make the sound options' track list usable: it could not be scrolled, by wheel or by keyboard, and the scrollbar the game draws beside it was invisible (user report: "the game lists track 1-8 and my mouse wheel does nothing").
+
+#### Outcome:
+
+Three separate faults, each found by reading the code against a window-tree dump rather than by guessing. **The wheel scrolled a field nothing painted from.** The game subclasses its lists (`OwnerDraw::List_Proc`) and paints each row from its own `Position`, which it takes from `LB_SETTOPINDEX` and clamps to the rows that fit; the port's `listbox_proc` wrote its own `top` instead, so the list never moved. The wheel itself already reached the control: the dispatch posts `WM_MOUSEWHEEL` to the window under the pointer in a shown dialog. The handler now goes through `LB_GETTOPINDEX`/`LB_SETTOPINDEX` with the rows-that-fit clamp the control uses. **The list box had no keyboard at all.** `List_Proc` implements no key handling, relying on the Windows control's own; the port had it for comboboxes but not for lists, so arrows, Home/End and Page Up/Down did nothing. Added in `listbox_proc`: the six keys move the selection and keep it in view through `LB_SETTOPINDEX`, then `LB_SETCURSEL` repaints and notifies. **The scrollbar was invisible because of a class-name case bug.** The game creates it as `"Scrollbar"` and tells its controls apart with `strcmp(GetClassNameA(...), "ScrollBar")` — a case-sensitive comparison that works on Windows only because `GetClassNameA` answers the canonical spelling whatever case the caller passed. The port stored the caller's spelling, so the comparison failed, `Subclass_Control` installed no procedure and created no record, and `Scroll_Proc` returned on its first line (`if (data == 0) return 0`). The window existed, was correctly sized (21x163) and painted nothing. `CreateWindowExA` now canonicalises the predefined class names (Button, ComboBox, Edit, ListBox, MDIClient, ScrollBar, Static) and looks registered classes up without regard to case, answering the spelling they were registered with, as Windows does. This one is general rather than cosmetic: any code comparing a class name the way the game does would have had the same fault. The user confirmed all three: the wheel scrolls all thirteen tracks, the keys move the selection, and the scrollbar is visible and draggable. A diagnostic was added and kept: `RA2_NATIVE_DUMP_WINDOWS=1` prints every visible dialog's controls, size, class and list state twice a second, which is what showed the list at `items=13 ih=19` in 163 px (eight rows) with a `Scrollbar` present but unpainted. Its first version read the port's `cursel` and reported `cur=-1` where the game's subclass holds the selection in its own field; it now asks the control through `LB_GETCURSEL`. `ra2-quick`: 20 of 21 passed. The failure is `ra2-native-pause-screen` (backdrop lit in 89.3% of tiles against the 90% the check wants), and it is **pre-existing and not from this change**: the same test run on the pristine tree above it fails identically at 89.3%/89.3%/89.2% with the column frame at 100%, the numbers this change gives. An earlier run of the changed tree printed `fit: column frame 22.0%`, which looked like a regression; re-running showed 100.0%, so it was run-to-run variance from a stray loading screen, not a difference between the trees. This is the same failure wormeyman reports on his machine (87% against 90%). A core-syntax audit was performed: `.ai/core.md` is unchanged, this entry follows the canonical template and ordering, and the log holds seventeen entries against the 100-entry limit.
+
+#### Next Steps:
+
+Commit and push. `ra2-native-pause-screen` stays open and is now measured as independent of these changes: the backdrop is lit in 89.3% of its tiles where the check wants 90%, so the art is a fraction of a tile short rather than missing, and confirming it needs the reference picture the check was written against.
+
+#### Files Modified:
+
+- port/src/user32.cpp
+- platform/sdl/host.cpp
+
+#### Status:
+
+- Build: PASS
+- Deployment: PASS
+- User Test: PASS

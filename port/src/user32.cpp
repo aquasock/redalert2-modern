@@ -195,12 +195,34 @@ WORD RegisterClassA(const WNDCLASSA_PORT *wc)
     return (WORD)(classes.size());
 }
 
+// Windows class names match without regard to case, and GetClassNameA answers the canonical
+// spelling, not the caller's: creating a window as "Scrollbar" gives a window whose class reads
+// "ScrollBar". The game relies on that. OwnerDraw::Subclass_Control tells its controls apart with
+// strcmp(GetClassNameA(...), "ScrollBar") and creates the scrollbar as "Scrollbar", and the port
+// kept the caller's spelling, so the scrollbar was never subclassed: no record, Scroll_Bar_Proc
+// never installed, and it painted nothing (user report, Scout1249: the sound options' track list
+// had no visible scrollbar; it scrolled once the wheel went through LB_SETTOPINDEX instead).
+// A registered class answers the spelling it was registered with, as on Windows.
+static std::string canonical_class(const std::string &name)
+{
+    // The predefined classes' canonical names (winuser.h's class names, as GetClassNameA says).
+    static const char *const predefined[] = {"Button", "ComboBox", "Edit", "ListBox", "MDIClient",
+                                             "ScrollBar", "Static"};
+    for (const char *p : predefined) {
+        size_t n = strlen(p);
+        if (name.size() == n && !strncasecmp(name.c_str(), p, n)) return p;
+    }
+    for (auto &c : classes)     // case-insensitive: the first registration's spelling wins
+        if (c.first.size() == name.size() && !strncasecmp(c.first.c_str(), name.c_str(), name.size())) return c.first;
+    return name;
+}
+
 HWND CreateWindowExA(DWORD exstyle, const char *cls, const char *title, DWORD style, int x, int y, int w, int h,
                      HWND parent, void *menu, HINSTANCE instance, void *param)
 {
     Window *wnd = new Window;
     wnd->kind = H_WINDOW;
-    wnd->cls = cls ? cls : "";
+    wnd->cls = canonical_class(cls ? cls : "");
     wnd->title = title ? title : "";
     wnd->style = (LONG)style;
     wnd->exstyle = (LONG)exstyle;
@@ -1504,10 +1526,53 @@ LRESULT listbox_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
         int d = (int16_t)((wparam >> 16) & 0xFFFF);
         int lines = (d < 0 ? -d : d) / 120;                                    // a line per notch (WHEEL_DELTA)
         if (lines < 1) lines = 1;
-        w->top += d > 0 ? -lines : lines;
-        if (w->top > count - 1) w->top = count - 1;
-        if (w->top < 0) w->top = 0;
-        invalidate(hwnd);
+        // Scroll through LB_GETTOPINDEX/LB_SETTOPINDEX, not the port's own field (Scout1249, the
+        // user's 13-track sound list could not be scrolled: 8 of its rows fit). The game
+        // subclasses its lists (OwnerDraw::List_Proc) and paints each row from its own Position,
+        // which it takes from LB_SETTOPINDEX and clamps to the rows that fit; writing `top` moved
+        // a value nothing painted from. The wheel already arrived here: the dispatch above posts
+        // WM_MOUSEWHEEL to the control under the pointer in a shown dialog.
+        int visible = w->item_height > 0 ? (int)((w->rect.bottom - w->rect.top) / w->item_height) : 1;
+        if (visible < 1) visible = 1;
+        int top = (int)SendMessageA(hwnd, 0x018E, 0, 0);                       // LB_GETTOPINDEX
+        if (top < 0) top = 0;
+        top += d > 0 ? -lines : lines;
+        if (top > count - visible) top = count - visible;
+        if (top < 0) top = 0;
+        SendMessageA(hwnd, 0x0197, (WPARAM)top, 0);                            // LB_SETTOPINDEX
+        return 0;
+    }
+    case 0x0100: {                                                             // WM_KEYDOWN: a list's own keys
+        // A Windows list box moves its selection with the arrows, Home/End and Page Up/Down, and
+        // keeps the selection in view. OwnerDraw::List_Proc has no key handling at all (the game
+        // relies on the control's own, which this is), so without this the sound options' track
+        // list could only be changed with the mouse (user report, Scout1249).
+        switch (wparam) {
+        case 0x26: case 0x28: case 0x21: case 0x22: case 0x24: case 0x23: break;   // VK_UP/DOWN/PRIOR/NEXT/HOME/END
+        default: return 0;
+        }
+        if (count <= 0) return 0;
+        int visible = w->item_height > 0 ? (int)((w->rect.bottom - w->rect.top) / w->item_height) : 1;
+        if (visible < 1) visible = 1;
+        int at = (int)SendMessageA(hwnd, 0x0188, 0, 0);                        // LB_GETCURSEL
+        if (at < 0) at = 0;
+        if (wparam == 0x26) at -= 1;                                           // VK_UP
+        else if (wparam == 0x28) at += 1;                                      // VK_DOWN
+        else if (wparam == 0x21) at -= visible;                                // VK_PRIOR
+        else if (wparam == 0x22) at += visible;                                // VK_NEXT
+        else if (wparam == 0x24) at = 0;                                       // VK_HOME
+        else at = count - 1;                                                   // VK_END
+        if (at < 0) at = 0;
+        if (at > count - 1) at = count - 1;
+        int cur = (int)SendMessageA(hwnd, 0x018E, 0, 0);                       // LB_GETTOPINDEX
+        int top = cur;
+        if (at < cur) top = at;
+        else if (at >= cur + visible) top = at - visible + 1;
+        if (top < 0) top = 0;
+        if (top > count - visible) top = count - visible;
+        if (top != cur) SendMessageA(hwnd, 0x0197, (WPARAM)top, 0);            // LB_SETTOPINDEX
+        // LB_SETCURSEL repaints and tells the list's owner, in the game's subclass as well as here.
+        SendMessageA(hwnd, 0x0186, (WPARAM)at, 0);                             // LB_SETCURSEL
         return 0;
     }
     }
@@ -2116,3 +2181,35 @@ extern "C" long long ra2port_dialog_settled_ms(int k)
     return k >= 1 && k <= (int)dialog_settle_times.size() ? (long long)dialog_settle_times[k - 1] : -1;
 }
 extern "C" long long ra2port_now_ms(void) { return (long long)now_ms(); }
+
+// RA2_NATIVE_DUMP_WINDOWS=1 (diagnostics, Scout1249): every visible dialog's controls, their size,
+// class and list state, twice a second. The sound options dialog's track list could not be scrolled
+// (user report) and the scrollbar the game creates for it is made during painting, after the
+// show-time dump above, so this walks the tree afterwards to say whether it exists at all.
+extern "C" void ra2port_dump_windows(void)
+{
+    static const bool on = getenv("RA2_NATIVE_DUMP_WINDOWS") != nullptr;
+    if (!on) return;
+    static DWORD last = 0;
+    DWORD now = now_ms();
+    if (last && now - last < 500) return;
+    last = now;
+    fprintf(stderr, "--- windows t%u\n", (unsigned)now);
+    for (HWND d : dialog_windows) {
+        Window *dw = win(d);
+        if (!dw || !dw->visible) continue;
+        POINT o = screen_origin(d);
+        fprintf(stderr, " dialog %p tmpl %u at %d,%d %dx%d\n", (void *)d, dw->template_id, (int)o.x, (int)o.y,
+                (int)(dw->rect.right - dw->rect.left), (int)(dw->rect.bottom - dw->rect.top));
+        for (HWND c : dw->children) {
+            Window *cw = win(c);
+            if (!cw) continue;
+            fprintf(stderr, "   %-16s id=%-5d at %4d,%-4d %4dx%-4d vis=%d en=%d items=%zu top=%d cur=%d ih=%d\n",
+                    cw->cls.c_str(), (int)cw->id, (int)(o.x + cw->rect.left), (int)(o.y + cw->rect.top),
+                    (int)(cw->rect.right - cw->rect.left), (int)(cw->rect.bottom - cw->rect.top),
+                    cw->visible ? 1 : 0, cw->enabled ? 1 : 0, cw->items.size(),
+                    (int)SendMessageA(c, 0x018E, 0, 0), (int)SendMessageA(c, 0x0188, 0, 0), cw->item_height);
+        }
+    }
+    fflush(stderr);
+}
