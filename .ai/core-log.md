@@ -49,3 +49,34 @@ Run the upstream played checks against the Linux binary (`ctest -L ra2-quick` wi
 - User Test: PASS
 
 ---
+
+## 2 COMMIT Unreleased 2026-12-08T07:09:05-07:00
+
+#### Coming From:
+
+Unreleased 26d516c
+
+#### Purpose:
+
+Establish the project's technical reference library and bring the published documentation up to date with the Linux target.
+
+#### Outcome:
+
+Two documentation changes. `.ai/core-reference.md` was created from the structure of TinyTang's reference: a topic catalog with eight topics (`GAME`, `DATA`, `VIDEO`, `WIN32`, `OBJ`, `TOOL`, `HOST`, `LIC`), an active-routing table, a fast lookup index, seventeen records, the canonical record template, the maintenance boundary, and an empty retired-id table. The records are facts established during the Linux cycle and are the ones a future agent would otherwise re-derive: the accepted `game.exe` build identity and section hashes (`GAME-001`), the retail disc layout (`GAME-002`), the 1.006 patch's registry requirement and its `Wow6432Node` relocation in a 64-bit prefix (`GAME-003`), the files a start opens and the one file movies need (`DATA-001`), the Bink decoder table requirement (`VIDEO-001`), the movie pause on lost focus (`HOST-001`), the four ELF link mechanisms (`OBJ-001` to `OBJ-004`), the six toolchain behaviours that decided the Linux build (`TOOL-001` to `TOOL-006`), and the licence position (`LIC-001`). Negative results are recorded as such, including that libc++ 21 has no `char_traits` for `unsigned short` and that `__start_`/`__stop_` require a C-identifier section name. `README.md` gained a Status table stating how far each of the four targets has been taken, with the Linux row marked new and less proven; the intro now names Linux and describes the per-target architecture; the build table gained `./build.sh linux`; a Building on Linux section was added with the apt package list, the llvm-mingw requirement, the run command, the `BINKW32.DLL` dependency and the `RA2_NATIVE_IGNORE_FOCUS=1` requirement for automated runs; the running and checks sections gained Linux lines and the per-platform settings paths; and History records the Linux cycle. `docs/PLAYING.md` gained section 7, Opening RA2 on Linux, with the build and run steps and the honest limits (no first-start prompt, no installer, least proven target), renumbering Known issues to section 8, and its movies and platform-limits entries were extended to Linux. Verification: `tools/check_tree.py --game-exe` reports clean over 2,914 files with 2,549 vendored files matching their PIN, and the apt package names, the test registration (`ctest --test-dir build/linux -N` lists 88 tests and zero under the `ra2-wine` label, 13 under `ra2-quick`) and the XDG paths the Linux host uses were each checked against the machine before being written down. A core-syntax audit was performed: `.ai/core.md` was not changed, entry 2 follows the canonical template and ordering with six sections, the log holds two entries against the 100-entry limit, the new records follow the section 6 template with all nine fields, every record carries a status, a source and a verification note, and no settled history was rewritten.
+
+#### Next Steps:
+
+Run the played checks against the Linux binary (`ctest --test-dir build/linux -L ra2-quick` with `RB_DATA_DIR` set) and record the first functional gap; add records to `.ai/core-reference.md` as new Win32 or DirectX behaviour costs time; and consider a first-start prompt for the Linux target so the folder need not be passed on the command line.
+
+#### Files Modified:
+
+- README.md
+- docs/PLAYING.md
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---

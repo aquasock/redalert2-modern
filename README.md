@@ -1,10 +1,10 @@
 # redalert2-modern
 
-Red Alert 2 and Yuri's Revenge as native apps for the Mac (Apple silicon), iPhone/iPad and Windows (x86_64). Red Alert 2
-is built from the **rebuild tree** of
+Red Alert 2 and Yuri's Revenge as native apps for the Mac (Apple silicon), iPhone/iPad, Windows (x86_64) and Linux
+(x86_64). Red Alert 2 is built from the **rebuild tree** of
 redalert2-decomp: C++ reconstructed from the base Red Alert 2 executable (1.006) and checked there against it
-function by function, here compiled by modern clang for arm64 on an SDL3 platform layer. No emulation, Wine,
-Rosetta or original code runs.
+function by function, here compiled by modern clang — for arm64 on the Mac and iPhone, and for x86_64 on Windows and
+Linux — on an SDL3 platform layer. No emulation, Wine, Rosetta or original code runs.
 
 **You need your own copy of the game.** Nothing of the game is in this repository or in the apps it builds: no
 executables, mix files, movies, maps, tables or saves. The apps ask for your installed Red Alert 2 folder the
@@ -16,6 +16,21 @@ bytes, and copies whose data is unchanged, such as the signed 4,489,184-byte no-
 
 **Playing it:** see [docs/PLAYING.md](docs/PLAYING.md). **Installing on iPhone/iPad:** see [docs/INSTALL-iOS.md](docs/INSTALL-iOS.md).
 
+## Status
+
+Red Alert 2 runs natively on all four targets. This table says how far each has been taken; it is not a
+compatibility promise for any particular machine.
+
+| Target | State |
+| --- | --- |
+| macOS (Apple silicon) | The reference platform. Built and played through the campaign, skirmish, saves and the combined RA2 + Yuri's Revenge app; every check in `Checks` below is written and run against it. |
+| iPhone/iPad | Built and played on a device and in the Simulator, both games in one app. |
+| Windows (x86_64) | Built and played on Windows 10/11; its automated checks also run under Wine on a Mac. |
+| Linux (x86_64) | **New and less proven.** Built with clang, libc++ and lld, and verified to start from the player's own installation and reach the main menu, drawing the original startup movie and the menu. Skirmish, campaign, saves, sound and the enhancements have not been exercised on Linux yet, and the played checks below have not been run against it. |
+
+The Linux target is a native ELF build: no Wine and no emulation. Wine is only mentioned elsewhere in this file as
+the way the Windows build's checks are run from a Mac.
+
 ## What is here
 
 | Path | What |
@@ -23,7 +38,7 @@ bytes, and copies whose data is unchanged, such as the signed 4,489,184-byte no-
 | `vendor/ra2-rebuild/` | the rebuild's `src/` and `include/` at a pinned commit of redalert2-decomp, unchanged, with its `LICENSE.md`, `adopted.csv` (per-file origin), `symbols.tsv` (names and addresses) and `PIN` (commit and SHA-256 of every file) |
 | `ra2/` | the Red Alert 2 build on that tree: the generator (`tools/ra2_units.py`), the clang fixups (`fixups.json`, each with its VC6 meaning), native glue for what the rebuild carries neither exact nor as a draft (`glue/`), data binding, the checks (`tests/`) and `ra2.cmake` |
 | `port/` | the platform seams: Win32, DirectDraw, DirectSound, Winsock, OLE and the VC6 C runtime the game imports, on POSIX and SDL3 |
-| `platform/` | the SDL host (window, input, touch, the first-run setup, the Enhancements page); `platform/win` is the Windows host (built by `./build.sh windows`, `yr-windows` and `windows-one`; played on Windows 10/11) |
+| `platform/` | the SDL host (window, input, touch, the first-run setup, the Enhancements page); `platform/win` is the Windows host (built by `./build.sh windows`, `yr-windows` and `windows-one`; played on Windows 10/11); `platform/linux` is the Linux host (built by `./build.sh linux`) |
 | `vendor/ra2-decomp/`, `vendor/tibsun/` | the Yuri's Revenge tree (gibbo101/ra2-decomp) and the TibSun headers it falls back on, at pinned commits, unchanged, each with its `PIN` (`tools/update_yr_vendor.sh`) |
 | `yr/` | the Yuri's Revenge port on that tree (`yr.cmake`: generated units, `fixups.json`, `glue/`, data binding, `tests/`), which uses none of Red Alert 2's game code, and the combined app (`combined.cmake`, `combined/`: both games behind one thin host, a toggle in each main menu); also the SDK headers and tools the Red Alert 2 build shares. Notes: `docs/yr-port-notes.md` |
 | `cmake/` | the Windows cross-build (llvm-mingw toolchain file, `windows.cmake`) |
@@ -41,7 +56,8 @@ files and the `__rb_init_func` section): it means "built from the rebuild tree".
 
 ## Building
 
-On a Mac with Apple silicon:
+One command per platform. The Mac and iOS targets build on a Mac with Apple silicon; the Windows and Linux targets
+have their own sections below.
 
 | Command | Result |
 | --- | --- |
@@ -51,6 +67,7 @@ On a Mac with Apple silicon:
 | `./build.sh mac-one` | `build/mac/RA2YR.app`: Red Alert 2 and Yuri's Revenge in one Mac app |
 | `./build.sh windows` / `yr-windows` | `build/windows/RA2Native.exe` / `YRNative.exe` (each self-contained) |
 | `./build.sh windows-one` | `build/windows-one/RA2/`: both games for Windows, `RA2.exe` (the folder is the app) |
+| `./build.sh linux` | `build/linux/ra2-native`: Red Alert 2 for Linux x86_64 |
 | `./build.sh all` | mac, mac-one, ios simulator, windows, yr-windows and windows-one in turn |
 | `packaging/make_release.sh` | `dist/`: the binary release (Mac zip, Windows zip, unsigned iOS .ipa, notes, SHA-256 sums; players: `docs/PLAYING.md`) |
 
@@ -60,8 +77,10 @@ Prerequisites (the script downloads and installs nothing):
   (`brew install cmake ninja`).
 - All builds: the llvm-mingw 20261020 macOS release (`llvm-mingw-20261020-ucrt-macos-universal`,
   github.com/mstorsjo/llvm-mingw) extracted, at `RA2_LLVM_MINGW` or under `toolchains/`. The game's Win32 and
-  DirectX headers come from it at build time; nothing of it is copied or linked.
-- All builds: the SDL 3.4.2 source, `RA2_SDL_SOURCE` or `toolchains/SDL3-3.4.2.tar.gz` (SHA-256 checked). iOS builds
+  DirectX headers come from it at build time; nothing of it is copied or linked. A Linux build uses the same
+  release's Linux edition instead (Building on Linux, below).
+- All builds: the SDL 3.4.2 source, `RA2_SDL_SOURCE` or `toolchains/SDL3-3.4.2.tar.gz` (SHA-256 checked), except the
+  Linux build, which uses the SDL3 its system package installs. iOS builds
   it statically into the app; windows-one as the one `SDL3.dll` beside the thin host and the two engine DLLs; the Mac
   as `libSDL3.0.dylib` in the app's Frameworks, with the deployment target `RA2_MAC_MIN` (default 13.0), so the Mac
   app runs on macOS 13 and later (lane P98). `RA2_MAC_SDL=system` uses Homebrew's SDL3 instead (`brew install sdl3`;
@@ -118,16 +137,45 @@ The game is `RA2.exe` (target `RA2YRNative`) with `ra2-engine.dll`, `yr-engine.d
 the same configure without the two `RA2_NATIVE_` options and `--target RA2Native ra2-native` (`build/windows`).
 Use forward slashes in the paths given to CMake. The Wine checks do not apply on Windows.
 
+### Building on Linux
+
+The Linux target (`linux`) builds Red Alert 2 as a native x86_64 ELF executable. It needs clang with libc++ and lld,
+because the recovered code is written in VC6's dialect and needs a 16-bit `wchar_t` that libstdc++'s headers do not
+carry. On Ubuntu 26.04 and later:
+
+```
+sudo apt install cmake ninja-build python3 clang lld libc++-dev libc++abi-dev libunwind-dev libsdl3-dev
+```
+
+All builds also read the Win32 and DirectX headers from llvm-mingw at build time, so extract any 20261020 release of
+it (github.com/mstorsjo/llvm-mingw) at `RA2_LLVM_MINGW` or under `toolchains/`; the Linux release the project's own
+Ubuntu packages name, `llvm-mingw-20261020-ucrt-ubuntu-22.04-x86_64`, is the one to pick. Nothing of it is copied into
+the tree or linked into the game. SDL3 comes from the system package (3.2 or later; 3.4.2 is what is tested).
+
+```
+./build.sh linux                      # build/linux/ra2-native
+RA2_DATA_DIR=<your game folder> ./build/linux/ra2-native --data-dir "$RA2_DATA_DIR"
+```
+
+The game reads the same folder the other targets read (`docs/PLAYING.md`), and `BINKW32.DLL` in it is needed for the
+movies. Without it the game still runs and the movies play black, which the log says.
+
+One behaviour to know when running it without a desktop, from a script, or over a remote session: the game's own
+startup movie pauses itself while its window does not have input focus, so a run whose window never gets focus waits
+at the movie indefinitely. Set `RA2_NATIVE_IGNORE_FOCUS=1` for an automated run. Every test in `tests/` does.
+
 ## Running from a build folder
 
 ```
 RA2_DATA_DIR=<your game folder> ra2/tools/ra2_run.sh --bin build/mac/ra2-native menu 60    # to the main menu
+RA2_DATA_DIR=<your game folder> ./build/linux/ra2-native --run-to=menu --run-seconds=60     # the same on Linux
 RA2_DATA_DIR=<your game folder> ra2/tools/ra2_ios.sh run <simulator udid> 90                # the Simulator app
 RA2_DATA_DIR=<your game folder> ra2/tools/ra2_ios.sh run-imported <simulator udid>          # the device's import path
 ```
 
 The game never writes to your installation: a test run writes to `--write-dir`; the app keeps its own files in
-`~/Library/Application Support/RA2Native` (Mac) or its container (iOS).
+`~/Library/Application Support/RA2Native` (Mac), its container (iOS), `%APPDATA%\RA2Native` (Windows) or
+`~/.local/share/RA2Native` (Linux).
 
 ## Checks
 
@@ -136,6 +184,10 @@ ctest --test-dir build/mac -L static                       # hygiene (no game ne
 ctest --test-dir build/mac -R ra2-native-original-layouts  # save-format field maps (no game needed)
 cmake -S . -B build/mac -DRB_DATA_DIR=<your game folder> && ctest --test-dir build/mac -L ra2-quick
 ```
+
+The same commands work against `build/linux`, which registers the same tests for the Linux binary except the
+`ra2-wine` rows. The Linux target has not yet been run through the played checks, so treat a failure there as a
+finding to record rather than a regression: see `.ai/core-log.md`.
 
 The played checks (labels `ra2-quick`, `ra2-main`, `ra2-campaign`, `ra2-campaign-won`, `ra2-resaves`, `ra2-chain`; `ra2-ios` with
 `-DRB_IOS_UDID=<simulator>`) run the game through its real menus with scripted input and skip (77) without your
@@ -159,6 +211,10 @@ P11): the native ports moved from the decompilation's `src/` tree onto its rebui
 against the src-based port that had been played until then. It moved to this repository at lane P11 and is now the
 port; the src-based port (the old port) matters here only for history and for the optional identity checks
 (`RB_IDENTITY_SRC`). `docs/ra2-port-notes.md` is that branch's record, kept as written under a short preface.
+
+The Linux target was added on 2026-12-08 (`platform/linux`, `port/src/os_linux.cpp`, and ELF branches in the link
+tools), and first reached the main menu with the original 1.006 `game.exe` the same day. `.ai/core-log.md` records
+that cycle.
 
 ## Updating the rebuild
 
