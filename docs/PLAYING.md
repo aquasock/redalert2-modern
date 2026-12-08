@@ -93,6 +93,9 @@ Saved games and `RA2.INI` are in *On My iPhone › RA2 › Game*, so you can mov
 
 ### Installing the unsigned .ipa (sideloading)
 
+A step-by-step guide (Sideloadly or AltStore, first launch, renewals every 7 days, troubleshooting) is in
+[INSTALL-iOS.md](INSTALL-iOS.md). In short:
+
 The iOS download, `RA2-ios-unsigned.ipa`, is not signed. Apple allows such apps only once you sign them with your own
 Apple ID. A free Apple ID is enough. You need **iOS 17 or later**.
 
