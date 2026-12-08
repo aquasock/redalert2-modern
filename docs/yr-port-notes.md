@@ -2941,3 +2941,11 @@ stops under Wine with a null call (signal 11, pc 0) at scenario frame ~20,608 (t
 `look 150 151`), and 0.1.1's exe stops there the same way under Wine, though 0.1.1 won Soviet 7 natively on the PC;
 both builds' digests agree with the PC's through 20,500: a Wine-only stop, not this fix (left for the PC check). Mac
 (ctest -L yr-campaign-won): 9 of 9.
+
+## Lane P102 (2026-12-07): a player's report after 0.1.2
+
+Shared with Red Alert 2 (docs/ra2-port-notes.md, lane P102): the campaign menu's sides now light up, show their hint and
+play their voice under the mouse (the shared window layer sends WM_NCHITTEST; ctest yr-native-campaign-hover); the
+campaign's game speed is fixed at Fast as in gamemd.exe (Main_Loop and the Game Controls' hidden slider, DAT_00A8EDDC,
+the original's `-SPEEDCONTROL`); zooming out below 1x is the zoom row's (taken at each game's start in Yuri's Revenge,
+so YR had neither of Red Alert 2's two zoom faults).

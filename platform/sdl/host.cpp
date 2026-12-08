@@ -2073,7 +2073,12 @@ void present_now(const void *pixels, int width, int height, int pitch)
         pic_w = width;
         pic_h = height;
         // A mode the player chose (start-up, Options): its height is the lines widescreen keeps.
-        if (!widescreen_own_change) widescreen_lines = height;
+        // At Zoom gestures' render scale the picture is the mode made twice as tall above the command bar: the lines
+        // are the mode's own (lane P102: kept scaled, they asked for a twice-as-large mode, which was scaled again).
+        if (!widescreen_own_change) {
+            int scale = ra2_enh_render_scale();
+            widescreen_lines = scale > 1 && height > 32 ? (height - 32) / scale + 32 : height;
+        }
         widescreen_own_change = false;
         fit_window(width, height);
         update_layout();

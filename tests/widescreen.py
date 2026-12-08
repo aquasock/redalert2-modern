@@ -8,7 +8,12 @@ after it opens (RA2_NATIVE_WINDOW_SIZE, as a player's resize leaves it):
   16:9  RA2_NATIVE_WIDESCREEN=1, window 1280x720 points: the mode changes in the menus to 1064x600
         (600 lines, the width by the aspect), the menus are laid out again, the skirmish plays at it;
   4:3   RA2_NATIVE_WIDESCREEN=1, window 1024x768: no change (the original's 800x600 frames);
-  off   no RA2_NATIVE_WIDESCREEN (test runs and the iOS app): 1280x720 and no change.
+  off   no RA2_NATIVE_WIDESCREEN (test runs and the iOS app): 1280x720 and no change;
+  zoom  (lane P102) 16:9 with Trackpad and wheel zoom on (RA2_NATIVE_ENHANCEMENTS=zoomgestures=on): the render scale
+        makes the screen twice the mode in its map column and height above the command bar, and the check took that
+        screen for the mode, so the menus changed mode at every idle step (1432x1168 -> 2512x1504 -> 4856x2976 ->
+        ...). Now one change, to 960x600 (the sidebar column shown twice as large: host.cpp widescreen_mode), the screen
+        1752x1168, and the skirmish plays at it (the menus' clicks at the scaled screen's centre).
 
 Checks: each run reaches its time limit without a trap or a fault; the widescreen lines and the
 surfaces made (the run's summary) are as above; the 16:9 run reached the skirmish's game frames.
@@ -27,12 +32,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import game_process  # noqa: E402
 
 # Main menu -> Single Player -> Skirmish -> Start Game; the menus centred on the wider screen.
-def script(width):
-    mx = (width - 800) // 2
-    return ('s1+2500 click %d 220\ns2+1500 click %d 304\ns3+2500 click %d 262\n' % (mx + 720, mx + 720, mx + 720))
+def script(width, height=600):
+    mx, my = (width - 800) // 2, (height - 600) // 2
+    return ('s1+2500 click %d %d\ns2+1500 click %d %d\ns3+2500 click %d %d\n'
+            % (mx + 720, my + 220, mx + 720, my + 304, mx + 720, my + 262))
 
 
-def run(a, name, size, widescreen, width):
+def run(a, name, size, widescreen, width, zoom=False):
     work = os.path.join(a.work, name)
     shutil.rmtree(work, ignore_errors=True)
     os.makedirs(os.path.join(work, 'write'))
@@ -41,7 +47,8 @@ def run(a, name, size, widescreen, width):
         f.write('[Video]\r\nScreenWidth=800\r\nScreenHeight=600\r\n')
     path = os.path.join(work, 'input.script')
     with open(path, 'w') as f:
-        f.write(script(width))
+        # With the render scale the menus are at the centre of the scaled screen (960x600: 1752x1168).
+        f.write(script((width - 168) * 2 + 168, (600 - 32) * 2 + 32) if zoom else script(width))
     env = dict(os.environ, RA2_GAME_EXE=a.game_exe, RA2_NATIVE_MOVIE_SKIP='1', RA2_NATIVE_IGNORE_FOCUS='1',
                RA2_NATIVE_DIALOG_LOG='1', RA2_NATIVE_WINDOW_SIZE=size,
                RA2_NATIVE_WINDOW_DUMP=os.path.join(work, 'win'), RA2_NATIVE_WINDOW_DUMP_MS='5000')
@@ -49,6 +56,8 @@ def run(a, name, size, widescreen, width):
     env.pop('RA2_NATIVE_WIDESCREEN', None)
     if widescreen:
         env['RA2_NATIVE_WIDESCREEN'] = '1'
+    if zoom:
+        env['RA2_NATIVE_ENHANCEMENTS'] = 'zoomgestures=on'
     cmd = [a.binary, '--data-dir', a.data_dir, '--run-to=never', '--run-seconds=%d' % a.seconds,
            '--write-dir=' + os.path.join(work, 'write'), '--game-args=-noaudio', '--input-script=' + path]
     with open(os.path.join(work, 'run.log'), 'w') as log:
@@ -70,8 +79,9 @@ def main():
     failures = []
     for name, size, wide, width, want in (('16x9', '1280x720', True, 1064, '1064x600'),
                                           ('4x3', '1024x768', True, 800, None),
-                                          ('off', '1280x720', False, 800, None)):
-        text = run(a, name, size, wide, width)
+                                          ('off', '1280x720', False, 800, None),
+                                          ('zoom', '1280x720', True, 960, '960x600')):
+        text = run(a, name, size, wide, width, zoom=name == 'zoom')
         stop = [l for l in text.splitlines() if 'stopped:' in l]
         changes = re.findall(r'host: widescreen: window (\d+x\d+) points, (\d+) lines: (\d+x\d+)', text)
         surfaces = re.findall(r'surfaces created: .*', text)
@@ -83,6 +93,13 @@ def main():
         if want:
             if not changes or changes[-1][2] != want:
                 failures.append('%s: the mode did not follow the window (%s)' % (name, changes))
+            if len(changes) > 1:
+                failures.append('%s: the mode changed %d times (%s)' % (name, len(changes), changes[:4]))
+            if name == 'zoom':
+                screens = re.findall(r"zoom: render scale 2: the game's screen (\d+x\d+) for (\d+x\d+)", text)
+                if not screens or screens[-1] != ('1752x1168', want):
+                    failures.append('%s: the scaled screen %s, not 1752x1168 for %s' % (name, screens[-1:] or 'none', want))
+                want = '1752x1168'
             if not surfaces or (want + ' 16 bpp') not in surfaces[-1]:
                 failures.append('%s: no %s surface made' % (name, want))
             if not frames or int(frames.group(1)) < 100:

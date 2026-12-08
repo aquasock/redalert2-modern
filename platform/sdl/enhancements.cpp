@@ -55,7 +55,7 @@ const std::vector<Row> &rows()
          {"off", "on"}, {"Off", "On"}, true},
         {"uisize", "Game interface size", "The sidebar in play, larger than the map. From the next game.",
          {"1", "1.25", "1.5", "2"}, {"1x", "1.25x", "1.5x", "2x"}, true},
-        {"mapzoom", "Map zoom", "The map in play shown larger. From the next game.",
+        {"mapzoom", "Map zoom", "The map in play shown larger. From the next game. Below 1x: the zoom row.",
          {"1", "1.25", "1.5", "2"}, {"1x", "1.25x", "1.5x", "2x"}, true},
         {"scaling", "Picture scaling", "Sharp keeps pixel edges, Nearest is blocky, Smooth softens.",
          {"sharp", "nearest", "smooth"}, {"Sharp", "Nearest", "Smooth"}, true},
@@ -81,7 +81,7 @@ const std::vector<Row> &rows()
         // resolution (link/native_hd_vehicles.cpp); the game's own drawing is unchanged.
         // Lane C16 (user, 2026-11-14): the map zoom follows the wheel and a trackpad pinch (Mac,
         // Windows) or a two-finger pinch (touch) in play; Map zoom above is the zoom a game starts at.
-        {"zoomgestures", "Trackpad and wheel zoom", "A trackpad pinch or the mouse wheel over the map zooms it in play (Map zoom is where it starts).",
+        {"zoomgestures", "Trackpad and wheel zoom", "The wheel or a trackpad pinch over the map zooms it in play, 0.5x to 3x (Map zoom is where it starts).",
          {"off", "on"}, {"Off", "On"}, true},
         // Lane C17 (user, 2026-11-15): 3x as well, aircraft and voxel building parts with them; at 3x
         // a game whose 3x work runs over the frame budget drops to 2x (the Enhanced preset keeps 2x).
@@ -222,9 +222,10 @@ const char *platform_help(const Row &r)
     std::string key = r.key;
     Input in = platform_input();
     if (key == "zoomgestures")
-        return in == Input::touch ? "Two fingers pinching over the map zoom it in play (Map zoom is where it starts)."
-             : in == Input::windows ? "The mouse wheel over the map zooms it in play (Map zoom is where it starts)."
-             : "A trackpad pinch or the mouse wheel over the map zooms it in play (Map zoom is where it starts).";
+        // Lane P102 (a player asked for zooming out below 1x, which this row gives): the range said.
+        return in == Input::touch ? "Two fingers pinching over the map zoom it in play, 0.5x to 3x (Map zoom is where it starts)."
+             : in == Input::windows ? "The mouse wheel over the map zooms it in play, 0.5x to 3x (Map zoom is where it starts)."
+             : "The wheel or a trackpad pinch over the map zooms it in play, 0.5x to 3x (Map zoom is where it starts).";
     if (in == Input::touch && key == "controls")
         return "Modern: a tap selects, a two-finger tap or a held tap orders, a swipe scrolls.";
     if (in == Input::touch && key == "queuefive")
