@@ -330,3 +330,33 @@ Fix the Linux settings persistence: `ra2_enhancements_store` and the settings sa
 - User Test: PASS
 
 ---
+
+## 11 COMMIT Unreleased 2026-12-08T09:54:45-07:00
+
+#### Coming From:
+
+Unreleased de1f442
+
+#### Purpose:
+
+Make the Enhancements page's choices persist on a plain Linux launch, which entry 10 found they did not.
+
+#### Outcome:
+
+`platform/sdl/main.cpp` gains `install_settings_without_app()`, called for a normal launch that is not the packaged app and is not a `--run-to` test run. It does what the app-mode block does: loads the settings file, wires `ra2_enhancements_store` so the page writes `enh_*` keys, and registers `atexit(save_app_settings)` so the fullscreen state is recorded on exit. The cause of the defect was that both of those calls sat inside `if (app_mode)` and `launched_as_app()` is false on Linux, so `app_mode` was false and nothing was ever written. The same settings file is used by both paths (`support_dir()/settings`, or `RA2_NATIVE_SETTINGS`), so the app and a plain launch share one file instead of diverging. Verified on Linux against an isolated settings file in four steps: a `--run-to=menu` run wrote no settings file at all; a normal launch closed through the window manager wrote one containing `fullscreen=0`; a file seeded with `enh_moviescale=on` and `enh_vsync=on` was read at the next start, the log reporting `enhancements: vsync on, scaling sharp, ... movies on`; and after that run exited the same keys were still present in the file. The X errors in that run's log come from the window being destroyed under SDL by the test's window manager close and are an artifact of the test, not of a player's quit path. `tools/check_tree.py --game-exe` reports clean over 2914 files with 2549 vendored files matching their PIN. A core-syntax audit was performed: `.ai/core.md` was not changed, entry 11 follows the canonical template and ordering with six sections, the log holds eleven entries against the 100-entry limit, and no settled history was rewritten.
+
+#### Next Steps:
+
+Have the user change several Enhancements rows and restart, to confirm each one both persists and takes effect. The campaign mission win and score screen, the campaign chain between missions, LAN and the six reference-save routes remain unverified on Linux.
+
+#### Files Modified:
+
+- platform/sdl/main.cpp
+
+#### Status:
+
+- Build: PASS
+- Deployment: PASS
+- User Test: NOT RUN
+
+---
