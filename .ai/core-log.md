@@ -680,3 +680,31 @@ The user should change video settings repeatedly and open Network to confirm nei
 - Build: PASS
 - Deployment: PASS
 - User Test: N/A
+
+## 23 COMMIT Unreleased 2026-12-08T15:45:00-07:00
+
+#### Coming From:
+
+Unreleased 35b117b
+
+#### Purpose:
+
+Record a decision rather than a change: the user's report of the Options dialog coming apart after a resolution change is **not being fixed now**, and the harness is not being changed to reach it.
+
+#### Outcome:
+
+The report: after picking a resolution the Options dialog showed with strips of the column art down its left side (screenshot 2026-12-08 15:20). This cycle **did not reproduce it**. One hypothesis was tested and disproved by measurement: that the menu picture rectangle was sized from the render-scaled screen rather than the nominal one. The change was made, a window dump taken, and the menu measured at 584x416 where it should be about 1096x822 -- the premise was wrong, so the change was reverted and nothing was committed (the tree stayed at `35b117b` throughout). The dumps that were taken at 1224x768, with Zoom gestures on and off, in a 1895x1052 window and in a matching one, all render the main menu correctly as the right-hand button column on black, which is what RA2's menu is above 640x480 with Menu fill off; they were read as corruption at first and are not. **A separate coverage gap was found and is deliberately left open at the user's direction:** scripted clicks in `--input-script` runs are not converted from window to game coordinates (a click at 1389,589 was hit tested as game 1389,589 and landed on the dialog instead of the button at 1384..1540, 777..819; `RA2_NATIVE_MSG_LOG` shows it). At scale 1 the conversion is the identity, which is why `ra2-native-resolution` passes, so no automated check exercises the menus when the window's size differs from the game screen -- the exact combination the user's report needs. The user's decision, recorded so it is not rediscovered as new: window resizing under SDL on Linux is a mess, they would lock the window sizes if it were theirs to choose, and both the corruption and the harness stay as they are for now. Nothing was changed in this entry but this log.
+
+#### Next Steps:
+
+When this is picked up, the cheapest route is the user reproducing it live with the run's log open (Options, resolution change to 1224x768), because the unlock above is what blocks an unattended reproduction. If the harness is ever changed, converting scripted click coordinates the way SDL mouse events are converted in `convert_event` is the fix, and the new check should use a window whose size differs from the game screen.
+
+#### Files Modified:
+
+- .ai/core-log.md
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
