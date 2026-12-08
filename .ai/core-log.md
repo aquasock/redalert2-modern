@@ -451,3 +451,33 @@ Return to the LAN failure: two instances reach the Network lobby and the game re
 - User Test: N/A
 
 ---
+
+## 15 COMMIT Unreleased 2026-12-08T10:59:04-07:00
+
+#### Coming From:
+
+Unreleased 769f243
+
+#### Purpose:
+
+Fix `ra2-main-lan-pair`, the last check wormeyman named as failing on Linux, and record what it took.
+
+#### Outcome:
+
+Two distinct faults were behind the LAN check's failure, and a third thing that was not a fault at all. The first was the settings path: `tests/lan_pair.py` gave each instance a distinct nickname through `RA2.INI`'s `[MultiPlayer] Handle`, but wrote it only to the Mac's `Library/Application Support` folder. On Linux the game reads `~/.local/share/RA2Native/Game/ra2.ini`, so neither instance's Handle was read, both defaulted to the same nickname, and the lobby refused the second with "name must be unique" — the dialog the user saw. The path and the file name now follow the platform. This is the same fault as `tests/menu_movie.py`, fixed earlier in the cycle; both were Mac-only paths in Linux harnesses. The second was the desktop sizing fixed for `--input-script` runs earlier: wormeyman's diagnosis was that `bb264ec` sized `--app` windows to the desktop, moving the menus out from under the recorded clicks, and both windows now come up at the scripted size. The thing that was not a fault: the run was reported as stuck twice, by the user and by this agent, and both times it was running normally. Alpha and Bravo each processed over 10,000 game frames and Alpha reached its 18,000-frame target at about 60 frames a second; the mouse pinned to an edge issuing orders a tank cannot follow is the check's own edge-scroll and orders phase. The lesson recorded here is to measure the live frame rate before calling a long check stalled: a log whose last line is minutes old looks identical whether the game is hung or simply quiet between progress lines. Verified: `ra2-main-lan-pair` passes in 453.87 s, the first pass on Linux, and `ra2-main-menu-movie` passes in 43.45 s. Also recorded honestly: commit `769f243`, whose message says it is the core-reference update, also carries the `platform/sdl/host.cpp` scripted-sizing guard and the `tests/menu_movie.py` path fix, because they were staged when that commit was made. They are correct and tested; they are simply in the wrong commit for their description. The branch is pushed and shared with a collaborator, so the history was not rewritten to split them. A core-syntax audit was performed: `.ai/core.md` was not changed, entry 15 follows the canonical template and ordering with six sections, the log holds fifteen entries against the 100-entry limit, and no settled history was rewritten.
+
+#### Next Steps:
+
+Offer the four fixes to wormeyman for #4 — the slider drag (`86444a4`), the scripted-run sizing, and the two harness settings paths — with a note that the last two sit inside `769f243`. Then the campaign win and score screen, the campaign chain between missions, and the remaining Enhancements rows are what is left unverified on Linux.
+
+#### Files Modified:
+
+- tests/lan_pair.py
+
+#### Status:
+
+- Build: PASS
+- Deployment: PASS
+- User Test: PASS
+
+---
