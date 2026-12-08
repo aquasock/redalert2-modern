@@ -176,3 +176,33 @@ Wait for wormeyman to respond to the push and to the note that `ra2-native-resol
 - User Test: N/A
 
 ---
+
+## 6 COMMIT Unreleased 2026-12-08T08:46:15-07:00
+
+#### Coming From:
+
+Unreleased 7a2add9
+
+#### Purpose:
+
+Take the save-testing lane that wormeyman assigned this fork and fix what it found.
+
+#### Outcome:
+
+wormeyman answered on issue #1: the layout decision went this fork's way (`host_linux.cpp` moves to `platform/linux/`, beside `dialect_linux.hpp`), they are rebasing onto `4cc95f5` and keeping this fork's versions where the two overlap, they are dropping `storage.cpp`'s `wchar_traits`, and saves are this fork's to test. They also confirmed their `ra2-quick` count is 20 against this fork's 21, and that is explained here: their base commit `bb9871` predates `9a93ae9`, whose `tests/campaign_hover.py` and its `ra2-native-campaign-hover` registration this fork's base `fd085ba` has. Testing the saves found one real defect, in this fork's own Linux port, and it was fixed. `in_image()` compared pointers against the ELF program headers' `p_vaddr` alone, which is a link-time address; this port links PIE, so the real addresses carry a load bias and the range was `[0, ~10 MB)` against pointers near `0x5555_5555_xxxx`, making the test false for every pointer. `in_image()` is what gates `dynamic_name()`, so the empty dynamic name made `original_save.cpp` restore objects by their static declared type, `AbstractClass`'s 1208-byte read had no layout, its vtable pointers and swizzle ids stayed unconverted, and the load died at `pthread_kill` after 7.9 s. The fix adds the bias for `ET_DYN` (from `dladdr`'s `dli_fbase`) and none for `ET_EXEC`. wormeyman's branch does not carry this bug: it walks `dl_iterate_phdr` and adds `dlpi_addr` per segment, which is the more robust route and should win the merge. Verified after the fix: `ra2-native-save` passes in 110.75 s (a save written in the original's compound format and loaded back through the field maps), `ra2-native-combatsave` passes in 110.74 s, and `ra2-native-original-layouts` passes; the nine-test save family reports 100% passed with the six `resave` and `original` routes skipped because this machine holds none of the reference saves from a retail install, so those six are untested rather than proved. Also re-confirmed that the played routes need the game's picture at 1024x768, the resolution their menu clicks were authored at, and that the harness does not set it: wormeyman fixed this independently in `557d534` (lane L9) by building `build/linux/test-data` at configure time with the INI at `RB_TEST_SCREEN`. This fork has no such fix, so its played routes still depend on the installation's own INI, and that is why the first save runs failed here. A core-syntax audit was performed: `.ai/core.md` was not changed, entry 6 follows the canonical template and ordering with six sections, the log holds six entries against the 100-entry limit, and no settled history was rewritten.
+
+#### Next Steps:
+
+Take `557d534`'s test-data approach so this fork's played routes no longer depend on the installation's INI, then run the campaign and LAN routes. Report to wormeyman that saves pass on Linux, that their `in_image` should win the merge, and that their missing twenty-first test is `ra2-native-campaign-hover`.
+
+#### Files Modified:
+
+- port/src/original_save.cpp
+
+#### Status:
+
+- Build: PASS
+- Deployment: PASS
+- User Test: N/A
+
+---
