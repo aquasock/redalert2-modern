@@ -421,3 +421,33 @@ Offer the fix to wormeyman for #4, since it is platform-independent and affects 
 - User Test: PASS
 
 ---
+
+## 14 COMMIT Unreleased 2026-12-08T10:44:15-07:00
+
+#### Coming From:
+
+Unreleased b6a6b4d
+
+#### Purpose:
+
+Bring `.ai/core-reference.md` up to date with what this session established, before continuing.
+
+#### Outcome:
+
+Six records were added and the routing table and lookup index extended; no existing record was changed, so the diff is 95 lines of insertions. `GAME-004` records the two-valued Visual Details switch, its particle effects and the separate 15 fps floor, and states that the earlier Low-against-High comparison was void. `DATA-002` records the cross-platform save matrix, marked SOURCED because it is wormeyman's evidence on their hardware and not this fork's. `VIDEO-002` records that the game's own Stretch Movies option reaches only the `.vqa` branch, so it is a no-op for every `.bik` movie on every platform, and that enlarging a movie must therefore be an enhancement done at composite time. `WIN32-001` records the Win32 mouse-flag contract that the slider defect turned on, with the message-log tells that separate it from a trackbar-handling fault. `HOST-002` records the settings file and the app-mode gate that hid it on Linux. `TOOL-007` records the played checks' 1024x768 assumption and the test-data folder that satisfies it. The WIN32 topic had no records before this; it now has one. Verification was programmatic over the file: eight sections present in the catalog order, eight catalog topics, 23 records each carrying all nine template fields, no duplicate record ids, every record id present in the lookup index and no index entry without a record, a valid status on each, no table or list inside a statement or consequence, the retired-id table still empty, and `.ai/core.md` showing no diff since `c0e95ba`. One correction is worth recording because it cost a detour: a first validation pass reported `WIN32-001` missing from the index, which was the check's pattern `[A-Z]+-\d+` refusing a topic id that contains digits, not a fault in the file. A core-syntax audit was performed: `.ai/core.md` was not changed, entry 14 follows the canonical template and ordering with six sections, the log holds fourteen entries against the 100-entry limit, and no settled history was rewritten.
+
+#### Next Steps:
+
+Return to the LAN failure: two instances reach the Network lobby and the game refuses a duplicate nickname, while the desktop-sizing fix itself is confirmed working (both windows at 800x600). A campaign mission win, the campaign chain, and the remaining Enhancements rows are still unverified on Linux.
+
+#### Files Modified:
+
+- .ai/core-reference.md
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---

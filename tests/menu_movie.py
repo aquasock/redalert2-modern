@@ -194,7 +194,14 @@ def main():
             return 77
         work = os.path.abspath(a.work)
         shutil.rmtree(work, ignore_errors=True)
-        game = os.path.join(work, 'home', 'Library', 'Application Support', 'RA2Native', 'Game')
+        # Where the host keeps the game's own files for this HOME: the Mac's Application Support folder, or
+        # the XDG data directory a Linux launch uses (platform/linux/host_linux.cpp: settings_dir()/Game).
+        # The Mac path was hardcoded, so on Linux this test wrote an RA2.INI the game never read and its
+        # video settings never applied.
+        if sys.platform.startswith('linux'):
+            game = os.path.join(work, 'home', '.local', 'share', 'RA2Native', 'Game')
+        else:
+            game = os.path.join(work, 'home', 'Library', 'Application Support', 'RA2Native', 'Game')
         os.makedirs(game)
         with open(os.path.join(game, 'RA2.INI'), 'w') as f:
             f.write('[Intro]\nPlay=no\n\n[Video]\nScreenWidth=%d\nScreenHeight=%d\nAllowHiResModes=yes\nStretchMovies=no\n'

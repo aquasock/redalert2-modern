@@ -95,6 +95,12 @@ Topic IDs are the `record_id` prefix. An entry reserves a name; it does not clai
 | Why does the 1.006 patch refuse to run, and what does it require? | GAME | GAME-003 |
 | Which files must be in the data folder before the game starts? | DATA | DATA-001 |
 | Why does the intro play silently and black without `BINKW32.DLL`? | VIDEO | VIDEO-001 |
+| Why does the game's own Stretch Movies checkbox do nothing? | VIDEO | VIDEO-002 |
+| Why can an Options slider be clicked but not dragged? | WIN32 | WIN32-001 |
+| Why are the Enhancements choices lost when the game exits? | HOST | HOST-002 |
+| Why do the played checks start no game on an installation? | TOOL | TOOL-007 |
+| What does Visual Details Low actually turn off? | GAME | GAME-004 |
+| Do saves move between Windows, macOS and Linux? | DATA | DATA-002 |
 | Why does a test run hang on the startup movie? | HOST | HOST-001 |
 | Why can `basic_string<unsigned short>` not be instantiated? | TOOL | TOOL-003 |
 | Why does a renamed `.init_array` no longer run at load? | OBJ | OBJ-002 |
@@ -115,9 +121,14 @@ Topic IDs are the `record_id` prefix. An entry reserves a name; it does not clai
 GAME-001: "target game.exe is 4,485,392 B, SHA-256 e6418111c2c36081a1795fb000e0927beea1630170b334c5013d12102602e70f, image base 0x400000, four sections .text/.rdata/.data/.rsrc; recognised by whole hash or by per-section hashes (.rdata d1f7a2a2..., .data 0c95ff98..., .rsrc 2ff34f0c...)"
 GAME-002: "retail English discs: game.exe and BINKW32.DLL in INSTALL/, ra2.mix and language.mix inside INSTALL/Game1.CAB (MSZip), maps01/movies01/multi/theme/wdt.mix at the disc root; the unpatched disc game.exe is 4,387,088 B, SHA-256 135a57a0... and is refused"
 GAME-003: "the official 1.006 patch is an RTPatch 5.20 payload wrapped in a Win32 launcher; it requires HKLM\Software\Westwood\Red Alert 2 with InstallPath and Version, and a 32-bit process reads that key under Wow6432Node in a win64 wine prefix"
+GAME-004: "Visual Details has two values, not three: position 0 = 0, any position above 0 = 2 (Medium is unreachable); 0 skips smoke and spark draws entirely, drops particle translucency and dynamic light, and halves trail life; a separate 15 fps MinFrameRate floor gates all particles whatever the setting"
 DATA-001: "a start reads ra2.ini, language.mix, ra2.mix, maps01.mix, multi.mix, theme.mix, movies01.mix, wdt.mix and game.exe; BINKW32.DLL is needed only for movie video"
+DATA-002: "a save is an OLE compound file (d0cf11e0a1b11ae1), the original's format; Linux<->Windows (real and Wine), Linux<->macOS and Windows<->macOS all pass for RA2, macOS<->Linux for YR; round trips and a mid-combat save too; ~23,200 records over 58 types per RA2 load"
 VIDEO-001: "Bink 1: the port's decoder needs fixed tables read from the installed BINKW32.DLL (bink_video.cpp); without it frames decode black and the movie still paces correctly"
+VIDEO-002: "Play_Movie stretches only on the .vqa branch; every RA2 movie is .bik through BinkHandle, which has no StretchRect, so Options.StretchMovies is a no-op on every platform and enlarging a movie must be an enhancement, done at composite time (not inside bink_video_copy_565, which corrupts the next screen)"
+WIN32-001: "WM_MOUSEMOVE must carry MK_LBUTTON (0x0001) while the button is held: OwnerDraw::Trackbar_Proc falls through from its move case into its LBUTTONUP case when bit 0 is clear, clearing dragging and releasing capture, so a host posting wParam 0 breaks drags but not clicks; the proc sends WM_HSCROLL with SB_THUMBTRACK (5), which is all the Options dialog acts on"
 HOST-001: "BinkHandle::Draw_Frame calls BinkPause when !GameInFocus, so a headless or unfocused window stalls the startup movie forever; every test sets RA2_NATIVE_IGNORE_FOCUS=1"
+HOST-002: "settings live at support_dir()/settings (or RA2_NATIVE_SETTINGS), one enh_<row>=value line per Enhancements row plus fullscreen; app_settings.load / ra2_enhancements_store / atexit(save_app_settings) sat inside if(app_mode), and launched_as_app() is false on Linux, so nothing was stored or saved; fullscreen records the live window state at exit, not the toggle"
 OBJ-001: "ld/lld synthesise __start_<name>/__stop_<name> only when <name> is a valid C identifier; a section named .rb_initarr gets no such symbols, one named ra2_initarr does"
 OBJ-002: "ld.so runs DT_INIT_ARRAY, built by lld from input sections named .init_array; renaming the section in the object's section-name string table removes it from that array and the linker keeps it in link order as an ordinary section"
 OBJ-003: "two strong definitions of one symbol are a link error in ELF; STB_WEAK on all but one selects the strong one, and --allow-multiple-definition keeps the first in link order"
@@ -128,6 +139,7 @@ TOOL-003: "libc++ 21 specialises char_traits only for char, wchar_t, char8_t, ch
 TOOL-004: "glibc defines __extern_always_inline from __GNUC_STDC_INLINE__ or __GNUC_GNU_INLINE__; faking __GNUC__ alone (as -fms-compatibility forces) leaves it undefined"
 TOOL-005: "x86_64 SysV Linux and arm64 macOS are both LP64 (long 8, pointer 8); Win64 is LLP64 (long 4, pointer 8), which is why the Windows build keeps long at 32 bits and the Linux build does not"
 TOOL-006: "Ubuntu 26.04 carries clang 21.1.8, libc++/libc++abi/libunwind 21.1.8, lld 21.1.8 and SDL3 3.4.2; the versioned names are clang++-21, ld.lld-21, llvm-nm-21, and pthread_gettid_np needs __USE_GNU"
+TOOL-007: "the route scripts' clicks are 1024x768 game pixels and the game runs at its own RA2.INI [Video] size, so a 640x480 install starts no game; ra2/tools/ra2_test_data.py builds <build>/test-data (links to the install, RA2.INI and RA2MD.INI at RB_TEST_SCREEN=1024x768, install read-only)"
 LIC-001: "the rebuild tree is GPL-3.0-or-later with Electronic Arts' section 7 terms; this project's own code is GPL-3.0-or-later; no game file may be redistributed"
 ```
 
@@ -179,6 +191,20 @@ Records are grouped in the order of the topic catalog, and numbered within each 
     - "sha256sum of the patched game.exe"
   verification: "Three runs established it: without the key the patch refused at once; with the key at the non-relocated path it still refused; with the key at Wow6432Node it patched game.exe to 4,485,392 bytes and SHA-256 e6418111..., which is GAME-001's target."
 
+- record_id: GAME-004
+  kind: GAME
+  topic_id: GAME
+  title: "Visual Details is a two-valued switch: position 0 draws no smoke or sparks, any position above 0 draws everything"
+  status: VERIFIED
+  verified_date: 2026-12-08
+  statement: "The Options dialog's Visual Details label list has three entries, `TXT_LOW`, `TXT_MEDIUM` and `TXT_HIGH` (mainopt.cpp's `DetailLabels`), but the value it produces has only two: `int detail = index; if (index) detail = 2;` so position 0 is 0 and every position above 0 is 2. Medium is unreachable through the slider. `OptionsClass` initialises `DetailLevel(2)`. At 0, `particle.cpp` skips the draw outright for `BEHAVIOR_SMOKE` and `BEHAVIOR_SPARK`, particles lose their translucency, `partsys.cpp` spawns no dynamic light for sparks and explosions, and `link2.cpp` halves a trail's life (`value <<= 1`). Separately, and independent of the setting, `GetMinFrameRate()` gates all particle drawing below `MinFrameRate` from rules.ini (15 fps), with hysteresis."
+  consequence: "A comparison run must actually change the INI value: two runs at `DetailLevel=2` differ in nothing, whatever the label says, and this session's first attempt to compare Low against High was void for exactly that reason (the slider could not be moved at all, WIN32-001). The unreachable Medium is the original game's behaviour, not a port defect. The 15 fps floor means a heavy battle can drop particles on High; the port held 31.2 fps at 1080-line fullscreen in a campaign mission, so it never engaged there."
+  sources:
+    - "vendor/ra2-rebuild/src/mainopt.cpp: DetailLabels, the slider's index-to-detail mapping, and the TBM_GETPOS reads"
+    - "vendor/ra2-rebuild/src/particle.cpp (the BEHAVIOR_SMOKE / BEHAVIOR_SPARK skip), partsys.cpp (dynamic light), link2.cpp (trail life), logic.cpp (GetMinFrameRate)"
+    - "vendor/ra2-rebuild/src/options.cpp: DetailLevel(2)"
+  verification: "Read from the rebuild source. The voided comparison is this session's own: two sessions at the same INI value, which is what a slider that cannot move produces."
+
 - record_id: DATA-001
   kind: DATA
   topic_id: DATA
@@ -190,6 +216,19 @@ Records are grouped in the order of the topic catalog, and numbered within each 
   sources:
     - "run-to: summary lines from a native start against /home/vash/Games/RedAlert2, 2026-12-08"
   verification: "Observed in every native run this session; the file list and the surface list are printed by the port's own progress log at the end of a --run-to run."
+
+- record_id: DATA-002
+  kind: DATA
+  topic_id: DATA
+  title: "An original-format save moves between Windows, macOS and Linux in every direction tested"
+  status: SOURCED
+  verified_date: 2026-12-08
+  statement: "The save this port writes is an OLE compound file (header `d0 cf 11 e0 a1 b1 1a e1`), the format the original game writes, so it is not a port-specific container. Across three platforms running this project, saves made and loaded by the harness passed in both directions between Linux and Windows 11, Linux and Windows under Wine, Linux and macOS (Apple silicon), and Windows and macOS, for Red Alert 2; macOS and Linux passed both ways for Yuri's Revenge too. Round trips (Linux to Windows to Linux, macOS to Linux to macOS, saving again on the far side) pass, as does a save taken mid-combat. A pass means the log shows `resume: loaded`, the save opened as an original-format file, the game ran 600 to 900 frames to its target, and no trap or `swizzle: unmatched` line appeared; each Red Alert 2 load converts about 23,200 records across 58 types and each Yuri's Revenge load about 11,700 across 59. Reference saves made with the retail `game.exe` on a Windows PC make the `original` and `resave` routes pass 3 of 3 each on Linux, and a save from the original under Wine also passes `original`."
+  consequence: "The cross-platform save question this project left open is answered for Red Alert 2 in every direction and for Yuri's Revenge between macOS and Linux. Two gaps remain: Yuri's Revenge between Windows and Linux, and the routes needing `ALL02S.sav`. A save this project writes and reads back tests one implementation twice and cannot stand in for this evidence, which is why the reference saves from the retail executable matter. The one `no layout` line seen on every platform is the four-int local in `Static_Sounds_Save` (voc.cpp), which is written the same way everywhere and is not a defect."
+  sources:
+    - "wormeyman's test report on redalert2-modern PR #4, 2026-12-08, against linux-native 224fea8, with v0.1.2-preview Windows and macOS builds"
+    - "The user's own save on Linux, /home/vash/Games/RedAlert2/SAVE5E41.SAV, 898,560 bytes, header checked in this session"
+  verification: "Not verified on this machine: the matrix is the collaborator's, on their hardware, and this fork has no Mac or Windows build. The local half is confirmed here (a Linux save written and loaded through the game's own menus, OLE header intact). Treat the cross-platform rows as SOURCED until this fork can reproduce them."
 
 - record_id: VIDEO-001
   kind: VIDEO
@@ -204,6 +243,20 @@ Records are grouped in the order of the topic catalog, and numbered within each 
     - "BinkHandle fields read at run time: Frames 129, width 640, height 480, rate 15, divisor 1"
   verification: "Read from the movie handle under a debugger during a native start, and the same run with BINKW32.DLL present rendered the Westwood splash on screen while a run without it did not."
 
+- record_id: VIDEO-002
+  kind: VIDEO
+  topic_id: VIDEO
+  title: "The game's own Stretch Movies option never applies to a .bik movie, so it cannot enlarge one"
+  status: VERIFIED
+  verified_date: 2026-12-08
+  statement: "`Play_Movie` (vendor/ra2-rebuild/src/movie.cpp) branches on the file's extension. The stretch logic is reached only on the `.vqa` branch, through `Movie_Play` and `StretchRect`. Every Red Alert 2 movie is `.bik`, which goes through `BinkHandle`; that class has no stretch code and no `StretchRect` member, and its `Play()` takes no size. `Options.StretchMovies` therefore has no effect on any Red Alert 2 movie on any platform, including a real Windows machine with a real GPU, and the checkbox is a no-op inherited from Tiberian Sun's VQA movies."
+  consequence: "Enlarging a movie has to be an enhancement, not a restoration: the port's Scale movies row does it at composite time from the picture texture, leaving the game's surfaces as the game drew them. Two approaches were tried and one was rejected. Reporting `DDCAPS_BLTSTRETCH` in the port's `IDirectDraw::GetCaps` enables the checkbox but changes nothing, because the option only reaches VQA; that change was reverted without a commit. Scaling inside the Bink copy (`bink_video_copy_565`) corrupts the next screen, because the game draws a movie over its own 640x480 rectangle and assumes only that much of the picture changed: the Movies & Credits menu came back with its backdrop stretched and its buttons at the old size."
+  sources:
+    - "vendor/ra2-rebuild/src/movie.cpp: the .bik and .vqa branches of Play_Movie"
+    - "vendor/ra2-rebuild/include/movies.h: BinkHandle's members, none of them a stretch rect"
+    - "port/src/bink.cpp and platform/sdl/host.cpp: movie_rect and the composite-time enlargement"
+  verification: "Read from the source, then confirmed by playing a movie with StretchMovies=yes set in RA2.INI and observing no change. The rejected scaler was seen corrupting the following menu on screen before it was reverted."
+
 - record_id: HOST-001
   kind: HOST
   topic_id: HOST
@@ -216,6 +269,34 @@ Records are grouped in the order of the topic catalog, and numbered within each 
     - "vendor/ra2-rebuild/src/bfiofile2.cpp: BinkHandle::Draw_Frame's !GameInFocus branch and BinkHandle::Play's !Playing Sleep(33)"
     - "tests/shell_paths.py, tests/mission_soak.py, tests/lan_pair.py and others: RA2_NATIVE_IGNORE_FOCUS='1' in the test environment"
   verification: "Established by eliminating alternatives: with real Bink decoding and no focus the run stalled at 'present' in one of three attempts and then three of three once BINKW32.DLL was added; with RA2_NATIVE_IGNORE_FOCUS=1 it reached the menu in three of three attempts at about 13.87 s with zero pauses and no 'Pause bink movie' line."
+
+- record_id: WIN32-001
+  kind: WIN32
+  topic_id: WIN32
+  title: "A control reads MK_LBUTTON from WM_MOUSEMOVE's wParam; without it the game's trackbar ends its own drag"
+  status: VERIFIED
+  verified_date: 2026-12-08
+  statement: "Windows sets `MK_LBUTTON` (0x0001) and `MK_RBUTTON` (0x0002) in a mouse message's `wParam` while that button is held; a `WM_MOUSEMOVE` always carries the current button state, and a `WM_LBUTTONDOWN` carries the flags too. The game subclasses every `msctls_trackbar32` with `OwnerDraw::Trackbar_Proc` (ownrdraw.cpp), and that procedure handles a drag by falling through: `case 0x200: if (dragging) InvalidateRect(...); if (wparam & 1) break;` and then, when bit 0 is clear, into `case 0x202:`, which sets `dragging = 0` and calls `ReleaseCapture()`. A trackbar drag therefore survives only while `MK_LBUTTON` is present in the motion messages. When the value changes, the proc sends the parent `WM_HSCROLL` with `LOWORD(wparam) == SB_THUMBTRACK` (5) and the position in `HIWORD`; the Options dialog acts only on that code (`mainopt.cpp`: `if (LOWORD(wparam) == SB_THUMBTRACK)`), so a control that never sends it cannot change any option."
+  consequence: "A host that posts `WM_MOUSEMOVE` with a zero `wParam` breaks every drag in the game while still allowing clicks, because a click's value is computed inside the `WM_LBUTTONDOWN` case before any motion arrives. That was this port's defect on every platform (the host is shared, and Windows' own USER32 supplies the flags, which is why it never showed there); `mouse_move` now sets the flags from the button state `press_button` already tracks. Diagnosing this by reading `user32.cpp` alone misleads: `common_control_proc` handles only `TBM_GETPOS`/`SETPOS`/`SETRANGE`, and the message log shows `WM_HSCROLL` present and correct, so the trackbar contract is satisfied and the fault is in the message flags. A useful tell in the log is a click that reports the dialog's id rather than the control's after the first motion."
+  sources:
+    - "vendor/ra2-rebuild/src/ownrdraw.cpp: OwnerDraw::Trackbar_Proc's WM_MOUSEMOVE fall-through and its WM_HSCROLL send"
+    - "vendor/ra2-rebuild/src/mainopt.cpp: the SB_THUMBTRACK-only handling"
+    - "platform/sdl/host.cpp: mouse_move, press_button, button_down"
+  verification: "Established from the captured message log of a real click on the Visual Details slider (WM_HSCROLL with SB_THUMBTRACK present, WM_MOUSEMOVE with wParam 0, and the post-motion click landing on the dialog rather than the trackbar), then fixed and confirmed by the user dragging the sliders successfully, with ra2-native-combatsave passing so scripted clicking did not regress."
+
+- record_id: HOST-002
+  kind: HOST
+  topic_id: HOST
+  title: "The Enhancements page's choices are kept only where the app-mode block runs; on Linux that block never ran"
+  status: VERIFIED
+  verified_date: 2026-12-08
+  statement: "The settings file is `support_dir()/settings` (or `RA2_NATIVE_SETTINGS`), holding one `enh_<row>=<value>` line per Enhancements row plus `fullscreen`. In main.cpp the calls that make it work, `app_settings.load()`, `ra2_enhancements_store(...)` and `atexit(save_app_settings)`, sat inside `if (app_mode)`. `app_mode` follows `hostos::launched_as_app()`, which answers false on Linux (there is no app bundle to detect) and false for a Mac launched from a terminal, so a plain launch had no store wired and no file at all: the page worked, `fullscreen on` took effect, and every choice was gone at the next start. `~/.local/share/RA2Native` did not exist after a session."
+  consequence: "A platform whose `launched_as_app()` is false needs the store and the save-on-exit installed outside the app block, which `install_settings_without_app()` now does for a non-app launch that is not a `--run-to` run. A `--run-to` run must keep writing nothing, so a recorded run neither inherits nor changes a player's settings. `fullscreen` is taken from the live window state at exit (Alt+Return included), not from the toggle that was clicked, so flipping fullscreen by keyboard and quitting records the window's actual state."
+  sources:
+    - "platform/sdl/main.cpp: the app-mode block, install_settings_without_app, atexit(save_app_settings)"
+    - "platform/sdl/app_mode.hpp: Settings::load / save and the file's path"
+    - "platform/linux/host_linux.cpp: launched_as_app() returns false"
+  verification: "Verified on Linux against an isolated settings file: a --run-to run wrote nothing; a normal launch closed through the window manager wrote `fullscreen=0`; a file seeded with `enh_moviescale=on` and `enh_vsync=on` was read back at the next start (`enhancements: vsync on, ... movies on`) and kept after that run exited."
 
 - record_id: OBJ-001
   kind: OBJ
@@ -353,6 +434,20 @@ Records are grouped in the order of the topic catalog, and numbered within each 
     - "/usr/include/pthread.h: pthread_gettid_np under __USE_GNU"
     - "/usr/include/x86_64-linux-gnu/sys/types.h: off64_t"
   verification: "Installed and interrogated in this session; the first Linux build failed on the off64_t duplicate typedef and on clang++ being absent, both of which the notes above record."
+
+- record_id: TOOL-007
+  kind: TOOL
+  topic_id: TOOL
+  title: "The played checks' scripted clicks are game pixels at 1024x768, so the data folder's INI must say so"
+  status: VERIFIED
+  verified_date: 2026-12-08
+  statement: "The route scripts in ra2/tests/ drive the menus with clicks recorded as 1024x768 game pixels (the main menu's Single Player button, for example, at 834,304). The game runs at the resolution its own `RA2.INI` `[Video]` block names, and each check's write folder starts empty, so an installation whose INI says 640x480 puts every route at the main menu with its first click off the screen and no game starts. `ra2/tools/ra2_test_data.py` builds `<build>/test-data` at configure time: a symbolic link to each entry of the install, with `RA2.INI` and `RA2MD.INI` copied and their `[Video]` size set to `RB_TEST_SCREEN` (1024x768 by default). The install is only read."
+  consequence: "Without that folder, getting a Linux check to run at 1024x768 means editing the player's own `RA2.INI` by hand, which is both fragile and easy to leave behind. The checks now read `build/<platform>/test-data` while `RB_GAME_EXE` stays the installation's. This is taken from wormeyman's 557d534 in PR #4, which gated on an `RA2_LINUX` variable #4's CMakeLists defines and this tree does not, so the condition here is `CMAKE_SYSTEM_NAME STREQUAL \"Linux\"`."
+  sources:
+    - "ra2/tools/ra2_test_data.py and the block in ra2/ra2.cmake that runs it"
+    - "ra2/tests/ra2_routes.py: the 1024x768 click coordinates"
+    - "wormeyman's report on PR #4: Steam's RA2.INI sets 640x480, and the same fault cost the quick tier 13 failures before the folder existed"
+  verification: "Verified on this machine: the configure prints `ra2_test_data: ... (ra2.ini, RA2MD.INI at 1024x768)`, `build/linux/test-data/ra2.ini` holds 1024x768 while the installation's still holds 1920x1080, `ctest -N -V` shows every route's --data-dir pointing at the test-data folder, and ra2-native-skirmish passes in 75.35 s against it."
 
 - record_id: LIC-001
   kind: LIC
