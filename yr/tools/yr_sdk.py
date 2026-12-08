@@ -117,6 +117,26 @@ POST = {
     'winuser.h': [('typedef INT_PTR (CALLBACK *DLGPROC) (HWND, UINT, WPARAM, LPARAM);',
                    'typedef BOOL (CALLBACK *DLGPROC) (HWND, UINT, WPARAM, LPARAM);')],
 }
+# The native x86_64 Linux build (--lp64-host): the x86_64 target makes clang declare its own MSVC
+# intrinsics, and on LP64 they take a 64-bit `long` where the mingw headers take __int64 (long long).
+# Two types of the same width still conflict. The game names none of them, so the ones intrin-impl.h
+# defines are left out from the dialect header (platform/linux/dialect_linux.hpp); winnt.h declares
+# _rotl64/_rotr64 itself and the declarations are rewritten to the type clang's builtin has.
+POST_LP64 = {
+    # glibc's <wchar.h> declares mbstate_t, as the Mac SDK's does: skip the mingw one there too.
+    'corecrt.h': [('#if !defined(__CYGWIN__) && !defined(__APPLE__) /* the host defines mbstate_t */',
+                   '#if !defined(__CYGWIN__) && !defined(__APPLE__) && !defined(__linux__) /* the host defines mbstate_t */')],
+    'winnt.h': [('    __MINGW_EXTENSION unsigned __int64 __cdecl _rotl64(unsigned __int64 Value,int Shift);\n'
+                 '    __MINGW_EXTENSION unsigned __int64 __cdecl _rotr64(unsigned __int64 Value,int Shift);\n',
+                 '    __MINGW_EXTENSION RA2_ULONG_PH __cdecl _rotl64(RA2_ULONG_PH Value,int Shift);\n'
+                 '    __MINGW_EXTENSION RA2_ULONG_PH __cdecl _rotr64(RA2_ULONG_PH Value,int Shift);\n')],
+    # The host's <sys/select.h> declares select (glibc's <sys/types.h> includes it; the Mac's does
+    # not), and the Winsock one takes ra2ws_fd_set. The recovered tree never calls select and the
+    # port provides it for Win32 callers (port/src/wsock32.cpp), so the declaration is renamed
+    # rather than the game's own source.
+    'winsock.h': [('WSAAPI select(int nfds,ra2ws_fd_set *readfds', 'WSAAPI ra2ws_select(int nfds,ra2ws_fd_set *readfds')],
+    'winsock2.h': [('WSAAPI select(int nfds,ra2ws_fd_set *readfds', 'WSAAPI ra2ws_select(int nfds,ra2ws_fd_set *readfds')],
+}
 
 
 HOST_LIST_HEAD = ('# The llvm-mingw 20261020 headers the x86_64 Windows build leaves out (the macOS SDK has them: the C library),\n'
@@ -126,11 +146,12 @@ HOST_LIST_HEAD = ('# The llvm-mingw 20261020 headers the x86_64 Windows build le
 KEEP_ALL_LONG = False   # the Windows build (--host-headers): LLP64's long is VC6's (yr_prelude.h)
 
 
-def rewrite(text, name=''):
+def rewrite(text, name='', lp64=False):
     for rx, rep in TOKENS:
         text = rx.sub(rep, text)
     text = PREPEND.get(name, '') + text
-    for old, new in POST.get(name, ()):
+    patches = list(POST.get(name, ())) + (list(POST_LP64.get(name, ())) if lp64 else [])
+    for old, new in patches:
         if old not in text:
             raise SystemExit('yr_sdk: %s: patch text not found: %r' % (name, old[:60]))
         text = text.replace(old, new)
@@ -145,7 +166,10 @@ def rewrite(text, name=''):
         return text.replace('__LONG32', 'long')
     for rx, rep in RULES:
         text = rx.sub(rep, text)
-    return text.replace('RA2_LL_PH', 'long long').replace('RA2_LD_PH', 'long double')
+    # RA2_ULONG_PH is the LP64 host's `unsigned long` (64 bits): written after the long rewrite so
+    # the RA2_ULONG substitution cannot turn it into a 32-bit type (POST_LP64, winnt.h).
+    return (text.replace('RA2_LL_PH', 'long long').replace('RA2_LD_PH', 'long double')
+            .replace('RA2_ULONG_PH', 'unsigned long'))
 
 
 def main():
@@ -159,6 +183,9 @@ def main():
                          "of those headers (yr/data/host_c_headers.txt), on a host without the macOS SDK")
     ap.add_argument('--write-host-list', default='',
                     help='write the list of the toolchain headers --host-headers (a folder) has, and stop')
+    ap.add_argument('--lp64-host', action='store_true',
+                    help='the native x86_64 Linux build: also apply the LP64 x86 rewrites (the MSVC intrinsics '
+                         'clang declares on an x86_64 target take a 64-bit long, not __int64)')
     a = ap.parse_args()
     src, out = Path(a.mingw), Path(a.out)
     host = Path(a.host_headers) if a.host_headers else None
@@ -183,7 +210,7 @@ def main():
         if host is not None and left_out(f.relative_to(src)):
             continue
         target = out / f.relative_to(src)
-        text = rewrite(f.read_text(encoding='latin-1'), f.relative_to(src).as_posix())
+        text = rewrite(f.read_text(encoding='latin-1'), f.relative_to(src).as_posix(), a.lp64_host)
         target.parent.mkdir(parents=True, exist_ok=True)
         if not target.exists() or target.read_text(encoding='latin-1') != text:
             target.write_text(text, encoding='latin-1')

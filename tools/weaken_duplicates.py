@@ -9,8 +9,9 @@ unit, or a callee a source repeats so its unit compiles: "the accepted
 separate copy remains authoritative"). The native game links every object, so
 such names are defined more than once. This step marks every definition after
 the first (in link order, i.e. the original's unit order) as a weak definition
-(Mach-O N_WEAK_DEF) in the object file, so the linker keeps the first copy, as
-the VC6 linker keeps one COMDAT. The list is written next to the inputs.
+(Mach-O N_WEAK_DEF, COFF/ELF STB_WEAK) in the object file, so the linker keeps
+the first copy, as the VC6 linker keeps one COMDAT. The list is written next to
+the inputs.
 
     python3 tools/weaken_duplicates.py --inputs gen/link_inputs.txt --report gen/duplicates.json
 """
@@ -26,11 +27,21 @@ N_WEAK_DEF = 0x0080
 LC_SYMTAB = 0x2
 MH_MAGIC_64 = 0xFEEDFACF
 
+STB_GLOBAL = 1
+STB_WEAK = 2
+SHT_SYMTAB = 2
+SHN_UNDEF = 0
+
 
 def definitions(paths):
-    """{object path: [external defined names]} (nm in batches)."""
+    """{object path: [external defined names]} (nm in batches).
+
+    The nm flags differ: Apple's nm takes -U to mean "defined only", GNU/llvm nm
+    take --defined-only (and reject -U). The accepted line shapes are the same
+    (three fields: address, type, name)."""
     out = {}
-    nm = [host_tools.tool('nm'), '-g', '-U']
+    apple = any(p.endswith('.o') and Path(p).read_bytes()[:4] == b'\xcf\xfa\xed\xfe' for p in paths[:1])
+    nm = [host_tools.tool('nm'), '-g', '-U'] if apple else [host_tools.tool('nm'), '-g', '--defined-only']
     for batch in host_tools.batches(nm, paths, 400):
         text = subprocess.run(nm + batch, capture_output=True, text=True).stdout
         current = batch[0] if len(batch) == 1 else None
@@ -39,13 +50,53 @@ def definitions(paths):
                 current = line[:-1]
                 continue
             parts = line.split()
-            if current and len(parts) == 3 and parts[1] in 'TSD':
+            # Strong definitions only: a weak one (GNU nm's V/W, Mach-O's W) is not what
+            # the linker would keep, so it must not displace a later strong copy.
+            if current and len(parts) == 3 and parts[1] in 'TSDGBRCS':
                 out.setdefault(current, []).append(parts[2])
     return out
 
 
+def weaken_elf(path, names):
+    """ELF (the native Linux build): set STB_WEAK on the named global definitions of
+    the object's .symtab (the linker then keeps the strong copy, wherever it is)."""
+    data = bytearray(Path(path).read_bytes())
+    if data[:4] != b'\x7fELF' or data[4] != 2:
+        return []
+    shoff = struct.unpack_from('<Q', data, 0x28)[0]
+    shentsize = struct.unpack_from('<H', data, 0x3A)[0]
+    shnum = struct.unpack_from('<H', data, 0x3C)[0]
+    symtab = strtab = None
+    for i in range(shnum):
+        e = shoff + shentsize * i
+        if struct.unpack_from('<I', data, e + 4)[0] == SHT_SYMTAB:
+            symtab = e
+            link = struct.unpack_from('<I', data, e + 0x28)[0]
+            strtab = shoff + shentsize * link
+            break
+    if symtab is None:
+        return []
+    symoff, symsize = struct.unpack_from('<QQ', data, symtab + 0x18)
+    stroff, strsize = struct.unpack_from('<QQ', data, strtab + 0x18)
+    changed = []
+    for i in range(symsize // 24):
+        e = symoff + 24 * i
+        nameoff, info, _other, shndx = struct.unpack_from('<IBBH', data, e)
+        if info >> 4 != STB_GLOBAL or shndx == SHN_UNDEF or not nameoff:
+            continue
+        end = data.index(0, stroff + nameoff, stroff + strsize)
+        if bytes(data[stroff + nameoff:end]).decode() in names:
+            data[e + 4] = (STB_WEAK << 4) | (info & 0x0F)
+            changed.append(bytes(data[stroff + nameoff:end]).decode())
+    if changed:
+        Path(path).write_bytes(bytes(data))
+    return changed
+
+
 def weaken(path, names):
     data = bytearray(Path(path).read_bytes())
+    if data[:4] == b'\x7fELF':
+        return weaken_elf(path, names)
     if struct.unpack_from('<I', data, 0)[0] != MH_MAGIC_64:
         return []
     ncmds = struct.unpack_from('<I', data, 16)[0]

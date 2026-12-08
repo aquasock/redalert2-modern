@@ -67,7 +67,7 @@ def rb_args(unit, triple, cache):
     dump = ['-fsyntax-only', '-Xclang', '-fdump-record-layouts-complete', '-Xclang', '-fdump-record-layouts-canonical']
     if triple == 'i686':
         d = i686_support(GEN, cache)
-        return (['clang++', '-target', 'i686-pc-windows-msvc', '-ffreestanding', '-U_MSC_VER', '-D_X86_=1',
+        return ([ol.CXX['i686'], '-target', 'i686-pc-windows-msvc', '-ffreestanding', '-U_MSC_VER', '-D_X86_=1',
                  '-DRA2PORT_ALLOW_HOST', '-I', str(ol.YR_SDK / 'i686')] + out + dump +
                 ['-include', str(d / 'prelude_i686.hpp'), '-include', str(d / 'yr_prelude_i686.h'),
                  '-idirafter', str(d / 'ov'), '-idirafter', str(GEN / ('mingw-i686' if (GEN / 'mingw-i686').is_dir() else 'mingw')),
@@ -78,7 +78,9 @@ def rb_args(unit, triple, cache):
         return ([ol.CXX['win64'], '-include', str(ol.YR_SDK / 'yr_win_first.h'), '-include', str(ROOT / 'platform/win/dialect_win.hpp')]
                 + out + dump + ['-include', str(ol.PRELUDE), '-include', str(ol.YR_SDK / 'yr_prelude.h'),
                                 '-isystem', str(GEN / 'mingw'), str(unit)])
-    return (['clang++', '-arch', 'arm64'] + out + dump +
+    # The native Linux build (linux64) compiles for the host's x86_64: no -arch, as ra2_probe.py --target linux.
+    native_target = [] if triple == 'linux64' else ['-arch', 'arm64']
+    return ([ol.CXX[triple]] + native_target + out + dump +
             ['-include', str(ol.PRELUDE), '-include', str(ol.YR_SDK / 'yr_prelude.h'),
              '-idirafter', str(GEN / 'mingw'), str(unit)])
 
@@ -104,6 +106,19 @@ def main():
     argv[i:i + 2] = ['--build', str(GEN.parent)]
     if '--types' not in argv:
         argv += ['--types', str(TYPES)]
+    # The i686 side (and the native side) is dumped by the build's own compiler: on the Mac that is
+    # `clang++`, on the native Linux build the C++ compiler CMake was configured with (clang++-21),
+    # which --cxx names (ra2.cmake's rb_layouts_target, either as '--cxx PATH' or '--cxx=PATH').
+    cxx = ''
+    for i, arg in enumerate(argv):
+        if arg == '--cxx' and i + 1 < len(argv):
+            cxx = argv[i + 1]
+        elif arg.startswith('--cxx='):
+            cxx = arg.split('=', 1)[1]
+    if cxx:
+        ol.CXX['i686'] = cxx
+        ol.CXX['arm64'] = cxx
+        ol.CXX['linux64'] = cxx
     ol.dump = dump
     sys.argv = [sys.argv[0]] + argv
     return ol.main()

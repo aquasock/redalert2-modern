@@ -152,12 +152,19 @@ def main():
     undefined = [s for s in a.undefined.read_text().split('\n') if s]
     inputs = [l for l in a.inputs.read_text().split('\n') if l]
     defined = ra2_data.nm_defined(inputs)
-    dem_defined = data_globals.demangle([s[1:] if s.startswith('_') else s for s in defined])
+    # The names' spelling: Mach-O/COFF carry one leading underscore (Mach-O on every name, so a
+    # mangled name is __Z...; COFF as link_closure reads it), ELF does not (a mangled name is
+    # _Z..., a C name has no underscore). ra2_data.PREFIX is '' for the native Linux build.
+    def spell(sym):
+        if ra2_data.PREFIX and sym.startswith('_'):
+            return sym[1:]
+        return sym
+    dem_defined = data_globals.demangle([spell(s) for s in defined])
     by_qual = defaultdict(list)
     for sym, dem in zip(defined, dem_defined):
         q, n = parse_itanium(dem)
         by_qual[q].append((sym, n, dem))
-    dem_undef = data_globals.demangle([s[1:] if s.startswith('_') else s for s in undefined])
+    dem_undef = data_globals.demangle([spell(s) for s in undefined])
 
     rows, skipped = [], defaultdict(int)
     for sym, dem in zip(undefined, dem_undef):

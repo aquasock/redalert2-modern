@@ -27,7 +27,7 @@ import host_tools  # noqa: E402
 MINGW = os.environ.get('RA2_LLVM_MINGW', '')
 
 
-def flags(gen, windows=False):
+def flags(gen, windows=False, linux=False):
     sdk = ROOT / 'yr/sdk'
     if windows:
         # The x86_64 Windows build (lane P13, as the YR units' there: yr/yr.cmake): yr_win_first.h and
@@ -45,9 +45,19 @@ def flags(gen, windows=False):
         # TechnoClass::VoiceDeploy at an MCV's deploy click, "Red Alert 2 stopped" on codex1's PC).
         out.append('-fno-strict-return')
         return out
-    return ['-DRA2_NATIVE_YR=1', '-DRA2_NATIVE_RB=1', '-DWIN32', '-D_WIN32', '-D__GNUC_MINOR__=2', '-D__GNUC__=4',
+    out = ['-DRA2_NATIVE_YR=1', '-DRA2_NATIVE_RB=1', '-DWIN32', '-D_WIN32', '-D__GNUC_MINOR__=2', '-D__GNUC__=4',
             '-I' + str(ROOT / 'ra2/sdk'), '-I' + str(sdk), '-I' + str(gen / 'hdr'),
-            '-O2', '-DNDEBUG', '-std=c++17', '-arch', 'arm64',
+            '-O2', '-DNDEBUG', '-std=c++17']
+    # The target: -arch arm64 is the Mac's (and the iPhone's); the native Linux build compiles
+    # for the host's x86_64, so it takes neither. Everything after this is dialect, not target.
+    # The Linux build also force-includes its dialect header (platform/linux/dialect_linux.hpp),
+    # which settles the collisions between the recovery's Win32 headers and glibc — the part
+    # dialect_win.hpp plays for the Windows build.
+    if linux:
+        out = ['-include', str(ROOT / 'platform/linux/dialect_linux.hpp')] + out
+    else:
+        out += ['-arch', 'arm64']
+    out += [
             '-fms-extensions', '-fms-compatibility', '-fdelayed-template-parsing', '-Xclang', '-fno-wchar',
             '-fshort-wchar', '-fwrapv', '-fno-strict-aliasing', '-fno-delete-null-pointer-checks', '-mms-bitfields',
             '-Wno-incompatible-ms-struct', '-fwritable-strings', '-fno-rounding-math', '-Wno-error=address-of-temporary',
@@ -55,15 +65,16 @@ def flags(gen, windows=False):
             '-include', str(ROOT / 'port/include/ra2port/prelude.hpp'),
             '-include', str(sdk / 'yr_prelude.h'),
             '-idirafter', str(gen / 'mingw'), '-fno-zero-initialized-in-bss']
+    return out
 
 
-def cmake_flags(gen, windows=False):
+def cmake_flags(gen, windows=False, linux=False):
     """The units' flags as ra2/ra2.cmake reads them (';'-separated), every path in forward slashes (lane P48).
 
     ra2.cmake passes each two-word option (-include <path>, ...) as one SHELL: option, which CMake splits as a Unix
     shell would: on a Windows host pathlib's backslashes were taken as escapes and dropped, so clang was asked for
     C:ra2w...yrsdkyr_win_first.h (codex1's PC, ahtoi.cpp and audattr.cpp, the first units built)."""
-    return ';'.join(host_tools.slashed(f) for f in flags(gen, windows))
+    return ';'.join(host_tools.slashed(f) for f in flags(gen, windows, linux))
 
 
 ERR = re.compile(r'^(.*?):(\d+):\d+: (?:fatal )?error: (.*)$', re.M)
@@ -75,8 +86,9 @@ def main():
     ap.add_argument('--asan', action='store_true', help='AddressSanitizer objects (OUT/obj[-nm]-asan), for diagnosing heap faults')
     ap.add_argument('--print-flags', action='store_true',
                     help="make the rewritten mingw headers if needed, print the units' compile flags (';'-separated, for CMake) and stop")
-    ap.add_argument('--target', choices=('apple', 'windows'), default='apple',
-                    help="windows: the x86_64 Windows build's flags and headers (the macOS SDK's C headers named by --host-headers)")
+    ap.add_argument('--target', choices=('apple', 'windows', 'linux'), default='apple',
+                    help="windows: the x86_64 Windows build's flags and headers (the macOS SDK's C headers named by "
+                         "--host-headers); linux: the native x86_64 Linux build's (no -arch)")
     ap.add_argument('--host-headers', default='', help='the Windows build: <macOS SDK>/usr/include (yr_sdk.py --host-headers)')
     ap.add_argument('--obj', action='store_true', help='compile to OUT/obj/*.o instead of -fsyntax-only')
     ap.add_argument('-j', type=int, default=6)
@@ -92,7 +104,8 @@ def main():
             raise SystemExit('ra2_probe: no llvm-mingw toolchain (set RA2_LLVM_MINGW to the extracted '
                              'llvm-mingw-20261020-ucrt-macos-universal folder, or extract it under toolchains/)')
         subprocess.run([sys.executable, '-B', str(ROOT / 'yr/tools/yr_sdk.py'), '--mingw', str(mingw[0]),
-                        '--out', str(gen / 'mingw')] + (['--host-headers', a.host_headers] if a.host_headers else []),
+                        '--out', str(gen / 'mingw')] + (['--host-headers', a.host_headers] if a.host_headers else [])
+                       + (['--lp64-host'] if a.target == 'linux' else []),
                        check=True, stdout=sys.stderr)
     if a.target == 'windows' and not (gen / 'mingw-i686/windows.h').exists():
         # The original-layout dumps' i686 side (ra2_original_layouts.py) reads the headers as the Mac build rewrites them
@@ -102,7 +115,7 @@ def main():
         subprocess.run([sys.executable, '-B', str(ROOT / 'yr/tools/yr_sdk.py'), '--mingw', str(mingw[0]),
                         '--out', str(gen / 'mingw-i686')], check=True, stdout=sys.stderr)
     if a.print_flags:
-        print(cmake_flags(gen, a.target == 'windows'), end='')
+        print(cmake_flags(gen, a.target == 'windows', a.target == 'linux'), end='')
         return
     only = set(x for x in a.only.split(',') if x)
     units = sorted(u for u in (gen / 'units').glob('*.cpp') if not only or u.stem in only or u.name in only)

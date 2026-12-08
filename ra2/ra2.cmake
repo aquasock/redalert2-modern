@@ -44,12 +44,20 @@ elseif(WIN32)
     set(rb_probe_target --target windows --host-headers "${RB_ROOT}/yr/data/host_c_headers.txt")
   endif()
   set(rb_layouts_target --target windows "--cxx=${CMAKE_CXX_COMPILER}")
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # The native x86_64 Linux build: ELF objects read by the GNU/llvm tools, the system's glibc,
+  # libc++ and libgcc_s as the closure's system exports (link_closure.py --target linux).
+  set(RB_IOS OFF)
+  set(RB_SDL3 SDL3::SDL3)
+  set(rb_closure_sys --target linux "--nm=${CMAKE_NM}" --system-libs "$<TARGET_FILE:SDL3::SDL3>")
+  set(rb_probe_target --target linux)
+  set(rb_layouts_target --target linux "--cxx=${CMAKE_CXX_COMPILER}")
 else()
   set(RB_IOS OFF)
   set(RB_SDL3 SDL3::SDL3)
   set(rb_closure_sys --sdk= --frameworks Foundation AppKit --system-libs)
 endif()
-set(rb_env "${CMAKE_COMMAND}" -E env "RB_TARGET=$<IF:$<BOOL:${WIN32}>,windows,apple>")
+set(rb_env "${CMAKE_COMMAND}" -E env "RB_TARGET=$<IF:$<BOOL:${WIN32}>,windows,$<IF:$<BOOL:${APPLE}>,apple,linux>>")
 
 # The generated tree (at configure time; re-run when the pin, the fixups or a glue append change).
 set(RB_GEN "${CMAKE_CURRENT_BINARY_DIR}/gen")
@@ -147,8 +155,10 @@ target_compile_options(rb_data_objs PRIVATE -O2 -fno-zero-initialized-in-bss)
 file(GENERATE OUTPUT "${RB_GEN}/link_inputs.txt"
      CONTENT "$<JOIN:$<TARGET_OBJECTS:rb_units_objs>;$<TARGET_OBJECTS:rb_data_objs>;$<TARGET_OBJECTS:rb_glue_objs>;${rb_port_archive},\n>\n")
 file(GENERATE OUTPUT "${RB_GEN}/link_order.txt" CONTENT "$<JOIN:$<TARGET_OBJECTS:rb_units_objs>,\n>\n")
+# Linux: the aliases also go out as linker --defsym options in a response file (ELF has no
+# ld64 -alias_list); the option is passed by every target, the file only read on ELF.
 add_custom_command(
-  OUTPUT "${RB_GEN}/link_closure.c" "${RB_GEN}/alias_list.txt" "${RB_GEN}/link_closure.json"
+  OUTPUT "${RB_GEN}/link_closure.c" "${RB_GEN}/alias_list.txt" "${RB_GEN}/alias_defs.rsp" "${RB_GEN}/link_closure.json"
   COMMAND "${RB_PYTHON3}" -B "${RB_ROOT}/tools/link_closure.py" --inputs "${RB_GEN}/link_inputs.txt"
           --host ${rb_host_objs} --out "${RB_GEN}/link_closure1.c" ${rb_closure_sys} --list-undefined "${RB_GEN}/undefined1.txt"
   COMMAND ${rb_env} "${RB_PYTHON}" -B "${RB_DIR}/tools/ra2_aliases.py" --gen "${RB_GEN}" --undefined "${RB_GEN}/undefined1.txt"
@@ -156,6 +166,7 @@ add_custom_command(
   COMMAND "${RB_PYTHON3}" -B "${RB_ROOT}/tools/link_closure.py" --inputs "${RB_GEN}/link_inputs.txt"
           --host ${rb_host_objs} --out "${RB_GEN}/link_closure.c" ${rb_closure_sys}
           --aliases "${RB_GEN}/rb_aliases.tsv" --alias-list "${RB_GEN}/alias_list.txt"
+          --alias-defs "${RB_GEN}/alias_defs.rsp"
   DEPENDS rb_units_objs rb_data_objs rb_glue_objs ra2_port ra2_host_objs $<TARGET_OBJECTS:rb_units_objs> $<TARGET_OBJECTS:rb_data_objs>
           $<TARGET_OBJECTS:rb_glue_objs> "${rb_port_archive}" "${RB_GEN}/rb_bss_aliases.tsv"
           "${RB_DIR}/tools/ra2_aliases.py" "${RB_DIR}/data/aliases.tsv" "${RB_ROOT}/tools/link_closure.py"
@@ -255,6 +266,14 @@ elseif(RB_IOS)
   add_dependencies(ra2-native ra2-ios-icons)
   add_custom_command(TARGET ra2-native POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E copy ${rb_icon_files} "$<TARGET_BUNDLE_DIR:ra2-native>" VERBATIM)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # The native Linux build: SDL3, the port and zlib; no frameworks and no ld64 alias list.
+  # The address aliases (ra2/tools/ra2_aliases.py) go to the linker as --defsym options in a
+  # response file (-Wl,@file: the driver expands a bare @file itself, which would leave the
+  # options that follow -Xlinker attached to the wrong words).
+  target_link_libraries(ra2-native PRIVATE SDL3::SDL3 ra2_port z)
+  target_link_options(ra2-native PRIVATE "-Wl,@${RB_GEN}/alias_defs.rsp")
+  set_property(TARGET ra2-native APPEND PROPERTY LINK_DEPENDS "${RB_GEN}/alias_defs.rsp")
 else()
   target_link_libraries(ra2-native PRIVATE SDL3::SDL3 ra2_port z "-framework Foundation" "-framework AppKit")
   target_link_options(ra2-native PRIVATE "LINKER:-alias_list,${RB_GEN}/alias_list.txt" "LINKER:-rpath,/opt/homebrew/lib")

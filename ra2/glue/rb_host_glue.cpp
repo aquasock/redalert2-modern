@@ -32,6 +32,24 @@ void ra2_native_original_records()
     }
     fprintf(stderr, "ra2-native: %lu static initialisers run after the original data\n", count);
 }
+#elif defined(__linux__)
+// The native Linux build: defer_initializers.py renamed each object's .init_array to
+// ra2_initarr (a name lld makes __start_/__stop_ for), so ld.so no longer calls the
+// pointers and the linker keeps them in link order between these two symbols.
+typedef void (*RbInitialiser)(void);
+extern "C" RbInitialiser __start_ra2_initarr[], __stop_ra2_initarr[];
+
+void ra2_native_original_records()
+{
+    unsigned long count = 0;
+    for (RbInitialiser *p = __start_ra2_initarr; p < __stop_ra2_initarr; ++p) {
+        if (*p) {
+            (*p)();
+            ++count;
+        }
+    }
+    fprintf(stderr, "ra2-native: %lu static initialisers run after the original data\n", count);
+}
 #else
 #include <dlfcn.h>
 #include <mach-o/getsect.h>

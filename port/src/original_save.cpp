@@ -21,6 +21,10 @@
 #include <mach-o/dyld.h>
 #include <dlfcn.h>
 #include <mach-o/loader.h>
+#elif defined(__linux__)
+#include <dlfcn.h>
+#include <elf.h>
+#include <link.h>
 #endif
 #include <map>
 #include <mutex>
@@ -180,6 +184,28 @@ bool in_image(void const *p)
     uint32_t nt = (uint32_t)load_unit(base + 0x3C, 4);
     uintptr_t size = (uintptr_t)load_unit(base + nt + 0x50, 4);
     return (uintptr_t)p >= (uintptr_t)base && (uintptr_t)p < (uintptr_t)base + size;
+#elif defined(__linux__)
+    // The image this code is in (the executable, or an engine .so of the combined app),
+    // from the ELF program headers dladdr found: every PT_LOAD segment's mapped range.
+    // As on the Mac, this is not the first image the process loaded.
+    static uintptr_t lo = 0, hi = 0;
+    if (!hi) {
+        Dl_info self = {};
+        if (!dladdr((const void *)&in_image, &self) || !self.dli_fbase) return false;
+        const ElfW(Ehdr) *eh = (const ElfW(Ehdr) *)self.dli_fbase;
+        if (memcmp(eh->e_ident, ELFMAG, SELFMAG) != 0 || eh->e_phentsize != sizeof(ElfW(Phdr))) return false;
+        uintptr_t l = UINTPTR_MAX, e = 0;
+        for (unsigned i = 0; i < eh->e_phnum; ++i) {
+            const ElfW(Phdr) *ph = (const ElfW(Phdr) *)((const char *)eh + eh->e_phoff + (size_t)i * eh->e_phentsize);
+            if (ph->p_type != PT_LOAD || ph->p_memsz == 0) continue;
+            l = std::min(l, (uintptr_t)ph->p_vaddr);
+            e = std::max(e, (uintptr_t)(ph->p_vaddr + ph->p_memsz));
+        }
+        if (l == UINTPTR_MAX) return false;
+        lo = l;
+        hi = e;
+    }
+    return (uintptr_t)p >= lo && (uintptr_t)p < hi;
 #else
     return p != nullptr;
 #endif

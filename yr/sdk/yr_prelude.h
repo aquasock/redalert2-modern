@@ -16,6 +16,15 @@
 #include <stdarg.h>
 #include <sys/types.h>
 #include <time.h>
+#ifdef __linux__
+// glibc declares wint_t/wctype_t in <wchar.h>, which nothing here has pulled in yet; the Win32
+// headers are told the host defines them (_WCTYPE_T_DEFINED below) and would otherwise use an
+// undeclared wint_t (corecrt_wconio.h). Nothing else of the host's networking headers may be
+// included here: their socket()/send()/... would collide with the Winsock declarations the game
+// and the port use (the Win32 struct netdb types are in the headers' own psdk_inc/_ip_types.h).
+#include <wchar.h>
+#include <wctype.h>
+#endif
 // The C runtime types are the host's (mingw's corecrt.h skips each one it finds defined).
 #define _SIZE_T_DEFINED
 #define _SSIZE_T_DEFINED
@@ -30,7 +39,11 @@ typedef size_t rsize_t;
 #define _OFF_T_DEFINED
 #define _OFF64_T_DEFINED
 typedef long long _off64_t;
+// glibc's <sys/types.h> declares off64_t (as the host's off_t, a 64-bit long) and the Linux
+// build includes it before this point; only the name _off64_t is mingw-w64's.
+#ifndef __linux__
 typedef long long off64_t;
+#endif
 #ifndef __MINGW32__
 typedef int _off_t;   // (Windows: the toolchain's own, a 32-bit long)
 #endif

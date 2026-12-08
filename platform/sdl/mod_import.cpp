@@ -18,8 +18,11 @@
 #include <sys/stat.h>
 #include <string>
 #include <vector>
-#ifdef __APPLE__
-#include <zlib.h>
+#if defined(__APPLE__) || defined(__linux__)
+#include <zlib.h>   // inflating a mod's zip entries; the mingw toolchain's zlib.h serves the Windows build
+#endif
+#if defined(__linux__)
+#include <unistd.h>   // rmdir (the Mac SDK's <sys/stat.h> pulls it in)
 #endif
 
 namespace {

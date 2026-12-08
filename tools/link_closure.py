@@ -45,6 +45,54 @@ import host_tools  # noqa: E402
 
 NM = 'nm'
 PREFIX = ''          # '_' on Windows: COFF names are read in the Mach-O spelling
+# ELF: names carry no leading underscore, and Itanium mangled names start at _Z
+# (Mach-O's extra underscore makes them __Z). classify() reads the C++ names
+# through it; the COFF path keeps the Mach-O reading.
+MANGLED = '__Z'
+
+
+def strip_version(name):
+    """A dynamic symbol's name without its version (GLIBC_2.2.5, CXXABI_1.3)."""
+    return name.split('@', 1)[0]
+
+
+def elf_system_exports(libs=()):
+    """Names the native Linux link gets from the system: the C, C++ and math
+    libraries and the compiler's runtime (libgcc_s), SDL3 and zlib, read from
+    their dynamic symbol tables, plus the symbols the ELF linker and the C
+    runtime's startup objects define."""
+    names = set()
+    paths = list(libs)
+    out = subprocess.run(['ldconfig', '-p'], capture_output=True, text=True).stdout
+    wanted = ('libc.so.6', 'libm.so.6', 'libc++.so.1', 'libc++abi.so.1', 'libunwind.so.1', 'libgcc_s.so.1',
+              'libz.so.1', 'libdl.so.2', 'libpthread.so.0', 'librt.so.1', 'libgcc_s.so')
+    for line in out.splitlines():
+        # ldconfig -p lines: "<soname> (<arch>) => <path>", or "<soname> => <path>".
+        parts = line.split()
+        if '=>' in parts and len(parts) >= 3:
+            soname = os.path.basename(parts[0])
+            # A versioned link name beside the soname (libc++.so -> libc++.so.1) is the same library.
+            if soname in wanted or any(w.startswith(soname) for w in wanted):
+                paths.append(parts[-1])
+    for lib in dict.fromkeys(p for p in paths if p):
+        if not os.path.exists(lib):
+            continue
+        text = subprocess.run([NM, '-D', '--defined-only', lib], capture_output=True, text=True).stdout
+        for line in text.splitlines():
+            parts = line.split()
+            if len(parts) >= 3 and parts[-2] not in ('U',):
+                names.add(strip_version(parts[-1]))
+    # Defined by the linker (ld/lld) or the C runtime's startup objects (crt1.o,
+    # crti.o, crtbegin.o), never by an object of the game's.
+    names.update({
+        '_GLOBAL_OFFSET_TABLE_', '_DYNAMIC', '__ehdr_start', '__executable_start', '__dso_handle',
+        '__init_array_start', '__init_array_end', '__fini_array_start', '__fini_array_end',
+        '__preinit_array_start', '__preinit_array_end', '__rela_iplt_start', '__rela_iplt_end',
+        '__bss_start', '_edata', '_end', '__TMC_END__', '__gmon_start__',
+        '_ITM_registerTMCloneTable', '_ITM_deregisterTMCloneTable', '__data_start', 'data_start',
+        '__start_ra2_initarr', '__stop_ra2_initarr',
+    })
+    return names
 
 
 def nm_symbols(paths):
@@ -162,8 +210,9 @@ def classify(missing):
     data_names = catalog_data_names()
     rows = []
     for sym, dem in zip(missing, demangled):
-        name = sym[1:]
-        if sym.startswith('__Z'):
+        # Mach-O and COFF carry one extra leading underscore on every name; ELF does not.
+        name = sym[len(PREFIX):]
+        if sym.startswith(MANGLED):
             if dem.startswith('vtable for'):
                 cls, kind = 'vtable', 'data'
             elif dem.startswith(('typeinfo', 'VTT for')):
@@ -279,10 +328,12 @@ def main():
     ap.add_argument('--list-undefined', type=Path, help='also write the bare undefined list (for data_globals.py)')
     ap.add_argument('--aliases', type=Path, nargs='*', default=[], help='alias TSVs (alias, target, ...)')
     ap.add_argument('--alias-list', type=Path, help='write the applicable aliases as an ld64 -alias_list file')
+    ap.add_argument('--alias-defs', type=Path,
+                    help='write the applicable aliases as linker --defsym options (ELF; pass the file as @<path>)')
     ap.add_argument('--sdk', default='', help='SDK path or name for the system exports (default: the host macOS SDK)')
     ap.add_argument('--frameworks', nargs='*', default=[], help='SDK frameworks the host links (their exports are system)')
     ap.add_argument('--system-libs', nargs='*', default=[], help='libraries whose exports are system (default: Homebrew SDL3)')
-    ap.add_argument('--target', choices=('apple', 'windows'), default='apple', help='object format and system libraries')
+    ap.add_argument('--target', choices=('apple', 'windows', 'linux'), default='apple', help='object format and system libraries')
     ap.add_argument('--data-from', type=lambda v: int(v, 0), default=0x79A000,
                     help="address-named symbols at or past this are data (yr-native: gamemd.exe's .rdata, 0x7E1000)")
     ap.add_argument('--nm', default='nm', help="nm for the objects (Windows: the toolchain's llvm-nm)")
@@ -290,22 +341,30 @@ def main():
     args = ap.parse_args()
     global DATA_FROM
     DATA_FROM = args.data_from
-    global NM, PREFIX
+    global NM, PREFIX, MANGLED
     NM = args.nm
     if args.target == 'windows':
         PREFIX = '_'
+    elif args.target == 'linux':
+        MANGLED = '_Z'
     paths =[p for p in args.inputs.read_text().split('\n') if p.strip()]
     paths += [p for p in args.host if p.strip()]
     # Names of one original address (address_aliases.py, data_globals.py): bound
     # to the defined name through ld64 -alias_list instead of a trap.
     if args.target == 'windows':
         system = windows_system_exports(args.sysroot, args.system_libs)
+    elif args.target == 'linux':
+        system = elf_system_exports([l for l in args.system_libs if l])
     else:
         system = system_exports(args.sdk, args.frameworks, [l for l in args.system_libs if l])
     missing, alias_list = missing_symbols(paths, args.aliases, system)
     taken = {a for _, a in alias_list}
     if args.alias_list:
         args.alias_list.write_text(''.join('%s %s\n' % pair for pair in sorted(set(alias_list))))
+    if args.alias_defs:
+        # ELF has no alias list: ld's --defsym defines the alias at the target's value.
+        # A response file (@path) keeps the link line short. Options are one per line.
+        args.alias_defs.write_text(''.join('--defsym=%s=%s\n' % (a, t) for t, a in sorted(set(alias_list))))
     rows = classify(missing)
     out = ['/* generated by tools/link_closure.py: link closure for ra2-native.',
            ' * NOT GAME CODE. Traps for unrecovered functions, zero placeholders for',

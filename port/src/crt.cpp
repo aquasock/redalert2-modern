@@ -571,4 +571,27 @@ char *ra2_strcat(char *dst, const char *src)
     return dst;
 }
 
+#if defined(__linux__)
+// The MSVC CRT's aligned allocation, under the names it has: clang's own <mm_malloc.h>
+// (_mm_malloc, reached from <x86intrin.h> on an x86 host) calls them whenever _WIN32 is
+// defined, which the recovered units' dialect does (platform/linux/dialect_linux.hpp).
+// The block keeps the malloc pointer one pointer-width before the aligned address, so
+// _aligned_free needs nothing else, as with MSVC.
+void *_aligned_malloc(size_t size, size_t alignment)
+{
+    if (!alignment || (alignment & (alignment - 1))) return nullptr;
+    if (alignment < sizeof(void *)) alignment = sizeof(void *);
+    void *block = malloc(size + alignment - 1 + sizeof(void *));
+    if (!block) return nullptr;
+    uintptr_t base = (uintptr_t)block + sizeof(void *);
+    uintptr_t aligned = (base + alignment - 1) & ~(uintptr_t)(alignment - 1);
+    ((void **)aligned)[-1] = block;
+    return (void *)aligned;
+}
+void _aligned_free(void *aligned)
+{
+    if (aligned) free(((void **)aligned)[-1]);
+}
+#endif
+
 }  // extern "C"

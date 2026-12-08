@@ -36,6 +36,11 @@ import host_tools  # noqa: E402
 
 SYMBOLS = ROOT / 'vendor/ra2-rebuild/symbols.tsv'
 SECTIONS = ROOT / 'ra2/data/target_sections.tsv'
+# The spelling of the names link_closure.py --list-undefined wrote: Mach-O/COFF names carry the
+# leading underscore (COFF's gain one, as link_closure reads them), ELF names do not (RB_TARGET,
+# which ra2.cmake sets from the target; 'linux' is the native Linux build).
+PREFIX = '' if os.environ.get('RB_TARGET') == 'linux' else '_'
+MANGLED = '_Z' if PREFIX == '' else '__Z'
 
 
 def target_sections(exe=None):
@@ -122,12 +127,12 @@ def main():
     names = data_globals.demangle(symbols)
     bss, unsourced, unbound = [], [], []
     for sym, dem in zip(symbols, names):
-        if sym.startswith('__Z'):
+        if sym.startswith(MANGLED):
             if '(' in dem or dem.startswith(('vtable for', 'typeinfo', 'VTT for', 'guard variable')):
                 continue
             name = dem
         else:
-            name = sym[1:]
+            name = sym[len(PREFIX):]
         cands = [c for c in by_key.get(name, []) if c[2] != 'func']
         addr, msvc = (cands[0][1], cands[0][0]) if cands else (None, None)
         if addr is None:
@@ -153,7 +158,7 @@ def main():
     defined_at = {}
     dsyms = defined_symbols(objs)
     for sym, dem in zip(dsyms, data_globals.demangle(dsyms)):
-        name = dem if sym.startswith('__Z') else sym[1:]
+        name = dem if sym.startswith(MANGLED) else sym[len(PREFIX):]
         if '(' in name:
             continue
         for c in by_key.get(name, []):

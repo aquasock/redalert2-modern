@@ -28,6 +28,53 @@ IMAGE_FILE_MACHINE_AMD64 = 0x8664
 COFF_SECTION = b'.yrini$m'
 
 
+# ELF (the native Linux build): same treatment, in ELF terms. The section is named
+# ra2_initarr rather than .ra2_initarr because the linker only synthesises
+# __start_/__stop_ symbols for a section whose name is a C identifier; ra2_initarr is
+# exactly as long as .init_array (11 characters), so the section-name string table
+# entry is overwritten in place and no offsets move.
+# lld builds DT_INIT_ARRAY from sections named .init_array, so a renamed section is
+# no longer called at load; the linker keeps it in link order as an ordinary section.
+ELF_SECTION_NAME = b'ra2_initarr'
+ELF_OLD_NAME = b'.init_array\0'
+
+
+def defer_elf(path, data, section=ELF_SECTION_NAME):
+    """Rename each ELF object's .init_array section (data[i:i+4] == b'\\x7fELF').
+    Returns the number of sections renamed; the object is left untouched when none."""
+    if data[4] != 2 or data[5] != 1:                      # ELFCLASS64, ELFDATA2LSB
+        return 0
+    if len(section) != len(ELF_OLD_NAME) - 1:
+        raise SystemExit('defer_initializers: the ELF section name must be %d characters (the same as '
+                         '.init_array), %r is %d' % (len(ELF_OLD_NAME) - 1, section.decode(), len(section)))
+    new = section + b'\0'   # exactly len(ELF_OLD_NAME) bytes: the entry is overwritten, never resized
+    shoff = struct.unpack_from('<Q', data, 0x28)[0]
+    shentsize = struct.unpack_from('<H', data, 0x3A)[0]
+    shnum = struct.unpack_from('<H', data, 0x3C)[0]
+    shstrndx = struct.unpack_from('<H', data, 0x3E)[0]
+    if not shoff or shstrndx == 0xFFFF or shstrndx >= shnum:
+        return 0
+    hdr = shoff + shentsize * shstrndx
+    stroff, strsize = struct.unpack_from('<QQ', data, hdr + 0x18)
+    changed = 0
+    for i in range(shnum):
+        e = shoff + shentsize * i
+        nameoff = struct.unpack_from('<I', data, e)[0]
+        if stroff + nameoff + len(ELF_OLD_NAME) > stroff + strsize:
+            continue
+        at = stroff + nameoff
+        # The 12 bytes must be exactly .init_array\0. A .init_array.NAME section (not
+        # produced by clang for a static initialiser) would share the prefix: refuse it
+        # rather than truncate a neighbouring section's name.
+        if bytes(data[at:at + len(ELF_OLD_NAME)]) != ELF_OLD_NAME:
+            continue
+        data[at:at + len(ELF_OLD_NAME)] = new
+        changed += 1
+    if changed:
+        path.write_bytes(bytes(data))
+    return changed
+
+
 def defer_coff(path, data, coff_section=COFF_SECTION):
     """The x86_64 Windows build (lane Y13): each COFF object's .ctors section (the mingw-w64
     runtime's initialiser list) is renamed .yrini$m: the runtime no longer runs the pointers, lld
@@ -50,6 +97,8 @@ def defer(path, section=b'__yr_init_func', coff_section=COFF_SECTION):
     data = bytearray(path.read_bytes())
     if len(data) >= 20 and struct.unpack_from('<H', data, 0)[0] == IMAGE_FILE_MACHINE_AMD64:
         return defer_coff(path, data, coff_section)
+    if len(data) >= 6 and data[:4] == b'\x7fELF':
+        return defer_elf(path, data)
     if struct.unpack_from('<I', data, 0)[0] != MH_MAGIC_64:
         return 0
     ncmds = struct.unpack_from('<I', data, 16)[0]

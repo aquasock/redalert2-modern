@@ -17,8 +17,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#if !defined(__aarch64__) && !defined(RA2PORT_ALLOW_HOST)
-#error "the native tree targets arm64; define RA2PORT_ALLOW_HOST for host experiments"
+// The native targets are the LP64 ones this dialect was checked on: arm64 (the Mac
+// and iPhone) and x86_64 Linux (port/src/os_linux.cpp). Both have 8-byte pointers
+// and the same class layout, so RA2_NATIVE_PAD's arm64 sizes hold for either.
+#if !defined(__aarch64__) && !defined(__x86_64__) && !defined(RA2PORT_ALLOW_HOST)
+#error "the native tree targets arm64 or x86_64; define RA2PORT_ALLOW_HOST for host experiments"
 #endif
 
 #define __cdecl
