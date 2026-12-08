@@ -78,9 +78,18 @@ def rb_args(unit, triple, cache):
         return ([ol.CXX['win64'], '-include', str(ol.YR_SDK / 'yr_win_first.h'), '-include', str(ROOT / 'platform/win/dialect_win.hpp')]
                 + out + dump + ['-include', str(ol.PRELUDE), '-include', str(ol.YR_SDK / 'yr_prelude.h'),
                                 '-isystem', str(GEN / 'mingw'), str(unit)])
-    # The native Linux build (linux64) compiles for the host's x86_64: no -arch, as ra2_probe.py --target linux.
+    # The native Linux build (linux64) compiles for the host's x86_64: no -arch, and with the Linux
+    # dialect header force-included before the prelude, exactly as ra2_probe.py --target linux
+    # compiles the units. Without that header the compile hits the glibc-vs-Win32 collisions partway
+    # (platform/linux/dialect_linux.hpp explains each), and clang then dumps layouts only for what it
+    # parsed before the errors: 70 of the save-format classes came back "no record layout".
     native_target = [] if triple == 'linux64' else ['-arch', 'arm64']
-    return ([ol.CXX[triple]] + native_target + out + dump +
+    # -stdlib=libc++ is the Linux build's C++ library (build.sh linux sets it in CMAKE_CXX_FLAGS, which
+    # this tool does not see): without it clang++ mixes in the host's libstdc++, whose headers the
+    # dialect does not carry, and the dump stops at "fatal error: 'cmath' file not found".
+    dialect = (['-stdlib=libc++', '-include', str(ROOT / 'platform/linux/dialect_linux.hpp')]
+               if triple == 'linux64' else [])
+    return ([ol.CXX[triple]] + native_target + dialect + out + dump +
             ['-include', str(ol.PRELUDE), '-include', str(ol.YR_SDK / 'yr_prelude.h'),
              '-idirafter', str(GEN / 'mingw'), str(unit)])
 

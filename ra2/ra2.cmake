@@ -297,8 +297,12 @@ endif()
 enable_testing()
 # Lane P4: every type in data/original_save_types.txt has an i686 and an arm64 layout in the rebuild units
 # and their members pair completely (main's native-original-layouts over the rebuild).
+# The dump must use the same target and compiler as the build's own layout pass (${rb_layouts_target}):
+# on Linux that is --target linux --cxx=<clang++>, without which the tool dumps arm64 layouts for an
+# x86_64 host and every type comes back "no record layout". Empty on the Mac, where its defaults are
+# the Mac's.
 add_test(NAME ra2-native-original-layouts COMMAND "${RB_PYTHON3}" -B "${RB_DIR}/tools/ra2_original_layouts.py" --gen "${RB_GEN}"
-         --out "${CMAKE_CURRENT_BINARY_DIR}/rb_original_layouts_check.cpp" --check)
+         --out "${CMAKE_CURRENT_BINARY_DIR}/rb_original_layouts_check.cpp" --check ${rb_layouts_target})
 set_tests_properties(ra2-native-original-layouts PROPERTIES LABELS ra2-quick TIMEOUT 600)
 foreach(rb_route skirmish soak exit audio save resave original combat combatsave production tankdamage)
   set(rb_test ra2-native-${rb_route})

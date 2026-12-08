@@ -37,6 +37,7 @@ import hashlib
 import json
 import re
 import subprocess
+import shutil
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -58,8 +59,21 @@ WIN_DIALECT = ROOT / 'platform/win/dialect_win.hpp'
 # pointer widths and class layouts the maps record are the arm64 ones.
 TRIPLES = {'i686': ['-target', 'i686-pc-windows-msvc', '-DRA2PORT_ALLOW_HOST'], 'arm64': ['-arch', 'arm64'],
            'win64': ['-include', str(WIN_DIALECT)], 'linux64': ['-target', 'x86_64-pc-linux-gnu']}
+
+
+def default_cxx():
+    """The C++ compiler to dump layouts with: `clang++` where that is the name, else the versioned
+    package a distribution installs (Ubuntu ships clang++-21 and no unversioned symlink), so the
+    layout test runs without being told a compiler."""
+    for name in ('clang++', 'clang++-21', 'clang++-20', 'clang++-19', 'clang++-18'):
+        if shutil.which(name):
+            return name
+    return 'clang++'   # none found: the caller's error names it when the dump fails
+
+
 NATIVE = 'arm64'          # --target windows: 'win64'; --target linux: 'linux64'
-CXX = {'i686': 'clang++', 'arm64': 'clang++', 'win64': 'clang++', 'linux64': 'clang++'}
+_CXX = default_cxx()
+CXX = {'i686': _CXX, 'arm64': _CXX, 'win64': _CXX, 'linux64': _CXX}
 # Builtin sizes per target (canonical types: typedefs resolved).
 SCALAR = {'char': 1, 'signed char': 1, 'unsigned char': 1, '_Bool': 1, 'bool': 1,
           'short': 2, 'unsigned short': 2, 'wchar_t': 2, 'char16_t': 2,

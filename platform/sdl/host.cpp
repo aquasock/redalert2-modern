@@ -291,6 +291,7 @@ bool is_fullscreen() { return window && (SDL_GetWindowFlags(window) & SDL_WINDOW
 int render_scale = 1;                       // the game's screen to the window's (lane C16; update_layout_scaled)
 extern "C" int ra2_enh_render_scale(void);
 extern "C" int ra2_enh_sidebar_height(int screen_height);   // enhancements.cpp: the sidebar surface's rows (widescreen)
+extern "C" int ra2port_is_test_run(void);                   // run_progress.cpp: --run-to armed a test run
 extern "C" int ra2_enh_sidebar_rows_for(int screen_height); // enhancements.cpp: the same, nothing noted or logged (P100)
 extern "C" int ra2_enh_dialog_screen(void);   // platform/sdl/enhancements.cpp: in-play dialogs at the window's size (C16)
 // Widescreen (lane Y8; link/native_widescreen.cpp): the Mac app's game mode follows its window, so
@@ -306,7 +307,14 @@ bool widescreen_on()
     // window's own layout (native-enhancements-newgame: the window widened for the sidebar column).
     static const char *env = getenv("RA2_NATIVE_WIDESCREEN");
     if (env && *env == '0') return false;
-    return widescreen || (env && *env == '1');
+    if (env && *env == '1') return true;
+#if defined(__linux__)
+    // A played Linux desktop follows its window, as the Mac app does; a --run-to comparison run keeps
+    // the game's own modes so its frames stay the ones the INI names.
+    return !ra2port_is_test_run();
+#else
+    return widescreen;
+#endif
 }
 void fit_window(int width, int height)
 {
@@ -800,6 +808,29 @@ int toggle_at(float wx, float wy)
     return -1;
 }
 
+// Linux: a desktop window has no fixed output mode to sit inside, so a start sizes the window to the
+// screen's usable area and the game's mode follows it (widescreen_on). Without this the window opened
+// at the game's own small start mode and stayed there: widescreen's "the window is the player's" rule
+// stops the mode change resizing it, so a 640x480 or 800x600 window never grew to the display.
+// Test overrides win: RA2_NATIVE_WINDOW_SIZE and RA2_NATIVE_WINDOW_ZOOM both name the size the test
+// wants, and the tests that compare layouts depend on getting exactly that.
+void size_window_to_desktop()
+{
+    if (!window || !widescreen_on()) return;
+    if (getenv("RA2_NATIVE_WINDOW_SIZE") || getenv("RA2_NATIVE_WINDOW_ZOOM")) return;
+    SDL_DisplayID display = SDL_GetDisplayForWindow(window);
+    SDL_Rect usable;
+    if (!display || !SDL_GetDisplayUsableBounds(display, &usable)) return;
+    if (usable.w <= 0 || usable.h <= 0) return;
+    // The title bar's height, as fit_window leaves it: the usable area includes it on some window
+    // managers and not others, and overshooting by 28 px would put the window's foot off-screen.
+    int h = usable.h - 28;
+    if (h < 240) h = usable.h;
+    SDL_SetWindowSize(window, usable.w, h);
+    window_sized = true;     // the player's size: fit_window must not shrink it back to the picture's
+    window_resized_ms = SDL_GetTicks();
+}
+
 void *create_window(const char *title, int width, int height)
 {
     if (!renderer) {
@@ -817,6 +848,9 @@ void *create_window(const char *title, int width, int height)
         if (renderer) ra2_enhancements_start();     // the saved enhancement settings (off by default)
         if (window) {
             SDL_SetWindowMinimumSize(window, 320, 240);
+#if defined(__linux__)
+            size_window_to_desktop();
+#endif
             fit_window(width, height);
             // RA2_NATIVE_WINDOW_SIZE=<w>x<h> (tests): the window at that size in points afterwards,
             // as a player's resize would leave it (widescreen's ctest).
@@ -3027,6 +3061,7 @@ void ra2_sdl_host_options(bool app, bool fullscreen, void (*on_quit)())
 #if defined(__APPLE__)
     widescreen = app && !SDL_HasScreenKeyboardSupport();     // the Mac app (Windows keeps its modes)
 #endif
+    // (Linux needs nothing here: widescreen_on is on for a played desktop by default.)
     want_fullscreen = fullscreen;
     before_exit = on_quit;
     pause_on_focus_loss = app;

@@ -28,8 +28,10 @@ void ra2_host_set_fullscreen(bool on);
 bool ra2_host_is_fullscreen();
 bool ra2_host_touch();
 
-// The host's fullscreen shortcut (host.cpp): Alt+Return on Windows, the Command key's on the Mac.
-#if defined(_WIN32)
+// The host's fullscreen shortcut (host.cpp): Alt+Return on Windows and Linux, the Command key's on
+// the Mac. Both Alt+Return and Cmd/Super+Return work everywhere (host.cpp's key handling); the hint
+// names what a player on that desktop would reach for.
+#if defined(_WIN32) || defined(__linux__)
 #define RA2_FULLSCREEN_KEYS "Alt+Return"
 #else
 #define RA2_FULLSCREEN_KEYS "Cmd+Return or Cmd+F"

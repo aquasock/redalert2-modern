@@ -111,3 +111,38 @@ Exercise the campaign, a save and a load, LAN and the Enhancements page on Linux
 - User Test: PASS
 
 ---
+
+## 4 COMMIT Unreleased 2026-12-08T07:39:39-07:00
+
+#### Coming From:
+
+Unreleased 05eabbd
+
+#### Purpose:
+
+Close the three Linux host gaps recorded in entry 3 and repair two build-tool faults the verification of them exposed.
+
+#### Outcome:
+
+Widescreen is now the default for a played Linux desktop. `widescreen_on()` returns true on Linux unless `RA2_NATIVE_WIDESCREEN=0` is set, and false during a `--run-to` run so a comparison test keeps the mode its INI names; that needed a new `ra2port_is_test_run()` in `port/src/run_progress.cpp`, because `ra2_sdl_host_options` is only reached in app mode and Linux never enters it. A new `size_window_to_desktop()` in `platform/sdl/host.cpp` sizes the window to the display's usable area at start, which is what lets the game adopt the desktop resolution without a manual resize; it defers to `RA2_NATIVE_WINDOW_SIZE` and `RA2_NATIVE_WINDOW_ZOOM` because the layout tests depend on getting exactly the size they ask for. The fullscreen hint now reads Alt+Return on Linux as it already did on Windows, since both Alt+Return and the Super key's Return work. Verification: an interactive start opened at 1895x1052 on a 1920x1080 display (the usable area less the title bar) with no resize by hand, at a 1776x1048 map view and zero traps; `RA2_NATIVE_IGNORE_FOCUS=1 RA2_NATIVE_WIDESCREEN=0` produced zero widescreen lines and still reached the menu in 13927 ms; a plain `--run-to=menu` reached the menu in 13976 ms with no widescreen line, so test runs are unchanged; `strings` on the rebuilt binary shows `Fill the screen (also Alt+Return).`; and the static tests pass 5 of 5. Two faults in the build tools were found while running the ctest suite and are fixed in this same cycle. `tools/original_layouts.py` hardcoded `clang++`, which Ubuntu does not install unversioned, so every layout dump died with `FileNotFoundError`; it now resolves the first of `clang++`, `clang++-21`, `clang++-20`, `clang++-19` or `clang++-18` that exists. `ra2/tools/ra2_original_layouts.py` dumped `linux64` layouts without force-including `platform/linux/dialect_linux.hpp` and without the build's `-stdlib=libc++`, so the compile stopped at glibc-versus-Win32 collisions and then at `fatal error: 'cmath' file not found`, and 70 of the save-format classes came back "no record layout"; with both flags the dump lays out every class and `ra2-native-original-layouts` passes. `ra2/ra2.cmake` now passes the build's own `${rb_layouts_target}` to that test so the checked dump uses the same target and compiler as the build. A core-syntax audit was performed: `.ai/core.md` was not changed, entry 4 follows the canonical template and ordering with six sections, the log holds four entries against the 100-entry limit, and no settled history was rewritten.
+
+#### Next Steps:
+
+Still untested on Linux are the campaign, save and load, LAN and the Enhancements page. The save path is the likeliest to fail because it converts the original's i686 object images to the native layout, and `ra2-native-original-layouts` now passing means the field maps it produces are sound, which makes a real save-and-load the next thing worth trying by hand.
+
+#### Files Modified:
+
+- platform/sdl/enhancements.cpp
+- platform/sdl/host.cpp
+- port/src/run_progress.cpp
+- ra2/ra2.cmake
+- ra2/tools/ra2_original_layouts.py
+- tools/original_layouts.py
+
+#### Status:
+
+- Build: PASS
+- Deployment: PASS
+- User Test: NOT RUN
+
+---
