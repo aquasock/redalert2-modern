@@ -843,6 +843,8 @@ void size_window_to_desktop()
     // managers and not others, and overshooting by 28 px would put the window's foot off-screen.
     int h = usable.h - 28;
     if (h < 240) h = usable.h;
+    if (getenv("RA2_NATIVE_WS_LOG"))
+        fprintf(stderr, "ws: size_window_to_desktop: usable %dx%d -> window %dx%d\n", usable.w, usable.h, usable.w, h);
     SDL_SetWindowSize(window, usable.w, h);
     window_sized = true;     // the player's size: fit_window must not shrink it back to the picture's
     window_resized_ms = SDL_GetTicks();
@@ -3282,7 +3284,20 @@ extern "C" int ra2_host_widescreen_target(int cur_w, int cur_h, int *w, int *h)
     double aspect = (double)ww / wh;
     int tw, th;
     widescreen_mode(lines, aspect, tw, th);
+    if (getenv("RA2_NATIVE_WS_LOG"))
+        fprintf(stderr, "ws: window %dx%d aspect %.5f -> target %dx%d, current %dx%d, settle %llu ms\n",
+                ww, wh, aspect, tw, th, cur_w, cur_h,
+                (unsigned long long)(SDL_GetTicks() - window_resized_ms));
     if (tw == cur_w && th == cur_h) return 0;
+    // A mode within one width quantum of the current one is the same mode (Scout1250). The window's
+    // own size jitters by a few points -- the user's crash log alternates 1895x1056 and 1895x1052
+    // between two shells -- and each mode change nudges it, so the aspect it yields alternates just
+    // enough to move the target by one 8-pixel step: 1784x1080, then 1792x1080, then 1784x1080, a
+    // change every 300 ms for as long as the menus were open, each one rebuilding the surfaces. The
+    // user met it as "changing a bunch of video settings" and, clicking Network after, a crash. No
+    // real resize is this small (dragging a window moves the aspect by whole percent), so a target
+    // this close to the current mode is the loop talking, not the player.
+    if (abs(tw - cur_w) < 16 && abs(th - cur_h) < 16) return 0;
     // A 4:3 window (within a pixel) keeps the player's mode: the original's frames.
     if (fabs(aspect - (double)cur_w / cur_h) * cur_h < 1.0 && cur_h == lines) return 0;
     *w = tw;

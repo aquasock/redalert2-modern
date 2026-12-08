@@ -652,3 +652,31 @@ The user should change video settings repeatedly with Zoom gestures on to confir
 - Build: PASS
 - Deployment: PASS
 - User Test: N/A
+
+## 22 COMMIT Unreleased 2026-12-08T15:25:00-07:00
+
+#### Coming From:
+
+Unreleased 7ce9506
+
+#### Purpose:
+
+Stop the widescreen check asking for a mode change at every idle step when the window's aspect and the current mode differ by one 8-pixel step, which churned the surfaces until the game crashed (user report: "i think i clicked on network and it just crashed", after changing many video settings).
+
+#### Outcome:
+
+The crash left no core dump (this machine's `core_pattern` is apport, which did not capture the process), so the evidence is the run's log. It ends mid-oscillation: `host: widescreen: window 1895x1056 points, 1080 lines: 1784x1080` / `widescreen: 1792x1080 -> 1784x1080`, then `window 1895x1052 ... 1792x1080` / `widescreen: 1784x1080 -> 1792x1080`, then back to 1056 and 1784 -- a two-state loop. `ra2_host_widescreen_target` decides from the window's aspect, and every mode change nudges the window's height by four points, which turns the aspect just enough to move the target by one 8-pixel quantum and back. Reproduced here by forcing the window to the crash log's 1895x1056: the check ran **35,596 times in a few seconds** with a target of 1784x1080 against a current 1792x1080, an 8-pixel miss. The rate is the damage: the game rebuilds its surfaces for each change it accepts, so with the shell's idle step calling this thousands of times a second the corruption accumulates exactly as the user described, and the crash came once more work (the Network screen) was asked of an already churning renderer. Recorded honestly: the loop is proven, and it is a real fault on its own, but **the crash itself was not reproduced** -- I did not watch the process die, and no dump exists to confirm the abort came from here rather than from the Network code. The fix is a hysteresis: a target within 16 points of the current mode is the same mode and no change is asked for. No real resize is that small (dragging a window moves the aspect by whole percent, hundreds of pixels here), and the width quantum `widescreen_mode` rounds to is 8, so the band covers the jitter and nothing else. Verified after the fix on the same forced 1895x1056 window: **0 mode changes out of the same 35,596 decisions**, and the process stayed alive. A diagnostic was added and kept: `RA2_NATIVE_WS_LOG=1` prints each decision (window size, aspect, target, current mode, how long the window had settled), which is what showed the count. `ctest`: `ra2-native-resolution` (which picks modes hundreds of pixels apart, unaffected by the 16-point band), `ra2-main-zoom-menu`, `ra2-main-zoom-menu-ui`, `ra2-native-original-layouts` and `repo-hygiene` -- 5 of 5 passed. A core-syntax audit was performed: `.ai/core.md` is unchanged, this entry follows the canonical template and ordering, and the log holds twenty-two entries against the 100-entry limit.
+
+#### Next Steps:
+
+The user should change video settings repeatedly and open Network to confirm neither recurs. If a crash does recur, the next step is a real backtrace: this machine writes no core for it (apport is configured but did not capture), so the run would need `ulimit -c unlimited` with a pipe core_pattern, or a gdb-attached session, before the next attempt -- guessing further without one would repeat the mistake this entry records.
+
+#### Files Modified:
+
+- platform/sdl/host.cpp
+
+#### Status:
+
+- Build: PASS
+- Deployment: PASS
+- User Test: N/A
