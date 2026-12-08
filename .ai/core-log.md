@@ -708,3 +708,31 @@ When this is picked up, the cheapest route is the user reproducing it live with 
 - Build: N/A
 - Deployment: N/A
 - User Test: N/A
+
+## 24 COMMIT Unreleased 2026-12-08T16:05:00-07:00
+
+#### Coming From:
+
+Unreleased 404a63b
+
+#### Purpose:
+
+Record the Enhancements rows the user has now played and qualified, so the rows earlier entries list as unverified on Linux are accurate.
+
+#### Outcome:
+
+Seven of the eleven rows are qualified by the user in play on Linux, all with this session's fixes in: Fullscreen (which is now also the one that persists across a restart, entries 19 and 22's crash work aside), Vertical sync (the present cap of entry 16 and the adaptive-vsync experiment that was discarded there), Game interface size, Map zoom, Scale movies, Menu fill, and Trackpad and wheel zoom. **Four rows remain unverified**, and this entry is the list to work from: Picture scaling (`scaling`: sharp, nearest, smooth -- the texture scale mode set in `ra2_host_set_picture_scaling`), Queue five with Shift (`queuefive`), Controls (`controls`: classic vs modern, the left-select/right-order/right-drag-scroll scheme), and HD vehicles (`hdvehicles`: off, 2x, 3x for vehicles, aircraft and voxel building parts). Visual Details, which is not an Enhancements row but the game's own option, was compared earlier by the user against the prism tanks and read as no visible difference; GAME-004 records why (the option is two-valued, 0 or "above 0", and halves particle trails rather than changing vehicle art), so that comparison stands as inconclusive-by-eye rather than failed. Nothing was changed in this entry but this log.
+
+#### Next Steps:
+
+The four remaining rows are what is left of the Enhancements page on Linux. Picture scaling and HD vehicles are picture comparisons and can be checked against dumps; Queue five and Controls are behaviour and want a game.
+
+#### Files Modified:
+
+- .ai/core-log.md
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: PASS
