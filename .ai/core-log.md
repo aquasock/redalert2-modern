@@ -236,3 +236,34 @@ Report to wormeyman that a skirmish save round-trips on Linux, since saves were 
 - User Test: PASS
 
 ---
+
+## 8 COMMIT Unreleased 2026-12-08T08:53:15-07:00
+
+#### Coming From:
+
+Unreleased ba3fe80
+
+#### Purpose:
+
+State the cross-platform save limitation honestly and stop claiming more than was verified.
+
+#### Outcome:
+
+The user asked whether a save made by the Mac or Windows build could be loaded here, to close the item wormeyman's PR lists as unchecked. No such save exists on this machine: a search of the user's home and attached volumes found no Red Alert 2 save anywhere, and the repository tracks none because saves are game data and are excluded by `.gitignore`. The user declined the alternative of generating one by cross-compiling the Windows build and saving from it under Wine, on the grounds that a save this project produced would not be an independent artifact, and that claim would be dishonest; that reasoning is recorded here as the project's position because it applies to any future proposal of the same shape. A save written by this port and read by this port exercises one implementation twice and cannot distinguish a correct format from two errors that agree, so it cannot stand in for a save written by the original game or by another platform's build. The README's Linux row and `docs/PLAYING.md`'s Linux bullet were corrected accordingly: both previously listed saves among the untested areas, which understated what entry 7 established, and both now say that a skirmish save written on Linux loads back on Linux and that saves have not been exchanged with the Mac or Windows builds in either direction, so whether a Linux save opens elsewhere is unverified. Verified: the two documentation files are the only changes; `tools/check_tree.py --game-exe` reports clean over 2914 files with 2549 vendored files matching their PIN. A core-syntax audit was performed: `.ai/core.md` was not changed, entry 8 follows the canonical template and ordering with six sections, the log holds eight entries against the 100-entry limit, and no settled history was rewritten.
+
+#### Next Steps:
+
+Report to wormeyman that saves round-trip within Linux but that cross-platform save compatibility is untested here because no Mac or Windows save exists to test with, and that this project will not synthesise one. The item stays open until someone with a Mac or Windows build supplies a save.
+
+#### Files Modified:
+
+- README.md
+- docs/PLAYING.md
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---
