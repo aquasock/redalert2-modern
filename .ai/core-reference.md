@@ -105,6 +105,7 @@ Topic IDs are the `record_id` prefix. An entry reserves a name; it does not clai
 | Why does the picture judder only while the mouse moves? | HOST | HOST-003 |
 | Why can a dialog's list not be scrolled, and why is its scrollbar invisible? | HOST | HOST-004 |
 | Why can a click on the map around the in-game menu give orders? | HOST | HOST-005 |
+| Why is Fullscreen lost at every start on Linux? | HOST | HOST-006 |
 | Why can `basic_string<unsigned short>` not be instantiated? | TOOL | TOOL-003 |
 | Why does a renamed `.init_array` no longer run at load? | OBJ | OBJ-002 |
 | Why do `__start_`/`__stop_` symbols not resolve for a section? | OBJ | OBJ-001 |
@@ -135,6 +136,7 @@ HOST-002: "settings live at support_dir()/settings (or RA2_NATIVE_SETTINGS), one
 HOST-003: "the game draws its own cursor: each pointer movement redraws it and unlocks the primary, which asks the host for another present, and present_deferred runs on every event pump; with vsync each present waits a vblank, so presents outrun the display and take the frame's slot from the game -- measured 60 presents/s at 14.7 game frames/s while the mouse moved, 60.7 frames with it still; present_now now presents at most once a display refresh, keeping the request pending rather than dropping it"
 HOST-004: "the game subclasses its lists and paints each row from its own Position, taken from LB_SETTOPINDEX, so a host that scrolls its own field moves nothing; OwnerDraw::List_Proc has no key handling at all, so the control's own arrows must exist; and the game creates the scrollbar as \"Scrollbar\" then compares GetClassNameA with \"ScrollBar\", which works on Windows only because class names are case-insensitive and the canonical spelling is returned -- a host keeping the caller's spelling never subclasses it, and Scroll_Proc returns at once with no record"
 HOST-005: "RA2's dialogs are modeless (CreateDialogIndirectParamA owned by the game window, owner never disabled), so a click outside one reaches the game window and is queued as a map click; the map itself cannot act meanwhile (Ingame_Menu_Dialog blocks the main loop and Map.Input is gated on SpecialDialog), so it fires after the menu closes -- at 640x480 the menu covers the screen and the case cannot arise; the host now drops a button press or release hit tested to the game window while any dialog is shown"
+HOST-006: "on a plain (non-app) launch the saved fullscreen reached no window and was not rewritten on quit: the opening window takes it from want_fullscreen, which only ra2_sdl_host_options sets (the app block called it), and quit() ends with _exit(0), which skips the atexit save; install_settings_without_app now calls ra2_sdl_host_options(false, saved, save_and_restart); the quit-time query for the live window answer is also unreliable (the window is gone or already windowed), so the state is latched in set_fullscreen and on SDL_EVENT_WINDOW_ENTER/LEAVE_FULLSCREEN"
 OBJ-001: "ld/lld synthesise __start_<name>/__stop_<name> only when <name> is a valid C identifier; a section named .rb_initarr gets no such symbols, one named ra2_initarr does"
 OBJ-002: "ld.so runs DT_INIT_ARRAY, built by lld from input sections named .init_array; renaming the section in the object's section-name string table removes it from that array and the linker keeps it in link order as an ordinary section"
 OBJ-003: "two strong definitions of one symbol are a link error in ELF; STB_WEAK on all but one selects the strong one, and --allow-multiple-definition keeps the first in link order"
@@ -349,6 +351,20 @@ Records are grouped in the order of the topic catalog, and numbered within each 
     - "vendor/ra2-rebuild/src/mainloop.cpp: `if (SpecialDialog == SDLG_NONE && GameInFocus) { Map.Input(...) }`"
     - "vendor/ra2-rebuild/src/keyboard.cpp: WWKeyboardClass::Message_Handler's WM_LBUTTONDOWN -> Put_Mouse_Message"
   verification: "Confirmed on the user's machine: the routing was measured with RA2_NATIVE_MSG_LOG, the user reproduced the stray orders at a high resolution and confirmed the fault absent at 640x480, and after the change reported it working. ctest: ra2-native-skirmish, ra2-main-menu-movie, ra2-main-zoom-menu, ra2-main-zoom-menu-ui and repo-hygiene passed (5 of 5). The replay-after-close mechanism is the reasoned consequence of the gates quoted above, not observed in the game's queue directly (core-log entry 18)."
+
+- record_id: HOST-006
+  kind: HOST
+  topic_id: HOST
+  title: "A plain launch neither applied the saved Fullscreen nor rewrote it on quit"
+  status: VERIFIED
+  verified_date: 2026-12-08
+  statement: "On Linux `launched_as_app()` is false, so `app_mode` is false and `main.cpp` takes `install_settings_without_app()` instead of the packaged-app block. That function loaded the settings file, wired `ra2_enhancements_store` and registered `atexit(save_app_settings)`, but the opening window's fullscreen comes from `want_fullscreen`, which only `ra2_sdl_host_options()` sets and only the app block called: the saved value was read and never used, so every launch started windowed. The save was missing too: quitting goes through the host's `quit()`, which calls `ra2_native_save_settings()` (RA2.INI), `before_exit()` and then `_exit(0)`; `_exit` skips atexit, so the registered `save_app_settings` never ran on that path. Measured: with `fullscreen=1` in `~/.local/share/RA2Native/settings` the game opened windowed, then after the restore fix it opened fullscreen but still wrote `fullscreen=0` on quit, because `ra2_sdl_host_fullscreen()` asked for the window's live state and the window is already restored to windowed or destroyed by then."
+  consequence: "`install_settings_without_app` calls `ra2_sdl_host_options(false, app_settings.get(\"fullscreen\") == \"1\", save_and_restart)`: the saved value reaches the opening window and `before_exit` runs `save_app_settings` before `_exit`. `app` must stay false there, or `pause_on_focus_loss` would be turned on outside the app and fight `ra2_install_sdl_host`'s `RA2_NATIVE_FOCUS_PAUSE`. The state is latched in `fullscreen_latched`, set by `set_fullscreen` and by `SDL_EVENT_WINDOW_ENTER_FULLSCREEN`/`LEAVE_FULLSCREEN`, and `ra2_sdl_host_fullscreen()` answers that latch OR the window's live flag, so the quit path reports what the player had and a fullscreen the host never initiated still counts while the window exists. A `--run-to` run still writes nothing: it never reaches `install_settings_without_app`."
+  sources:
+    - "platform/sdl/main.cpp: install_settings_without_app, and the app block's ra2_sdl_host_options call"
+    - "platform/sdl/host.cpp: want_fullscreen (set only by ra2_sdl_host_options), set_fullscreen, fullscreen_latched, ra2_sdl_host_fullscreen, quit()'s _exit(0)"
+    - "platform/sdl/main.cpp: save_app_settings reads ra2_sdl_host_fullscreen()"
+  verification: "Verified on this machine, both directions, with the window geometry read through xdotool: `fullscreen=1` opened at 0,0 1920x1080 with `host: fullscreen` in the log and quit left the file at `1`; then `fullscreen=1`, launch, Alt+Return (log `host: windowed`), quit left the file at `0`, so the file is rewritten rather than left alone. ctest: 6 of 6 (ra2-main-zoom-menu, ra2-main-zoom-menu-ui, ra2-main-menu-movie, ra2-native-skirmish, repo-hygiene, host-paths)."
 
 - record_id: OBJ-001
   kind: OBJ

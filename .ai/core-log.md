@@ -566,3 +566,32 @@ Offer the wheel-over-map case to the user as a separate question: the wheel over
 - Build: PASS
 - Deployment: PASS
 - User Test: PASS
+
+## 19 COMMIT Unreleased 2026-12-08T14:05:00-07:00
+
+#### Coming From:
+
+Unreleased 8abc529
+
+#### Purpose:
+
+Make Fullscreen survive a restart on a plain Linux launch (user report: "fullscreen still does not remember its previous state, i have to set it to fullscreen each time").
+
+#### Outcome:
+
+Two halves were missing, both on the non-app path, and each alone would have kept the symptom. **The saved value was never applied.** The window takes its start-up fullscreen from `want_fullscreen`, which only `ra2_sdl_host_options()` sets, and on Linux only the packaged-app block in `main.cpp` called it; `install_settings_without_app()` loaded the file, wired the Enhancements store and saved on exit, but nothing read `fullscreen` into the opening window, so every launch came up windowed whatever the file said. **The save never ran.** A quit goes through the host's `quit()`, which calls `ra2_native_save_settings()` (RA2.INI) and `before_exit()` (`save_and_restart` -> `save_app_settings`) and then `_exit(0)`; that `_exit` skips atexit, so the `atexit(save_app_settings)` in `install_settings_without_app` was dead on the quit path and the settings file was not rewritten. Measured first, not assumed: with `fullscreen=1` in the file the game opened windowed. The fix calls `ra2_sdl_host_options(false, app_settings.get("fullscreen") == "1", save_and_restart)` from `install_settings_without_app`, so the saved value reaches the opening window and `before_exit` runs `save_app_settings` before `_exit`. `app` stays false: `pause_on_focus_loss` must stay off there, and `ra2_install_sdl_host` owns `RA2_NATIVE_FOCUS_PAUSE`. **A third fault turned up while verifying the save, one this change would otherwise have shipped with:** after the first fix the game opened fullscreen but still wrote `fullscreen=0`, because `ra2_sdl_host_fullscreen()` asked the window for its live state at exit and the window is already restored to windowed (or gone) by then. A latch now records the state: `set_fullscreen` sets it, the window's own `SDL_EVENT_WINDOW_ENTER/LEAVE_FULLSCREEN` sets it, and `ra2_sdl_host_fullscreen()` answers the latch OR the live flag, so a fullscreen the host never initiated still counts while the window exists. Verified both directions on this machine: `fullscreen=1`, launch (log `host: fullscreen`, window at 0,0 1920x1080), quit -> file still `1`; then `fullscreen=1`, launch, Alt+Return to windowed (`host: windowed`), quit -> file `0`. The file is therefore being rewritten, not merely left alone. Noted and not chased: closing the window with an X client produces `X Error of failed request: BadWindow (XInputExtension)` in the shutdown log, after the settings are written, which does not affect the saved state. `ctest`: `ra2-main-zoom-menu`, `ra2-main-zoom-menu-ui`, `ra2-main-menu-movie`, `ra2-native-skirmish`, `repo-hygiene` and `host-paths` -- 6 of 6 passed. A core-syntax audit was performed: `.ai/core.md` is unchanged, this entry follows the canonical template and ordering, and the log holds nineteen entries against the 100-entry limit.
+
+#### Next Steps:
+
+Two reports still open from the same message: the keyboard options dialog leaves pixel debris in its description area when the category changes, and whether the difficulty slider changes a skirmish map is unverified (GAME-004 already records that Visual Details is two-valued).
+
+#### Files Modified:
+
+- platform/sdl/main.cpp
+- platform/sdl/host.cpp
+
+#### Status:
+
+- Build: PASS
+- Deployment: PASS
+- User Test: PASS
