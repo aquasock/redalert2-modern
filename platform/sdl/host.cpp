@@ -2175,6 +2175,27 @@ void present_now(const void *pixels, int width, int height, int pitch)
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderClear(renderer);
         SDL_FRect dst = {(float)(picture.x * density), (float)(picture.y * density), (float)(picture.w * density), (float)(picture.h * density)};
+        // Scale movies (enhancement): while a full movie plays, draw its rectangle from the picture as
+        // large as the picture holds, keeping its shape. Done here, at composite time, and not in the
+        // game's surface: the game draws a movie over its own 640x480 rectangle and assumes only that
+        // much of the picture changed, so enlarging it in place left the next screen half scaled (the
+        // Movies & Credits backdrop stretched with its buttons at the old size).
+        int mvx = 0, mvy = 0, mvw = 0, mvh = 0;
+        if (texture && ra2port::movie_scale() && ra2port::movie_rect(&mvx, &mvy, &mvw, &mvh) &&
+            mvw > 0 && mvh > 0 && mvw <= width && mvh <= height) {
+            double fit = (double)picture.w / mvw < (double)picture.h / mvh ? (double)picture.w / mvw : (double)picture.h / mvh;
+            if (fit > 1.0) {
+                SDL_FRect src = {(float)mvx, (float)mvy, (float)mvw, (float)mvh};
+                float w = (float)(mvw * fit), h = (float)(mvh * fit);
+                SDL_FRect to = {(float)(picture.x * density) + (float)((picture.w - w) / 2) * density,
+                                (float)(picture.y * density) + (float)((picture.h - h) / 2) * density,
+                                w * density, h * density};
+                SDL_RenderTexture(renderer, texture, &src, &to);
+                draw_overlay(density);
+                hd_shown = hd_was;
+                return;
+            }
+        }
         int box_w = 0, box_h = 0;
         if (texture && !regions.empty() && dialog_box_shown(&box_w, &box_h) && fill_menu_bands(density)) {
             // The in-play dialogs' box with Menu fill's Blurred backdrop (lane P100): drawn with its bands.
@@ -3012,6 +3033,15 @@ void ra2_host_set_vsync(bool on)
     if (picture_vsync == on) return;
     picture_vsync = on;
     if (renderer) SDL_SetRenderVSync(renderer, on ? 1 : 0);
+}
+// Scale movies (enhancement): the port's Bink copy draws each frame as large as the picture holds
+// instead of at its own 640x480. The flag lives in the port (ra2port::set_movie_scale, read per frame
+// by bink_video_copy_565), so setting it here costs nothing per frame. RA2_NATIVE_MOVIE_SCALE=1|0
+// overrides it for a test run.
+void ra2_host_set_movie_scale(bool on)
+{
+    if (const char *env = getenv("RA2_NATIVE_MOVIE_SCALE")) on = *env && *env != '0';
+    ra2port::set_movie_scale(on);
 }
 // Menu fill: 0 off (the original look), 1 blurred backdrop, 2 scale to fit (lane Y11b); RA2_NATIVE_MENU_FILL=backdrop|fit|off
 // overrides it (tests, the C11 prototype's variable).
