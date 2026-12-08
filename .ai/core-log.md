@@ -206,3 +206,33 @@ Take `557d534`'s test-data approach so this fork's played routes no longer depen
 - User Test: N/A
 
 ---
+
+## 7 COMMIT Unreleased 2026-12-08T08:50:56-07:00
+
+#### Coming From:
+
+Unreleased 76b77e8
+
+#### Purpose:
+
+Verify, by the user's own play, that a skirmish save written on Linux loads back on Linux.
+
+#### Outcome:
+
+The user played a skirmish in an ordinary interactive session, saved it through the game's own menu under the name "Good", and exited with Exit Game. The game wrote `SAVE5E41.SAV` to the write folder, 898,560 bytes, whose first eight bytes are `d0 cf 11 e0 a1 b1 1a e1`, the OLE compound-file signature the original game writes and reads, so the save is in the original's format rather than the port's old container. A second launch reached the main menu cleanly and the user loaded the save from the game's own Load Saved Game dialog; the game restored the position and the user reports it worked. The restored picture shows the deployed construction yard, the gathered units, the ore field and the 10000 starting credits, which is the state the save was taken in. Neither run reached a link-closure trap, and the load log carries no `no layout` line, no `unmatched` line and no `original-save` complaint, which is the evidence that every object in the save was converted through a field map rather than read as-is; that is the condition `546cf1c` repaired, and this is the first time a save written and loaded entirely through the game's own menus exercised it. The save file is intact and untouched after loading, as expected: the port never writes to the game's installation. A core-syntax audit was performed: `.ai/core.md` was not changed, entry 7 follows the canonical template and ordering with six sections, the log holds seven entries against the 100-entry limit, and no settled history was rewritten.
+
+#### Next Steps:
+
+Report to wormeyman that a skirmish save round-trips on Linux, since saves were assigned to this fork and their PR lists them as unchecked. Still untested on Linux: the campaign, LAN, the Enhancements page, a save loaded by a Mac or Windows build (and the reverse), and the six `resave`/`original` routes that need reference saves from a retail install.
+
+#### Files Modified:
+
+- None.
+
+#### Status:
+
+- Build: PASS
+- Deployment: PASS
+- User Test: PASS
+
+---
