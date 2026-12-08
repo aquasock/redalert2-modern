@@ -100,6 +100,7 @@ Topic IDs are the `record_id` prefix. An entry reserves a name; it does not clai
 | Why are the Enhancements choices lost when the game exits? | HOST | HOST-002 |
 | Why do the played checks start no game on an installation? | TOOL | TOOL-007 |
 | What does Visual Details Low actually turn off? | GAME | GAME-004 |
+| Does the Options difficulty slider change a skirmish? | GAME | GAME-005 |
 | Do saves move between Windows, macOS and Linux? | DATA | DATA-002 |
 | Why does a test run hang on the startup movie? | HOST | HOST-001 |
 | Why does the picture judder only while the mouse moves? | HOST | HOST-003 |
@@ -126,6 +127,7 @@ GAME-001: "target game.exe is 4,485,392 B, SHA-256 e6418111c2c36081a1795fb000e09
 GAME-002: "retail English discs: game.exe and BINKW32.DLL in INSTALL/, ra2.mix and language.mix inside INSTALL/Game1.CAB (MSZip), maps01/movies01/multi/theme/wdt.mix at the disc root; the unpatched disc game.exe is 4,387,088 B, SHA-256 135a57a0... and is refused"
 GAME-003: "the official 1.006 patch is an RTPatch 5.20 payload wrapped in a Win32 launcher; it requires HKLM\Software\Westwood\Red Alert 2 with InstallPath and Version, and a 32-bit process reads that key under Wow6432Node in a win64 wine prefix"
 GAME-004: "Visual Details has two values, not three: position 0 = 0, any position above 0 = 2 (Medium is unreachable); 0 skips smoke and spark draws entirely, drops particle translucency and dynamic light, and halves trail life; a separate 15 fps MinFrameRate floor gates all particles whatever the setting"
+GAME-005: "no: the Options slider is the campaign's (Options.Difficulty, applied only when Session.Type == GAME_NORMAL); a skirmish takes Scen->Difficulty from Session.Options.AIDifficulty with CDifficulty = DIFF_COUNT-1-Difficulty, and each opponent's Easy/Normal/Hard from Session.Options.AISlots.Difficulties[] in the skirmish setup dialog; measured with Difficulty=2 and 0: identical (scenario 0, AI 2, house 1); where it applies the biases differ -- Easy armor 1.19 rof 0.79 build 0.79, Normal 1.00/1.00/1.00, Hard 0.79/1.19/1.00, team delay 2000/2500/3500"
 DATA-001: "a start reads ra2.ini, language.mix, ra2.mix, maps01.mix, multi.mix, theme.mix, movies01.mix, wdt.mix and game.exe; BINKW32.DLL is needed only for movie video"
 DATA-002: "a save is an OLE compound file (d0cf11e0a1b11ae1), the original's format; Linux<->Windows (real and Wine), Linux<->macOS and Windows<->macOS all pass for RA2, macOS<->Linux for YR; round trips and a mid-combat save too; ~23,200 records over 58 types per RA2 load"
 VIDEO-001: "Bink 1: the port's decoder needs fixed tables read from the installed BINKW32.DLL (bink_video.cpp); without it frames decode black and the movie still paces correctly"

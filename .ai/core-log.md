@@ -595,3 +595,31 @@ Two reports still open from the same message: the keyboard options dialog leaves
 - Build: PASS
 - Deployment: PASS
 - User Test: PASS
+
+## 20 COMMIT Unreleased 2026-12-08T14:15:00-07:00
+
+#### Coming From:
+
+Unreleased 1450c1a
+
+#### Purpose:
+
+Answer whether the Options difficulty slider changes anything in a skirmish (user: "i did not verify the difficulty slider changes anything in a map. is it easy to check?").
+
+#### Outcome:
+
+It is easy to check, and the answer is **no: the slider does not apply to a skirmish at all.** Difficulty in a skirmish is chosen in the skirmish setup dialog, not in the Options page. The two paths are separate in the rebuild source: `scenario.cpp` applies `Options.Difficulty` only under `if (Session.Type == GAME_NORMAL)` (campaign), and otherwise takes `Scen->Difficulty` from `Session.Options.AIDifficulty` with `Scen->CDifficulty = DIFF_COUNT - 1 - Scen->Difficulty`; the per-opponent Easy/Normal/Hard choice lives in `Session.Options.AISlots.Difficulties[]` (skirmish.cpp). Measured rather than argued: with the same skirmish route run at `RA2.INI [Options] Difficulty=2` and then `Difficulty=0`, the game reported the identical state both times -- `options 0/2, scenario 0, scenario AI 2, player house 1` -- so the slider changed nothing. Where it does apply it matters, and the rules say how much (read from the parsed `Rule->Diff[]`): Easy armor 1.19 / rate of fire 0.79 / AI build 0.79 / team delay 2000, Normal 1.00 / 1.00 / 1.00 / 2500, Hard 0.79 / 1.19 / 1.00 / 3500. The campaign's five slider positions map onto those three levels in `init.cpp`: 0 -> player Easy/AI Hard, 1 -> player Normal/AI Hard, 2 -> Normal/Normal, 3 -> Normal/Easy, 4 -> Hard/Easy. One suspicion raised and disproved on the way: `Options.Difficulty` is clamped to 0..4 in `options.cpp` while `DIFF_COUNT` is 3, which looked like an out-of-bounds index into `Rule->Diff[]`; the campaign switch has a case for 4 and maps it to `DIFF_HARD`, so the slider is safe, and a hand-edited `Difficulty=4` is too. A diagnostic was added and kept: `RA2_NATIVE_DIFF_LOG=1` prints, at the first loop frame of a game, the slider, the scenario's two difficulty fields, the player house's, and each level's biases. `ctest`: not re-run for this entry -- the change is an env-gated read of existing globals and the skirmish route it was measured with passed in the previous entry's run set. A core-syntax audit was performed: `.ai/core.md` is unchanged, this entry follows the canonical template and ordering, and the log holds twenty entries against the 100-entry limit.
+
+#### Next Steps:
+
+Report to the user that the slider is the campaign's and that skirmish difficulty is set per opponent in the setup dialog, so nothing is broken. Still open from the same message: the keyboard options dialog leaves pixel debris in its description area when the category changes; the cause is read as the game's own `Static_Proc` drawing plain text over `AlternateSurface` without restoring the captured background (`data->Back` is blitted only in the image and shape modes), which needs a decision on patching vendored behaviour before it is touched.
+
+#### Files Modified:
+
+- ra2/glue/mainloop_native.inc
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A

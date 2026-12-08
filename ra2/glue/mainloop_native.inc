@@ -232,6 +232,27 @@ bool RB_Main_Loop_Seam(void)
 	RB_Frame_Floor();
 	RB_Last_Frame_Ns = ra2port_monotonic_ns();
 	int frames = ++rb_loop_frames;
+	// RA2_NATIVE_DIFF_LOG=1 (diagnostics, Scout1250): the difficulty the game assigned on the first
+	// loop frame of a game -- the dialog's slider reaches play through Options.Difficulty, the
+	// scenario's two fields and each house's handicap, and the user asked whether the slider changes
+	// anything in a skirmish.
+	{
+		static const bool diff_log = getenv("RA2_NATIVE_DIFF_LOG") != nullptr;
+		static bool logged = false;
+		if (diff_log && !logged && frames > 2 && Scen) {
+			logged = true;
+			int player_diff = PlayerPtr ? (int)PlayerPtr->Difficulty : -1;
+			fprintf(stderr, "difficulty: options %d, scenario %d, scenario AI %d, player house %d\n",
+			        (int)Options.Difficulty, (int)Scen->Difficulty, (int)Scen->CDifficulty, player_diff);
+			for (int i = 0; i < DIFF_COUNT; ++i) {
+				DifficultyClass const &d = Rule->Diff[i];
+				fprintf(stderr, "difficulty:   %d firepower %.2f armor %.2f rof %.2f cost %.2f build %.2f teamdelay %d cap %d\n",
+				        i, d.FirepowerBias, d.ArmorBias, d.ROFBias, d.CostBias, d.BuildSpeedBias,
+				        (int)Rule->TeamDelays[i], (int)Rule->TotalAITeamCap[i]);
+			}
+			fflush(stderr);
+		}
+	}
 	char detail[16];
 	snprintf(detail, sizeof(detail), "%d", frames);
 	ra2port_progress("frame", detail);
