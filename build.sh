@@ -6,6 +6,7 @@
 #   ./build.sh mac-one                Red Alert 2 + Yuri's Revenge for the Mac:  build/mac/RA2YR.app
 #   ./build.sh ios [simulator|device] the iPhone/iPad app, both games:           build/ios-<platform>/RA2YR.app
 #   ./build.sh ios [simulator|device] --ra2   Red Alert 2 alone:                 build/ios-<platform>/RA2.app
+#   ./build.sh linux                  Red Alert 2 for Linux (x86_64):            build/linux/ra2-native
 #   ./build.sh windows                Red Alert 2 for Windows (x86_64):          build/windows/RA2Native.exe
 #   ./build.sh yr-windows             Yuri's Revenge for Windows (x86_64):       build/windows/YRNative.exe
 #   ./build.sh windows-one            both games for Windows:                    build/windows-one/RA2/RA2.exe
@@ -41,14 +42,27 @@ windows_host() { case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) return 0 ;; esac; r
 # A folder as the native tools read it: C:/... under Git Bash or MSYS2 (pwd -W), else as it is.
 native_dir() { (cd "$1" && if windows_host; then pwd -W; else pwd; fi); }
 
-common_checks() {   # [windows]: the Windows targets, which also build on a Windows host
+# The C and C++ compilers to build with: the plain names where they exist, else the versioned Ubuntu packages.
+pick_cc() { for c in clang++ clang++-21 clang++-20 clang++-19; do command -v "$c" >/dev/null 2>&1 && { echo "$c"; return; }; done; echo clang++; }
+pick_c()  { local x; x=$(pick_cc); x=${x/clang++/clang}; command -v "$x" >/dev/null 2>&1 && echo "$x" || echo clang; }
+
+common_checks() {   # [windows|linux]: the Windows targets also build on a Windows host, linux on Linux
+  if [[ "${1:-}" == linux ]]; then
+    [[ "$(uname -s)" == Linux ]] || die "the Linux target builds on Linux"
+    need cmake "install CMake 3.24 or later (sudo apt install cmake)"
+    need ninja "install Ninja (sudo apt install ninja-build)"
+    need python3 "install Python 3"
+    # The versioned Ubuntu names first (clang-21/lld-21, what a release installs), then the plain ones.
+    need "$(pick_cc)" "install clang and libc++ (sudo apt install clang libc++-dev libc++abi-dev lld)"
+    return
+  fi
   if [[ "${1:-}" == windows ]] && windows_host; then
     need cmake "install CMake 3.24 or later and put it on PATH"
     need ninja "install Ninja and put it on PATH"
     command -v python3 >/dev/null 2>&1 || command -v python >/dev/null 2>&1 || die "Python 3 not found: put it on PATH"
     return
   fi
-  [[ "$(uname -s)" == Darwin ]] || die "the ports build on macOS (the Windows targets also under Git Bash or MSYS2 on Windows)"
+  [[ "$(uname -s)" == Darwin ]] || die "the Mac targets build on macOS; use ./build.sh linux (or windows) elsewhere"
   need cmake "install CMake (brew install cmake)"
   need ninja "install Ninja (brew install ninja)"
   need python3 "install Python 3"
@@ -56,10 +70,16 @@ common_checks() {   # [windows]: the Windows targets, which also build on a Wind
 }
 
 llvm_mingw() {
+  # Only the Win32/DirectX headers are read (yr/tools/yr_sdk.py rewrites them into the build folder); any host's
+  # release of the same version carries the same headers, so a Linux build may use the Linux release.
   local d="${RA2_LLVM_MINGW:-}" release="$LLVM_MINGW_RELEASE"
   windows_host && release=llvm-mingw-20261020-ucrt-x86_64
+  if [[ "$(uname -s)" == Linux ]]; then release=llvm-mingw-20261020-ucrt-ubuntu-22.04-x86_64; fi
   if [[ -z "$d" ]]; then
     d=$(ls -d toolchains/llvm-mingw-*/"$release" toolchains/"$release" 2>/dev/null | head -1 || true)
+    # Any extracted 20261020 release (the folder name carries the host), so a differently named extract works.
+    [[ -n "$d" ]] || d=$(ls -d toolchains/llvm-mingw-20261020-*/ 2>/dev/null | head -1 || true)
+    [[ -n "$d" ]] || d=$(ls -d toolchains/llvm-mingw-*/llvm-mingw-20261020-*/ 2>/dev/null | head -1 || true)
   fi
   [[ -n "$d" && -d "$d/generic-w64-mingw32/include" ]] || die "llvm-mingw not found: extract $release (github.com/mstorsjo/llvm-mingw, release 20261020) and set RA2_LLVM_MINGW to its folder"
   native_dir "$d"
@@ -184,6 +204,20 @@ build_windows() {
   echo "Built: $b/RA2Native.exe (self-contained: copy it to the Windows PC on its own)"
 }
 
+build_linux() {
+  # The native x86_64 Linux build: ra2-native as an ELF executable. The units are compiled with
+  # libc++ (their VC6 dialect needs a 16-bit wchar_t, which libstdc++'s headers do not carry) and
+  # linked by lld; SDL3 comes from the system package (find_package(SDL3 3.2)).
+  local b="${RA2_BUILD_DIR:-build/linux}"
+  common_checks linux
+  local cxx c; cxx=$(pick_cc); c=$(pick_c)
+  cmake -S . -B "$b" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_C_COMPILER="$c" -DCMAKE_CXX_COMPILER="$cxx" -DCMAKE_ASM_COMPILER="$c" \
+        -DCMAKE_CXX_FLAGS="-stdlib=libc++" -DCMAKE_EXE_LINKER_FLAGS="-stdlib=libc++ -fuse-ld=lld" "$@"
+  cmake --build "$b" --target ra2-native
+  echo "Built: $b/ra2-native (run it with --data-dir <your RA2 folder>)"
+}
+
 build_yr_windows() {
   local b="${RA2_BUILD_DIR:-build/windows}"
   common_checks windows; local mingw; mingw=$(llvm_mingw)
@@ -215,6 +249,7 @@ if [[ $# -gt 0 ]]; then shift; fi
 case "$what" in
   mac) build_mac "$@" ;;
   mac-one) build_mac_one "$@" ;;
+  linux) build_linux "$@" ;;
   windows) build_windows "$@" ;;
   yr-windows) build_yr_windows "$@" ;;
   windows-one) build_windows_one "$@" ;;
