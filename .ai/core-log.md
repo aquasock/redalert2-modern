@@ -538,3 +538,31 @@ Commit and push. `ra2-native-pause-screen` stays open and is now measured as ind
 - Build: PASS
 - Deployment: PASS
 - User Test: PASS
+
+## 18 COMMIT Unreleased 2026-12-08T13:50:00-07:00
+
+#### Coming From:
+
+Unreleased ab6965d
+
+#### Purpose:
+
+Stop a click outside the in-game menu from reaching the map: at a higher resolution the menu is drawn in a box smaller than the screen, and clicking the map around it selected units and gave them orders (user report). At 640x480, where the menu fills the screen, there is no such area and the user confirmed the fault is absent.
+
+#### Outcome:
+
+The user's own isolation made this one specific: the fault needs a resolution where the in-game menu is a box rather than the whole screen, which a 2000 game at 640x480 fullscreen never had. `RA2_NATIVE_MSG_LOG` showed why: a click outside the dialog is hit tested to the game window (`click at 1217,447 -> 0x114 (Red Alert 2)`, against `click at 967,471 -> 0x12c (#32770)` inside the box). That is not a port mistake in itself -- RA2's dialogs are modeless (`CreateDialogIndirectParamA` with the game window as owner, the owner never disabled), so on Windows such a click does reach the game window, and the game queues it as a map click. The map's own input cannot run meanwhile: `Ingame_Menu_Dialog` blocks the main loop in `while (SpecialDialog != SDLG_NONE)` after `Pause_Scenario()`, and `Map.Input` in `Main_Loop` is gated on `SpecialDialog == SDLG_NONE`; `Dialog_Message_Handler` returns early for `GAME_NORMAL` and `GAME_SKIRMISH`. What the click did was queue, to be acted on after the menu closed, which is what the user saw. The fix drops a button press or release that hit tests to the game window while any dialog is shown, which is what the menu covering the whole screen did for the player. Recorded honestly: the suppression is justified by the logged routing and by the user's before/after (the orders stopped), not by watching the game's input queue replay a click; the mechanism that made the clicks visible is the reasoned one above, not observed directly. The diagnostic was restructured during the work because its first form logged the hit test *before* the decision and so printed `THE GAME WINDOW dialog up` for clicks the fix went on to drop, which read as though the fix had done nothing; it now logs after the decision (`outside the menu, dropped`). `ctest`: `ra2-native-skirmish`, `ra2-main-menu-movie`, `ra2-main-zoom-menu`, `ra2-main-zoom-menu-ui` and `repo-hygiene` -- 5 of 5 passed. A core-syntax audit was performed: `.ai/core.md` is unchanged, this entry follows the canonical template and ordering, and the log holds eighteen entries against the 100-entry limit.
+
+#### Next Steps:
+
+Offer the wheel-over-map case to the user as a separate question: the wheel over the map while a menu is up may zoom the map behind it, which this change does not cover.
+
+#### Files Modified:
+
+- port/src/user32.cpp
+
+#### Status:
+
+- Build: PASS
+- Deployment: PASS
+- User Test: PASS

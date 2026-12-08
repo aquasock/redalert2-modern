@@ -104,6 +104,7 @@ Topic IDs are the `record_id` prefix. An entry reserves a name; it does not clai
 | Why does a test run hang on the startup movie? | HOST | HOST-001 |
 | Why does the picture judder only while the mouse moves? | HOST | HOST-003 |
 | Why can a dialog's list not be scrolled, and why is its scrollbar invisible? | HOST | HOST-004 |
+| Why can a click on the map around the in-game menu give orders? | HOST | HOST-005 |
 | Why can `basic_string<unsigned short>` not be instantiated? | TOOL | TOOL-003 |
 | Why does a renamed `.init_array` no longer run at load? | OBJ | OBJ-002 |
 | Why do `__start_`/`__stop_` symbols not resolve for a section? | OBJ | OBJ-001 |
@@ -133,6 +134,7 @@ HOST-001: "BinkHandle::Draw_Frame calls BinkPause when !GameInFocus, so a headle
 HOST-002: "settings live at support_dir()/settings (or RA2_NATIVE_SETTINGS), one enh_<row>=value line per Enhancements row plus fullscreen; app_settings.load / ra2_enhancements_store / atexit(save_app_settings) sat inside if(app_mode), and launched_as_app() is false on Linux, so nothing was stored or saved; fullscreen records the live window state at exit, not the toggle"
 HOST-003: "the game draws its own cursor: each pointer movement redraws it and unlocks the primary, which asks the host for another present, and present_deferred runs on every event pump; with vsync each present waits a vblank, so presents outrun the display and take the frame's slot from the game -- measured 60 presents/s at 14.7 game frames/s while the mouse moved, 60.7 frames with it still; present_now now presents at most once a display refresh, keeping the request pending rather than dropping it"
 HOST-004: "the game subclasses its lists and paints each row from its own Position, taken from LB_SETTOPINDEX, so a host that scrolls its own field moves nothing; OwnerDraw::List_Proc has no key handling at all, so the control's own arrows must exist; and the game creates the scrollbar as \"Scrollbar\" then compares GetClassNameA with \"ScrollBar\", which works on Windows only because class names are case-insensitive and the canonical spelling is returned -- a host keeping the caller's spelling never subclasses it, and Scroll_Proc returns at once with no record"
+HOST-005: "RA2's dialogs are modeless (CreateDialogIndirectParamA owned by the game window, owner never disabled), so a click outside one reaches the game window and is queued as a map click; the map itself cannot act meanwhile (Ingame_Menu_Dialog blocks the main loop and Map.Input is gated on SpecialDialog), so it fires after the menu closes -- at 640x480 the menu covers the screen and the case cannot arise; the host now drops a button press or release hit tested to the game window while any dialog is shown"
 OBJ-001: "ld/lld synthesise __start_<name>/__stop_<name> only when <name> is a valid C identifier; a section named .rb_initarr gets no such symbols, one named ra2_initarr does"
 OBJ-002: "ld.so runs DT_INIT_ARRAY, built by lld from input sections named .init_array; renaming the section in the object's section-name string table removes it from that array and the linker keeps it in link order as an ordinary section"
 OBJ-003: "two strong definitions of one symbol are a link error in ELF; STB_WEAK on all but one selects the strong one, and --allow-multiple-definition keeps the first in link order"
@@ -331,6 +333,22 @@ Records are grouped in the order of the topic catalog, and numbered within each 
     - "port/src/user32.cpp: listbox_proc, CreateWindowExA, canonical_class, the 0x0200-0x020A dispatch, ra2port_dump_windows"
     - "Win32 class-name matching: CreateWindowEx class names are case-insensitive and GetClassName returns the registered or predefined spelling"
   verification: "Confirmed on the user's machine. `RA2_NATIVE_DUMP_WINDOWS=1` showed `ListBox id=1328 items=13 ih=19` at 244x163 with `Scrollbar at 479,217 21x163 vis=1` alongside; before the class-name fix the scrollbar was present in the tree and invisible on screen. After the three fixes the user reported the wheel scrolling all thirteen tracks, the keys moving the selection, and the scrollbar visible and draggable. `ra2-quick` 20 of 21 pass; the one failure (`ra2-native-pause-screen`, backdrop 89.3% against 90%) was measured on the pristine tree too and is not from this change (core-log entry 17)."
+
+- record_id: HOST-005
+  kind: HOST
+  topic_id: HOST
+  title: "A click outside a modeless dialog reaches the game window and is queued as a map click"
+  status: VERIFIED
+  verified_date: 2026-12-08
+  statement: "RA2's in-game dialogs are modeless: `OwnerDraw::Begin_Dialog` calls `CreateDialogIndirectParamA(ProgramInstance, template, MainWindow, proc, &init)` and the owner window is never disabled with `EnableWindow(owner, FALSE)`. On Windows a click outside such a dialog therefore hit tests to the game window, and the game's message handler turns it into a map click (`WWKeyboardClass::Message_Handler`, WM_LBUTTONDOWN -> `Put_Mouse_Message(VK_LBUTTON, x, y)`). The map cannot act on it while the dialog is up: `Ingame_Menu_Dialog` blocks the main loop in `while (SpecialDialog != SDLG_NONE)` after `Pause_Scenario()`, `Map.Input` in `Main_Loop` runs only when `SpecialDialog == SDLG_NONE`, and `Dialog_Message_Handler` returns early for `GAME_NORMAL` and `GAME_SKIRMISH`. The click therefore fires after the menu closes. The case needs a resolution at which the dialog is a box smaller than the screen: at 640x480, where the in-game menu fills the screen, there is no outside area. Measured on the user's machine with RA2_NATIVE_MSG_LOG: `click at 1217,447 -> 0x114 (Red Alert 2)` outside the box against `click at 967,471 -> 0x12c (#32770)` inside it."
+  consequence: "The host drops a button press or release (WM_LBUTTONDOWN/UP, DBLCLK, RBUTTONDOWN/UP) whose hit test is the game window while any dialog is shown, which reproduces what a menu covering the whole screen did for the player. Button input inside the dialog, and all mouse motion, are unchanged. A `--run-to` or scripted run is unaffected: the scripts click controls, which hit test to the dialog or a control. Not covered by this: the wheel over the map while a menu is up, which may zoom the map behind the dialog."
+  sources:
+    - "port/src/user32.cpp: DispatchMessageA's mouse routing (ra2port_window_at's hit test) and the dialog-shown suppression"
+    - "vendor/ra2-rebuild/src/ownrdraw.cpp: Begin_Dialog (CreateDialogIndirectParamA, owner MainWindow), Dialog_Message_Handler's early return for GAME_NORMAL/GAME_SKIRMISH"
+    - "vendor/ra2-rebuild/src/conquer.cpp: Ingame_Menu_Dialog (Pause_Scenario, the while (SpecialDialog != SDLG_NONE) loop)"
+    - "vendor/ra2-rebuild/src/mainloop.cpp: `if (SpecialDialog == SDLG_NONE && GameInFocus) { Map.Input(...) }`"
+    - "vendor/ra2-rebuild/src/keyboard.cpp: WWKeyboardClass::Message_Handler's WM_LBUTTONDOWN -> Put_Mouse_Message"
+  verification: "Confirmed on the user's machine: the routing was measured with RA2_NATIVE_MSG_LOG, the user reproduced the stray orders at a high resolution and confirmed the fault absent at 640x480, and after the change reported it working. ctest: ra2-native-skirmish, ra2-main-menu-movie, ra2-main-zoom-menu, ra2-main-zoom-menu-ui and repo-hygiene passed (5 of 5). The replay-after-close mechanism is the reasoned consequence of the gates quoted above, not observed in the game's queue directly (core-log entry 18)."
 
 - record_id: OBJ-001
   kind: OBJ

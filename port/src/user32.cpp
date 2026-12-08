@@ -976,6 +976,38 @@ LRESULT DispatchMessageA(const MSG *msg)
         // hit-tests no window then.
         if (!capture_hwnd && msg->message <= 0x0209 && at && win(at) && win(at)->is_dialog)
             SendMessageA(at, 0x0084, 0, (LPARAM)((((int)p.y) & 0xFFFF) << 16 | (((int)p.x) & 0xFFFF)));
+        // A press or release outside every shown dialog does not reach the game (Scout1250, the
+        // user: at a higher resolution the in-game menu is drawn in a box smaller than the
+        // screen, and clicks on the map around it selected units and gave them orders; at
+        // 640x480, where the menu fills the screen, there is no such area and the original never
+        // had the fault). The game's dialogs are modeless (CreateDialogIndirectParam with the game
+        // window as owner, the owner never disabled), so on Windows such a click does go to the
+        // game window, which is why the port delivered it: it queued it as a map click and acted
+        // on it once the menu closed. Dropping it is what the menu covering the whole screen did.
+        // The map's own input cannot run meanwhile -- Ingame_Menu_Dialog blocks the main loop and
+        // Map.Input is gated on SpecialDialog -- so this only ever suppressed clicks that would
+        // have been replayed after the menu closed.
+        if (at == main_hwnd && !dialog_windows.empty() &&
+            (msg->message == 0x0201 || msg->message == 0x0202 || msg->message == 0x0203 ||
+             msg->message == 0x0204 || msg->message == 0x0205)) {
+            bool dialog_up = false;
+            for (HWND d : dialog_windows) if (Window *dw = win(d)) if (dw->visible) dialog_up = true;
+            if (dialog_up) {
+                // RA2_NATIVE_MSG_LOG (diagnostics, Scout1250): the click this suppresses, with the
+                // point it fell on. Logged here rather than before the decision so the log says
+                // what happened instead of what the hit test saw.
+                if (getenv("RA2_NATIVE_MSG_LOG")) {
+                    static unsigned last_ms = 0;
+                    unsigned now = now_ms();
+                    if (now - last_ms >= 200 || now < last_ms) {
+                        last_ms = now;
+                        fprintf(stderr, "click msg %04x at %d,%d: outside the menu, dropped\n", msg->message, (int)p.x, (int)p.y);
+                        fflush(stderr);
+                    }
+                }
+                return 0;
+            }
+        }
         if (at && at != main_hwnd) {
             // The main window still sees the motion (the game's mouse); the
             // control gets it in client coordinates.
