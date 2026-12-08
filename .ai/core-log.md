@@ -300,3 +300,33 @@ Offer the enhancement to wormeyman for PR #4, since it is platform-independent a
 - User Test: PASS
 
 ---
+
+## 10 COMMIT Unreleased 2026-12-08T09:45:18-07:00
+
+#### Coming From:
+
+Unreleased e18ca74
+
+#### Purpose:
+
+Verify by hand-play that a real player's path through a campaign mission works on Linux with the Scale movies enhancement on.
+
+#### Outcome:
+
+The user started New Campaign, played Allied 1 as a player would, and lost it near the end when Tanya was killed; the user reported that everything else ran perfectly and quit safely. The log agrees and is the evidence: over the whole session there were no link-closure traps, no `no layout` lines and no faults. The mission loaded, its briefing played scaled, its objectives and units ran, and the mission's own lose condition fired correctly at frame 12765 (`game-over: player loses at frame 12765`), which is the game's logic ending the game rather than the port failing. A campaign mission **win** therefore remains unverified on Linux: this run exercised the load, play and lose paths, not the victory and score-screen path. Three other things the log establishes. Fullscreen was reached through the game's own Enhancements page (`the Options column slid out`, `page shown (11 rows)`, `enhancements: accepted ... fullscreen on`), so the toggle works from inside the game and needs no command line. The widescreen mode list is offered at that window (`ddraw: display modes (the host's): 864x480 1080x600 1296x720 1384x768 1624x900 1848x1024 1944x1080`), which is the `update_widescreen_modes` path from `52cbc1c` working. The picture ran at 31.2 frames/s in 1080-line fullscreen across thirteen samples. A defect was found while checking whether the fullscreen choice persisted: on Linux it does not. `platform/linux/host_linux.cpp` returns false from `launched_as_app()`, `app_mode` is therefore false unless `--app` is passed, and both `ra2_enhancements_store` and `atexit(save_app_settings)` are called only inside the `if (app_mode)` block of `main.cpp`, so no settings file is written and `~/.local/share/RA2Native` is absent. Every choice made on the Enhancements page is lost when the game exits, which defeats the point of the page for exactly the player who turns Scale movies on. No repository file was changed in this cycle. A core-syntax audit was performed: `.ai/core.md` was not changed, entry 10 follows the canonical template and ordering with six sections, the log holds ten entries against the 100-entry limit, and no settled history was rewritten.
+
+#### Next Steps:
+
+Fix the Linux settings persistence: `ra2_enhancements_store` and the settings save should run for a normal launch and not only in app mode, gated so a `--run-to` test run still writes nothing. Then have the user confirm that Fullscreen and Scale movies survive a restart. A campaign mission win, the score screen, the campaign chain between missions, LAN and the six reference-save routes are all still unverified on Linux.
+
+#### Files Modified:
+
+- None.
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: PASS
+
+---
