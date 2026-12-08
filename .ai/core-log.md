@@ -792,3 +792,39 @@ Two clean ways forward, both needing the user. (1) Run these three checks with `
 - Build: N/A
 - Deployment: N/A
 - User Test: N/A
+
+## 27 COMMIT Unreleased 2026-12-08T17:05:00-07:00
+
+#### Coming From:
+
+Unreleased efb0bad
+
+#### Purpose:
+
+Settle the HD vehicles timing question from entry 26 by measuring with the CPU governor out of the way, the user having set it to `performance`.
+
+#### Outcome:
+
+**All three HD vehicles checks pass, and the port was never slow -- entry 26's suspect was right and its numbers were the governor's.** With the user's `powerprofilesctl set performance` in place (Ubuntu 26.04, `intel_pstate`, EPP `performance`, cores reading 5.07-5.30 GHz against the previous 800 MHz floor):
+
+| check | before (800 MHz) | after (5.3 GHz) | budget |
+| --- | --- | --- | --- |
+| `ra2-main-hd-vehicles` | 9.52 ms | **2.70-2.84 ms** | 4 ms |
+| `ra2-main-hd-vehicles-3x` | 15.47-16.08 ms | **5.23-5.50 ms** | 9 ms |
+| `ra2-main-hd-air-base` | -- | **2.92-3.44 ms** | 4 ms |
+
+All three passed (44.82 s, 44.88 s, 131.32 s). The speedups, 3.5x and 3x, match the clock ratio, which is what single-threaded pixel work should do and confirms the timing was measuring the CPU's frequency and nothing about the port. Two details worth keeping: `scaling_governor` still reads `powersave` with the profile at `performance`, which is normal for `intel_pstate` -- the profile moves EPP (`balance_performance` to `performance`) rather than switching governor names, so a check that only reads `scaling_governor` would wrongly conclude the profile had not taken; and the numbers were read from the tests' own logs (`build/linux/tests/main-hd-*.log`), because ctest prints the counts only on failure, which is why the first attempts to capture them looked empty. With entries 25 and 26 this closes HD vehicles: functionally correct (`mismatched 0` and the units at 2x/3x in every count of every run) and inside its time budget on hardware that is allowed to run at speed. `hd_vehicles.py`'s missing platform gate is therefore **not** blocking anything on this machine and is left alone, as the user asked. Nothing was changed in this entry but this log.
+
+#### Next Steps:
+
+The user should set the profile back with `powerprofilesctl set balanced` -- `performance` pins the clocks high, which is loud and wasteful to leave on. All eleven Enhancements rows now have a verdict on Linux.
+
+#### Files Modified:
+
+- .ai/core-log.md
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: PASS
