@@ -146,3 +146,33 @@ Still untested on Linux are the campaign, save and load, LAN and the Enhancement
 - User Test: NOT RUN
 
 ---
+
+## 5 COMMIT Unreleased 2026-12-08T08:12:18-07:00
+
+#### Coming From:
+
+Unreleased 52cbc1c
+
+#### Purpose:
+
+Combine this fork's Linux work with wormeyman's parallel port in PR #4 by pushing it to that branch.
+
+#### Outcome:
+
+wormeyman opened draft PR #4 against `meastes/redalert2-modern` for a native x86_64 Linux build and, in a comment on issue #1, proposed combining it with this fork's port, crediting this fork's play-testing and `platform/linux/dialect_linux.hpp` approach and inviting `aquasock` as a collaborator on `wormeyman/redalert2-modern`. The user accepted the invitation and directed that the patches be pushed, so the invitation (id 349964183, write permission) was accepted through the API and three commits were pushed to `wormeyman/redalert2-modern` `linux-native`, whose tip went from `c86099e` to `4cc95f5`. The commits are `bb264ec` (size the window to the desktop and keep following it, adding `ra2port_is_test_run` because `ra2_sdl_host_options` is unreachable outside app mode, which Linux never enters), `709c57a` (the layout tools: resolve `clang++` or its versioned package name, ask the probe for Linux flags with `linux=True` so the dump carries `-stdlib=libc++` and the dialect header, and register the layouts test with the build's own `${rb_layouts_target}`), and `4cc95f5` (`build.sh linux` picks the compiler and linker names the distribution actually installs and puts `-stdlib=libc++` on the cmake command line so CMake's compiler check does not need libstdc++ headers). Each carries a `Co-authored-by:` line for `aquasock` and no `.ai/` file was sent. The three tool and build faults were found by this fork while checking whether they explained wormeyman's report that the quick ctests fail on Linux after the first scripted click: on this fork `ra2-native-resolution` passes in 172 s, so the sizing change is not the cause, and the report is still open on their side. Verified on their branch after the push, on Ubuntu 26.04 with clang-21, lld-21 and libc++-21 and no libstdc++-dev: a clean `./build.sh linux -DRB_DATA_DIR=<game folder>` succeeds, its binary reaches the main menu in 13.9 s with zero link-closure traps, `ra2-native-original-layouts` passes, and the five `static` tests pass. A core-syntax audit was performed: `.ai/core.md` was not changed, entry 5 follows the canonical template and ordering with six sections, the log holds five entries against the 100-entry limit, and no settled history was rewritten. No comment was posted to the upstream repository; the user has not yet authorized one.
+
+#### Next Steps:
+
+Wait for wormeyman to respond to the push and to the note that `ra2-native-resolution` passes here, and post a comment only once the user authorizes it. The remaining untested areas on Linux are the campaign, save and load, LAN and the Enhancements page.
+
+#### Files Modified:
+
+- None.
+
+#### Status:
+
+- Build: PASS
+- Deployment: PASS
+- User Test: N/A
+
+---
