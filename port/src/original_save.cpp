@@ -194,12 +194,20 @@ bool in_image(void const *p)
         if (!dladdr((const void *)&in_image, &self) || !self.dli_fbase) return false;
         const ElfW(Ehdr) *eh = (const ElfW(Ehdr) *)self.dli_fbase;
         if (memcmp(eh->e_ident, ELFMAG, SELFMAG) != 0 || eh->e_phentsize != sizeof(ElfW(Phdr))) return false;
+        // A segment's p_vaddr is the link-time address; where the image runs is that plus the load
+        // bias, which dladdr reports as dli_fbase for a position-independent image (ET_DYN: this
+        // port links PIE, and a combined app's engine is a .so) and not at all for a fixed-address
+        // one (ET_EXEC), whose p_vaddr already is the address. Leaving the bias out compared real
+        // pointers against a range starting at 0 and answered false for every pointer, so
+        // dynamic_name() never resolved a vtable's type and a save was read with its static names
+        // only (the save test's "no layout for AbstractClass: read as is").
+        const uintptr_t bias = eh->e_type == ET_DYN ? (uintptr_t)self.dli_fbase : 0;
         uintptr_t l = UINTPTR_MAX, e = 0;
         for (unsigned i = 0; i < eh->e_phnum; ++i) {
             const ElfW(Phdr) *ph = (const ElfW(Phdr) *)((const char *)eh + eh->e_phoff + (size_t)i * eh->e_phentsize);
             if (ph->p_type != PT_LOAD || ph->p_memsz == 0) continue;
-            l = std::min(l, (uintptr_t)ph->p_vaddr);
-            e = std::max(e, (uintptr_t)(ph->p_vaddr + ph->p_memsz));
+            l = std::min(l, bias + (uintptr_t)ph->p_vaddr);
+            e = std::max(e, bias + (uintptr_t)ph->p_vaddr + (uintptr_t)ph->p_memsz);
         }
         if (l == UINTPTR_MAX) return false;
         lo = l;
