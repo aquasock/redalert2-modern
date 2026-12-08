@@ -107,6 +107,7 @@ Topic IDs are the `record_id` prefix. An entry reserves a name; it does not clai
 | Why can a dialog's list not be scrolled, and why is its scrollbar invisible? | HOST | HOST-004 |
 | Why can a click on the map around the in-game menu give orders? | HOST | HOST-005 |
 | Why is Fullscreen lost at every start on Linux? | HOST | HOST-006 |
+| Why does changing video settings corrupt the picture until it crashes? | HOST | HOST-007 |
 | Why can `basic_string<unsigned short>` not be instantiated? | TOOL | TOOL-003 |
 | Why does a renamed `.init_array` no longer run at load? | OBJ | OBJ-002 |
 | Why do `__start_`/`__stop_` symbols not resolve for a section? | OBJ | OBJ-001 |
@@ -139,6 +140,7 @@ HOST-003: "the game draws its own cursor: each pointer movement redraws it and u
 HOST-004: "the game subclasses its lists and paints each row from its own Position, taken from LB_SETTOPINDEX, so a host that scrolls its own field moves nothing; OwnerDraw::List_Proc has no key handling at all, so the control's own arrows must exist; and the game creates the scrollbar as \"Scrollbar\" then compares GetClassNameA with \"ScrollBar\", which works on Windows only because class names are case-insensitive and the canonical spelling is returned -- a host keeping the caller's spelling never subclasses it, and Scroll_Proc returns at once with no record"
 HOST-005: "RA2's dialogs are modeless (CreateDialogIndirectParamA owned by the game window, owner never disabled), so a click outside one reaches the game window and is queued as a map click; the map itself cannot act meanwhile (Ingame_Menu_Dialog blocks the main loop and Map.Input is gated on SpecialDialog), so it fires after the menu closes -- at 640x480 the menu covers the screen and the case cannot arise; the host now drops a button press or release hit tested to the game window while any dialog is shown"
 HOST-006: "on a plain (non-app) launch the saved fullscreen reached no window and was not rewritten on quit: the opening window takes it from want_fullscreen, which only ra2_sdl_host_options sets (the app block called it), and quit() ends with _exit(0), which skips the atexit save; install_settings_without_app now calls ra2_sdl_host_options(false, saved, save_and_restart); the quit-time query for the live window answer is also unreliable (the window is gone or already windowed), so the state is latched in set_fullscreen and on SDL_EVENT_WINDOW_ENTER/LEAVE_FULLSCREEN"
+HOST-007: "with Zoom gestures on, SetDisplayMode records the render-scaled screen (RB_Render_Size: the player's 1784x1080 becomes 3400x2128) and EnumDisplayModes offered it in Set Game Resolution; picking it ran RB_Render_Size again in Change_Display_Mode, growing the surfaces on every pick until the picture broke and the game aborted; RB_Nominal_Size (the inverse, from the recorded nominal_width/height) is now what the list adds"
 OBJ-001: "ld/lld synthesise __start_<name>/__stop_<name> only when <name> is a valid C identifier; a section named .rb_initarr gets no such symbols, one named ra2_initarr does"
 OBJ-002: "ld.so runs DT_INIT_ARRAY, built by lld from input sections named .init_array; renaming the section in the object's section-name string table removes it from that array and the linker keeps it in link order as an ordinary section"
 OBJ-003: "two strong definitions of one symbol are a link error in ELF; STB_WEAK on all but one selects the strong one, and --allow-multiple-definition keeps the first in link order"
@@ -367,6 +369,21 @@ Records are grouped in the order of the topic catalog, and numbered within each 
     - "platform/sdl/host.cpp: want_fullscreen (set only by ra2_sdl_host_options), set_fullscreen, fullscreen_latched, ra2_sdl_host_fullscreen, quit()'s _exit(0)"
     - "platform/sdl/main.cpp: save_app_settings reads ra2_sdl_host_fullscreen()"
   verification: "Verified on this machine, both directions, with the window geometry read through xdotool: `fullscreen=1` opened at 0,0 1920x1080 with `host: fullscreen` in the log and quit left the file at `1`; then `fullscreen=1`, launch, Alt+Return (log `host: windowed`), quit left the file at `0`, so the file is rewritten rather than left alone. ctest: 6 of 6 (ra2-main-zoom-menu, ra2-main-zoom-menu-ui, ra2-main-menu-movie, ra2-native-skirmish, repo-hygiene, host-paths)."
+
+- record_id: HOST-007
+  kind: HOST
+  topic_id: HOST
+  title: "A render-scaled screen size offered as a display mode compounds on every pick until the game aborts"
+  status: VERIFIED
+  verified_date: 2026-12-08
+  statement: "With Zoom gestures on, `RB_Render_Size` turns the player's mode into the screen the game draws, twice the size in the map column and above the command bar (`1784x1080` -> `(1784-168)*2+168 = 3400`, `(1080-32)*2+32 = 2128`), and `SetDisplayMode` records that screen as the current DirectDraw mode. `EnumDisplayModes` lists the current mode so Options' Set Game Resolution can select it, so the list offered `3400x2128` as though it were a player's mode. `Change_Display_Mode` runs `RB_Render_Size` at its top (a fixup), so picking that row scaled it again, and `SetDisplayMode` recorded the larger screen, which the list then offered in turn. Each pick grew the surfaces; the user's log ends with the screen at 3368x2128, the picture breaking up, and an abort. The log shows the transition plainly: `... 1784x1080 1800x1200` before Zoom gestures were turned on, `... 1784x1080 3400x2128` after."
+  consequence: "`RB_Nominal_Size` (ra2/glue/zoom_native.inc) answers the player's mode for a scaled screen size, from the `nominal_width`/`nominal_height` `RB_Render_Size` recorded (falling back to subtracting 168 columns and 32 rows before dividing, so no rounding drift). `EnumDisplayModes` lists that instead of the raw current mode; the weak default in the port is the identity, so a build without Zoom gestures is unaffected. Residual, harmless: `startup.cpp`'s fixup scales `Options.ScreenWidth` itself, so that field holds the scaled size while the list offers the nominal one, and picking the mode already in use reads as a change and shows the "keep this mode?" prompt once."
+  sources:
+    - "ra2/glue/zoom_native.inc: RB_Render_Size (the 168/32 scaling), RB_Nominal_Size"
+    - "port/src/ddraw_dsound.cpp: EnumDisplayModes' add of the current mode, SetDisplayMode recording display_width/height"
+    - "vendor/ra2-rebuild/src/mainopt.cpp: the mode picker (CBN_SELCHANGE, TempOptions.ScreenWidth, Test_Display_Mode_Dialog) and Change_Display_Mode"
+    - "ra2/fixups.json: the RB_Render_Size insertion at Change_Display_Mode's top and in startup.cpp"
+  verification: "Verified on this machine with Zoom gestures on: a temporary print of RB_Nominal_Size read `3416x2128 -> 1792x1080`, the player's mode exactly (the print was removed). Only one `render scale 2` line appears at startup, so the boot mode is scaled once, not twice. ctest: ra2-native-resolution (whose fixed run reported the list with no scaled entry), ra2-native-original-layouts, ra2-main-zoom-menu, ra2-main-zoom-menu-ui and repo-hygiene -- 5 of 5. The compounding itself was read from the user's crash log, not reproduced by driving the Options dialog (core-log entry 21)."
 
 - record_id: OBJ-001
   kind: OBJ

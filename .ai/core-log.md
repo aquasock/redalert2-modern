@@ -623,3 +623,32 @@ Report to the user that the slider is the campaign's and that skirmish difficult
 - Build: PASS
 - Deployment: N/A
 - User Test: N/A
+
+## 21 COMMIT Unreleased 2026-12-08T15:10:00-07:00
+
+#### Coming From:
+
+Unreleased 42ebb02
+
+#### Purpose:
+
+Stop the render-scaled screen size from being offered as a selectable display mode, which compounded on every pick until the picture came apart and the game aborted (user report: "i was changing a bunch of video setting and kept corrupting the sdl canvas more and more until the program crashed").
+
+#### Outcome:
+
+The user's crash log carried the mechanism. `Options`' Set Game Resolution enumerates modes through `EnumDisplayModes`, which lists the current DirectDraw mode as well as the fixed set; the current mode is what `SetDisplayMode` recorded, and with Zoom gestures on that is the *render-scaled* screen, not the player's mode. In the log the list reads `... 1784x1080 1800x1200` before Zoom gestures were turned on and `... 1784x1080 3400x2128` after, and 3400x2128 is exactly `(1784-168)*2+168` -- `RB_Render_Size`'s output for the player's 1784x1080. Picking that row asked for the scaled screen as though it were a mode: `Change_Display_Mode` runs `RB_Render_Size` at its top, so it scaled again (3400x2128 -> 6648x4288), and `SetDisplayMode` then recorded the new screen, which the list offered again. Each pick grew the surfaces; the log's last frames show the screen at 3368x2128 with the picture already breaking up, then the abort. Fixed with `RB_Nominal_Size` in `ra2/glue/zoom_native.inc`: the inverse of `RB_Render_Size`, answering the player's mode for a scaled screen size from the `nominal_width`/`nominal_height` it recorded (the 168-column sidebar and 32-row command bar subtracted before dividing, so no rounding drift). `EnumDisplayModes` (port/src/ddraw_dsound.cpp) lists that instead of the raw current mode; the weak default there is the identity, so a build without Zoom gestures is unchanged. Verified the function on this machine rather than by inspection: with Zoom gestures on and the game screen 3416x2128, a temporary print read `3416x2128 -> 1792x1080`, the player's mode exactly; the print was then removed. The startup path was checked for a double scale too -- only one `render scale 2` line appears at start, so the mode set at boot is the player's, not the screen's. Residual, not fixed and not corrupting: `startup.cpp`'s fixup runs `RB_Render_Size` on `Options.ScreenWidth` itself, so that field holds the scaled size while the mode list now offers the nominal one; picking the mode already in use therefore reads as a change and shows the "keep this mode?" prompt once. Harmless, and the next pick leaves both in the player's size. `ctest`: `ra2-native-resolution`, `ra2-native-original-layouts`, `ra2-main-zoom-menu`, `ra2-main-zoom-menu-ui` and `repo-hygiene` -- 5 of 5 passed, and `ra2-native-resolution` reported the fixed list with no scaled entry (`640x480 ... 1920x1200`). A core-syntax audit was performed: `.ai/core.md` is unchanged, this entry follows the canonical template and ordering, and the log holds twenty-one entries against the 100-entry limit.
+
+#### Next Steps:
+
+The user should change video settings repeatedly with Zoom gestures on to confirm the growth is gone; the one-off mode prompt on re-picking the current mode is the known residual. YR's `yr/glue/yr_map_zoom.cpp` has the same shape (`Yr_Render_Size`, and its mode list) and was deliberately not touched: it could not be verified on this machine.
+
+#### Files Modified:
+
+- ra2/glue/zoom_native.inc
+- port/src/ddraw_dsound.cpp
+
+#### Status:
+
+- Build: PASS
+- Deployment: PASS
+- User Test: N/A
