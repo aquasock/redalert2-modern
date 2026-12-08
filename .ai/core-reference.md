@@ -102,6 +102,7 @@ Topic IDs are the `record_id` prefix. An entry reserves a name; it does not clai
 | What does Visual Details Low actually turn off? | GAME | GAME-004 |
 | Do saves move between Windows, macOS and Linux? | DATA | DATA-002 |
 | Why does a test run hang on the startup movie? | HOST | HOST-001 |
+| Why does the picture judder only while the mouse moves? | HOST | HOST-003 |
 | Why can `basic_string<unsigned short>` not be instantiated? | TOOL | TOOL-003 |
 | Why does a renamed `.init_array` no longer run at load? | OBJ | OBJ-002 |
 | Why do `__start_`/`__stop_` symbols not resolve for a section? | OBJ | OBJ-001 |
@@ -129,6 +130,7 @@ VIDEO-002: "Play_Movie stretches only on the .vqa branch; every RA2 movie is .bi
 WIN32-001: "WM_MOUSEMOVE must carry MK_LBUTTON (0x0001) while the button is held: OwnerDraw::Trackbar_Proc falls through from its move case into its LBUTTONUP case when bit 0 is clear, clearing dragging and releasing capture, so a host posting wParam 0 breaks drags but not clicks; the proc sends WM_HSCROLL with SB_THUMBTRACK (5), which is all the Options dialog acts on"
 HOST-001: "BinkHandle::Draw_Frame calls BinkPause when !GameInFocus, so a headless or unfocused window stalls the startup movie forever; every test sets RA2_NATIVE_IGNORE_FOCUS=1"
 HOST-002: "settings live at support_dir()/settings (or RA2_NATIVE_SETTINGS), one enh_<row>=value line per Enhancements row plus fullscreen; app_settings.load / ra2_enhancements_store / atexit(save_app_settings) sat inside if(app_mode), and launched_as_app() is false on Linux, so nothing was stored or saved; fullscreen records the live window state at exit, not the toggle"
+HOST-003: "the game draws its own cursor: each pointer movement redraws it and unlocks the primary, which asks the host for another present, and present_deferred runs on every event pump; with vsync each present waits a vblank, so presents outrun the display and take the frame's slot from the game -- measured 60 presents/s at 14.7 game frames/s while the mouse moved, 60.7 frames with it still; present_now now presents at most once a display refresh, keeping the request pending rather than dropping it"
 OBJ-001: "ld/lld synthesise __start_<name>/__stop_<name> only when <name> is a valid C identifier; a section named .rb_initarr gets no such symbols, one named ra2_initarr does"
 OBJ-002: "ld.so runs DT_INIT_ARRAY, built by lld from input sections named .init_array; renaming the section in the object's section-name string table removes it from that array and the linker keeps it in link order as an ordinary section"
 OBJ-003: "two strong definitions of one symbol are a link error in ELF; STB_WEAK on all but one selects the strong one, and --allow-multiple-definition keeps the first in link order"
@@ -297,6 +299,21 @@ Records are grouped in the order of the topic catalog, and numbered within each 
     - "platform/sdl/app_mode.hpp: Settings::load / save and the file's path"
     - "platform/linux/host_linux.cpp: launched_as_app() returns false"
   verification: "Verified on Linux against an isolated settings file: a --run-to run wrote nothing; a normal launch closed through the window manager wrote `fullscreen=0`; a file seeded with `enh_moviescale=on` and `enh_vsync=on` was read back at the next start (`enhancements: vsync on, ... movies on`) and kept after that run exited."
+
+- record_id: HOST-003
+  kind: HOST
+  topic_id: HOST
+  title: "A present per primary unlock starves the game frame under vsync; presents are capped to one a display refresh"
+  status: VERIFIED
+  verified_date: 2026-12-08
+  statement: "The game draws its own cursor (WWMouseClass) into the picture. Every pointer movement redraws it and unlocks the primary surface, and each unlock reaches the host as another blit (`platform/sdl/host.cpp` present, which sets `deferred_pending`); `present_deferred` runs on every event pump, which may run up to once a millisecond. With vsync on, every `SDL_RenderPresent` waits for the next vblank, so presents asked for faster than the display can show each take a display slot away from the game's own frame. Measured on the user's machine in play: 60.0 presents a second with 14.7 game frames a second while the mouse moved in the window, against 60.7 frames a second with the mouse still in the same run. Sidewalk isolation by the user: arrow-key panning alone is smooth, arrow-key panning while wiggling the mouse judders, and software rendering (llvmpipe) never showed it because software GL does not block on vblank."
+  consequence: "`present_now` presents at most once per display refresh, read from the window's display mode (`refresh_rate_numerator/refresh_rate_denominator`, else `refresh_rate`, else 60 Hz). A present that arrives early returns with `deferred_pending` set again, so the picture is presented at a later pump and the newest surface content is shown; the request is deferred, never dropped. This reproduces what the original got for free: a Windows hardware cursor is shown by the display, not redrawn into the picture and presented again. Measured after the change: 57.9 presents a second at 62.5 frames a second in play with the mouse moving. `RA2_NATIVE_PRESENT_COUNT=1` prints presents a second against the game's frames (diagnostic only)."
+  sources:
+    - "platform/sdl/host.cpp: present (blit arrives as a deferred present), present_deferred (called from pump_events, wait_begins and the 100 ms fallback), present_now (the cap)"
+    - "port/src/ddraw_dsound.cpp: the primary's Unlock calls present()"
+    - "Crossover: `vendor` WWMouseClass draws the cursor into the surface each movement (mouse.cpp AI)"
+    - "SDL3 SDL_GetDisplayForWindow / SDL_GetCurrentDisplayMode / SDL_DisplayMode refresh_rate_numerator"
+  verification: "Measured on the user's machine (RTX 4070 SUPER, 1920x1080 60.00 Hz, NVIDIA 595.112.07, X11, xfwm4) with RA2_NATIVE_PRESENT_COUNT=1 and RA2_NATIVE_FPS_LOG=1: before the cap, 60.0 presents/s against fps readings of 14.7 while the pointer moved and 60.7 while it was still; after the cap, 57.9 presents/s against 62.5 fps with the pointer moving. The user played the first campaign mission to completion and saved at the start of the second, reporting no stutter and no tearing in fullscreen. ctest: ra2-native-original-layouts, ra2-native-skirmish, ra2-main-zoom-menu, ra2-main-zoom-menu-ui and ra2-main-menu-movie all passed (core-log entry 16). Three earlier explanations were tested and refuted before this one: adaptive vsync removed tearing but not the judder; a compositor double-sync was excluded because stall frames presented in 0.11 ms; focus bouncing was excluded because focus counters read zero and the game presented at 60/s while unfocused."
 
 - record_id: OBJ-001
   kind: OBJ

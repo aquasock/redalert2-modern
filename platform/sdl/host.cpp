@@ -2112,7 +2112,56 @@ void present_now(const void *pixels, int width, int height, int pitch)
 {
     if (in_background || !renderer) return;     // iOS: no drawing in the background
     if (presents_frozen) return;
+    // One present a display refresh at most (Scout1249, the user's judder: "it only stutters
+    // when I move the mouse in the game window"). The game draws its own cursor, and as the
+    // pointer moves it redraws it and unlocks the primary, which reaches the host as another
+    // blit wanting a present. With vsync on every present waits for the next vblank, so
+    // presents asked for faster than the display can show take their slot from the game's own
+    // frame. Measured on the user's machine, wiggling the mouse in play: 60 presents a second
+    // and 14.7 game frames a second -- four presents for every frame, the animation stopping
+    // while the pointer moved, and the same run with the mouse still gave 60.7 frames. The
+    // surface holds the newest picture, so a present that arrives early loses nothing by
+    // waiting: the next one shows the cursor where it is by then. This is what the original's
+    // Windows cursor did by being hardware -- the pointer was shown by the display, not redrawn
+    // into the picture and presented again.
+    {
+        static Uint64 last_drawn_ns = 0, period_ns = 0;
+        if (!period_ns) {
+            double hz = 60.0;
+            SDL_DisplayID id = window ? SDL_GetDisplayForWindow(window) : SDL_GetPrimaryDisplay();
+            const SDL_DisplayMode *mode = id ? SDL_GetCurrentDisplayMode(id) : nullptr;
+            if (mode && mode->refresh_rate_numerator > 0 && mode->refresh_rate_denominator > 0)
+                hz = (double)mode->refresh_rate_numerator / (double)mode->refresh_rate_denominator;
+            else if (mode && mode->refresh_rate > 1.0f)
+                hz = (double)mode->refresh_rate;
+            if (hz < 1.0) hz = 60.0;
+            period_ns = (Uint64)(1e9 / hz);
+        }
+        Uint64 now_ns = SDL_GetTicksNS();
+        if (last_drawn_ns && now_ns - last_drawn_ns < period_ns) {
+            // Too soon for the display to show another: keep the request for a later pump.
+            deferred_pending = true;
+            return;
+        }
+        last_drawn_ns = now_ns;
+    }
     last_present_ms = SDL_GetTicks();
+    // RA2_NATIVE_PRESENT_COUNT=1 (diagnostics, Scout1249): presents a second against the game's
+    // own frames a second. One line per 5 s.
+    {
+        static const bool count = getenv("RA2_NATIVE_PRESENT_COUNT") != nullptr;
+        if (count) {
+            static Uint64 since = 0; static unsigned n = 0;
+            Uint64 now = SDL_GetTicks();
+            if (!since) since = now;
+            ++n;
+            if (now - since >= 5000) {
+                fprintf(stderr, "presents: %.1f a second\n", n * 1000.0 / (double)(now - since));
+                fflush(stderr);
+                since = now; n = 0;
+            }
+        }
+    }
     if (!texture || tex_w != width || tex_h != height) {
         if (texture) SDL_DestroyTexture(texture);
         // The game's resolution (its DirectDraw display mode): the window

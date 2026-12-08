@@ -481,3 +481,31 @@ Offer the four fixes to wormeyman for #4 — the slider drag (`86444a4`), the sc
 - User Test: PASS
 
 ---
+
+## 16 COMMIT Unreleased 2026-12-08T12:30:00-07:00
+
+#### Coming From:
+
+Unreleased f381eaf
+
+#### Purpose:
+
+Fix the judder the user saw in play with vsync on in hardware mode: the picture stopped while the mouse moved in the game window, and the game's logic and music ran on.
+
+#### Outcome:
+
+The user isolated the fault themselves and the isolation is the finding: panning with the arrow keys was perfect, panning with the arrow keys while wiggling the mouse stuttered, and software rendering (llvmpipe, before the NVIDIA driver was fixed) never showed it. A build counting presents against the game's own frames confirmed the mechanism: 60 presents a second with **14.7 game frames a second** while the mouse moved, against 60.7 frames with the mouse still. The game draws its own cursor (`WWMouseClass`); every pointer movement redraws it and unlocks the primary surface, which reaches the host as another blit wanting a present, and `present_deferred` runs on every event pump. With vsync on each of those presents waits for the next vblank, so presents asked for faster than the display can show took their slot from the game's own frame -- four presents for every frame. llvmpipe never showed it because software GL does not block on vblank. The fix, in `present_now` (platform/sdl/host.cpp): one present a display refresh at most. The surface always holds the newest picture, so a present that arrives early loses nothing by waiting -- the next shows the cursor where it is by then -- and `deferred_pending` is set again so the request is retried rather than dropped. The refresh period comes from the window's display mode (numerator/denominator when given), defaulting to 60 Hz. This is what the original's Windows cursor did by being hardware: the display showed the pointer, it was not redrawn into the picture and presented again. Measured after: 57.9 presents a second at **62.5 frames** in play with the mouse moving. Three earlier theories were tested and discarded rather than trusted: that adaptive vsync would fix it (it removed tearing but not the judder), that the xfwm4 compositor was double-syncing (the stall frames presented in 0.11 ms, so nothing was waiting), and that focus bouncing caused it (focus counters read zero through the stutter, and the game presented at 60/s while unfocused). Two measurement errors of this agent's own are recorded so they are not repeated: `RA2_NATIVE_PERF_MS=12` put an `fprintf` in the present path once per frame and made the stutter worse (counters belong in memory, printed every few seconds), and `pgrep -c -f "ctest --test-dir"` matched its own command line, which reported tests running that were not. The user played the first campaign mission to completion and saved at the start of the second: no stutter, no tearing, fullscreen, scaled video. Verified: `ra2-native-original-layouts` 56.79 s, `ra2-native-skirmish` 75.39 s, `ra2-main-zoom-menu` 35.43 s, `ra2-main-zoom-menu-ui` 35.22 s, `ra2-main-menu-movie` 43.61 s -- 5 of 5 passed. A core-syntax audit was performed: `.ai/core.md` is unchanged, this entry follows the canonical template and ordering, and the log holds sixteen entries against the 100-entry limit.
+
+#### Next Steps:
+
+Commit the fix and offer it to wormeyman for #4. The present counter (`RA2_NATIVE_PRESENT_COUNT=1`) is kept as an env-gated diagnostic. Unverified still: the campaign chain between missions, the score screen's own pacing, and YR entirely.
+
+#### Files Modified:
+
+- platform/sdl/host.cpp
+
+#### Status:
+
+- Build: PASS
+- Deployment: PASS
+- User Test: PASS
