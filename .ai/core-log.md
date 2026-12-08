@@ -360,3 +360,34 @@ Have the user change several Enhancements rows and restart, to confirm each one 
 - User Test: NOT RUN
 
 ---
+
+## 12 COMMIT Unreleased 2026-12-08T10:00:00-07:00
+
+#### Coming From:
+
+Unreleased a08d8bb
+
+#### Purpose:
+
+Take wormeyman's test-data change so the Linux played checks stop depending on the installation's own RA2.INI resolution.
+
+#### Outcome:
+
+Reviewing the six commits #4 gained since this fork's push found one that applied: `557d534`, which makes the played routes read a `test-data` folder beside the build instead of the installation's own `RA2.INI`. `ra2/tools/ra2_test_data.py` was taken verbatim (113 lines, its authorship kept) and `ra2/ra2.cmake` gained the configure-time block that runs it. One adaptation was needed: the upstream commit gates on `RA2_LINUX`, a variable #4's `CMakeLists.txt` defines and this tree does not, so the condition here is `CMAKE_SYSTEM_NAME STREQUAL "Linux"`. This closes a problem that had cost three failed test runs in this session and that had been worked around by editing the user's installation's own `RA2.INI` by hand: the routes' menu clicks are game pixels at 1024x768, while the disc-extracted installation shipped 640x480, so every route reached the main menu, its first click landed off the screen and no game started. Verified: the configure prints `ra2_test_data: /home/vash/Games/RedAlert2 -> build/linux/test-data (ra2.ini, RA2MD.INI at 1024x768)`; `build/linux/test-data/ra2.ini` holds 1024x768 while the installation's still holds 1920x1080, so the install is untouched; `ctest -N -V` shows every route's `--data-dir` pointing at `build/linux/test-data` with `--game-exe` still the installation's; and `ra2-native-skirmish` passes in 75.35 s against it. The generated folder lives under `build/`, which `.gitignore` already excludes. The other five upstream commits were reviewed and not taken: `6781372` restructures the Linux dialect header (crediting this fork's version) so that `_aligned_malloc` is avoided rather than implemented, which is tidier but touches `crt.cpp`, `yr_prelude.h` and `yr_sdk.py` for no functional gain on a working build; `9be9f07` moves `host_linux.cpp` to `platform/linux/`, where this fork's already is; and `d0172b1`, `1acb46e` and `224fea8` are their documentation, which this fork's replaces. Recorded for the next cycle: the user's campaign session left `ALL01T.sav` in the installation, which is a save this port wrote, not a retail one, so it does not answer the cross-platform save question and it changes what the `campaign` route will run against. A core-syntax audit was performed: `.ai/core.md` was not changed, entry 12 follows the canonical template and ordering with six sections, the log holds twelve entries against the 100-entry limit, and no settled history was rewritten.
+
+#### Next Steps:
+
+Have the user change several Enhancements rows and restart to confirm each persists and takes effect, then rerun the campaign replay sweep now that the checks no longer depend on the installation's INI.
+
+#### Files Modified:
+
+- ra2/ra2.cmake
+- ra2/tools/ra2_test_data.py
+
+#### Status:
+
+- Build: PASS
+- Deployment: PASS
+- User Test: N/A
+
+---
