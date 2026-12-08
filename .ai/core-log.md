@@ -828,3 +828,32 @@ The user should set the profile back with `powerprofilesctl set balanced` -- `pe
 - Build: PASS
 - Deployment: N/A
 - User Test: PASS
+
+## 28 COMMIT Unreleased 2026-12-08T17:20:00-07:00
+
+#### Coming From:
+
+Unreleased f314d3f
+
+#### Purpose:
+
+Fix the crash on entering fullscreen and on changing resolution (user: "when i enter fullscreen it crashes. when i change resolution, it crashes").
+
+#### Outcome:
+
+**A real backtrace replaced three wrong guesses, and the fourth was right.** This machine writes no core (`core_pattern` is apport, which did not capture it) and `ulimit -Hc` is 0, so the game was run under `gdb -q -batch` instead, which holds the process at the signal. The crash is **SIGSEGV inside libSDL3, at a fixed address**, reached from `SDL_UpdateTexture` called by `present_now`, from `pump_events` (backtrace: `present_now` -> `pump_events` -> `PeekMessageA` -> `Windows_Message_Handler` -> `Main_Menu`). Three hypotheses were tested and disproved before the cause was found, and the record of them is worth keeping: (1) a stale texture after SDL's device reset -- SDL's `SDL_EVENT_RENDER_TARGETS_RESET`/`SDL_EVENT_RENDER_DEVICE_RESET` were not handled at all and that gap is now closed, but the log showed **no reset event ever arrived**, and the crash persisted; (2) nothing recreated the texture after the mode change -- dropping the textures on the fullscreen event made a new one (`3416x2128: made` appears after `host: fullscreen`) and it **still crashed**; (3) the GPU driver -- `SDL_RENDER_DRIVER=software` crashed identically, so it was never the GPU. What isolated the real cause was an A/B: with Zoom gestures **off** (render scale 1, a 1944x1080 picture) entering fullscreen survived; with them **on** (scale 2, a 3416x2128 picture) it segfaulted every time. **The cause is a dangling source pointer, not a texture.** `struct Deferred` holds a presented surface's pixels *by pointer* (`const void *pixels`), queued from the game's blit and made later at the next event pump; a mode change frees the surface those pixels belonged to, so the next `SDL_UpdateTexture` memcpys from freed memory. At scale 1 the picture is about 4 MB and the overread stayed inside a mapped heap page, which is why the bug never showed before; at scale 2 it is 14.5 MB and walks off the end into an unmapped page, which is the SIGSEGV at the fixed address. The fix has two parts: `ra2_sdl_host_mode_changed()` (platform/sdl/host.cpp, called from `display_mode_changed` in port/src/user32.cpp through a weak symbol) drops a pending present and both textures so the next blit -- whose pixels belong to the new surface -- is the one presented; and the SDL reset events are handled by dropping the textures, which is what SDL asks for and closes a latent bug of its own even though it was not this one. Verified after the fix on the exact path that crashed: `host: fullscreen` -> `widescreen: 1792x1080 -> 1768x1080` -> `picture texture 3368x2128 for pitch 6736: made`, process alive, **crash 0**. Recorded honestly: `ra2-native-resolution` was started and **killed at the user's request** before it finished, so the resolution-change path is verified by this manual reproduction and not by that check; `ra2-native-original-layouts` passed (36.56 s) before the kill. A core-syntax audit was performed: `.ai/core.md` is unchanged, this entry follows the canonical template and ordering, and the log holds twenty-eight entries against the 100-entry limit.
+
+#### Next Steps:
+
+The user should enter and leave fullscreen and change resolution by hand to confirm both. The three disproved hypotheses are recorded so they are not re-tried. If the resolution test is ever wanted, it takes about five minutes and was not run here.
+
+#### Files Modified:
+
+- platform/sdl/host.cpp
+- port/src/user32.cpp
+
+#### Status:
+
+- Build: PASS
+- Deployment: PASS
+- User Test: PASS

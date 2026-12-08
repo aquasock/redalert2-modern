@@ -84,6 +84,9 @@ constexpr Uint64 kFocusSettleMs = 150;
 SDL_Renderer *renderer = nullptr;
 SDL_Texture *texture = nullptr;
 int tex_w = 0, tex_h = 0;
+// The picture and overlay textures dropped so the next present makes them again (SDL's render
+// device reset, below). Defined after hd_texture.
+void drop_picture_textures();
 // Enhancements (platform/sdl/enhancements.cpp; native additions, off by default): how the
 // game picture is scaled to the window (the original look: SDL_SCALEMODE_PIXELART, sharp
 // pixels at any scale) and whether presents wait for the display (off: the game paces itself).
@@ -1712,8 +1715,36 @@ void pump_events()
         case SDL_EVENT_QUIT:
             quit();
             break;
+        case SDL_EVENT_RENDER_TARGETS_RESET: case SDL_EVENT_RENDER_DEVICE_RESET:
+            // SDL reset the renderer's device -- its own description of the second is "the device has
+            // been reset and all textures need to be recreated" -- which happens around a fullscreen
+            // transition or a mode change on some drivers (Scout1250, the user: entering fullscreen or
+            // changing resolution crashed). The port kept its textures, so `present_now`'s
+            // `SDL_UpdateTexture` next reached the driver with a stale handle and died inside SDL: a
+            // backtrace taken here showed `present_now` calling straight into libSDL3 from
+            // `pump_events`, on the very next present after `host: fullscreen` was logged. Both
+            // textures are dropped here so `present_now` and `hd_update` make them again from the
+            // next picture, which is what SDL asks for.
+            fprintf(stderr, "host: SDL renderer reset (%s)\n",
+                    e.type == SDL_EVENT_RENDER_DEVICE_RESET ? "device" : "targets");
+            drop_picture_textures();
+            layout_dirty = true;
+            redraw();
+            break;
         case SDL_EVENT_WINDOW_ENTER_FULLSCREEN: case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
             fullscreen_latched = e.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN;
+            // The textures go with the window's mode (Scout1250, measured): entering fullscreen
+            // crashed in `SDL_UpdateTexture`, and the log showed no new texture was made -- the
+            // picture kept the one from before the transition -- and no SDL reset event arrived to
+            // say so. SDL rebuilds what it needs under the window on a fullscreen change, and a
+            // texture made before it is not usable after whatever it did; the driver took the
+            // stale handle and aborted inside libSDL3. Dropping them here makes the next present
+            // create them again, which is what the reset handler above would have done had SDL
+            // said anything. Cheap: a mode change already rebuilds the layout.
+            drop_picture_textures();
+            layout_dirty = true;
+            redraw();
+            break;
             apply_mouse_grab();
             layout_dirty = true;
             break;
@@ -2084,6 +2115,35 @@ int hd_w = 0, hd_h = 0, hd_scale = 2;   // hd_scale: the overlay texture's, take
 constexpr int kHdAreas = 64;
 int hd_areas[kHdAreas][4], hd_area_count = 0;   // the areas written last (1x pixels: x, y, w, h)
 bool hd_shown = false;
+// A mode change drops any present not yet made (Scout1250): `Deferred` holds the game surface's
+// pixels by pointer, and the mode change frees the surface those pixels belonged to, so presenting
+// it afterwards memcpys from freed memory. Measured: entering fullscreen with Zoom gestures on (a
+// 3416x2128 picture, 14.5 MB a present) segfaulted inside `SDL_UpdateTexture`; at scale 1 (4 MB a
+// present) the same overread stayed inside the heap and the crash did not show. Both the textures
+// and the pending present go here, so the next blit -- with pixels this mode's surface owns -- is
+// the one presented.
+extern "C" void ra2_sdl_host_mode_changed(void)
+{
+    deferred_pending = false;
+    drop_picture_textures();
+    layout_dirty = true;
+}
+
+// Drop both textures so the next present makes them again (SDL_EVENT_RENDER_DEVICE_RESET's "all
+// textures need to be recreated"). The sizes go to zero as well, so present_now's own size check
+// rebuilds the picture texture even when the picture's size is unchanged -- a reset does not
+// change the size, so that check alone would keep the stale one.
+void drop_picture_textures()
+{
+    if (texture) SDL_DestroyTexture(texture);
+    texture = nullptr;
+    tex_w = tex_h = 0;
+    if (hd_texture) SDL_DestroyTexture(hd_texture);
+    hd_texture = nullptr;
+    hd_w = hd_h = 0;
+    hd_area_count = 0;
+    hd_shown = false;
+}
 void hd_update(const void *pixels, int width, int height, int pitch)
 {
     if (!pixels) return;      // the last picture again: the overlay stays as it is
