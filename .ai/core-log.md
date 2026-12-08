@@ -764,3 +764,31 @@ Picture scaling and HD vehicles are the last two rows, so all eleven Enhancement
 - Build: N/A
 - Deployment: N/A
 - User Test: N/A
+
+## 26 COMMIT Unreleased 2026-12-08T16:45:00-07:00
+
+#### Coming From:
+
+Unreleased 623bfec
+
+#### Purpose:
+
+Re-run the HD vehicles checks with the machine deliberately quiet, at the user's request, to see whether entry 25's timing failure was load.
+
+#### Outcome:
+
+**It was not load, and the answer is the opposite of the test's assumption.** With the machine quiet (load 0.14, 28 CPUs) the timings got **worse**, not better: `ra2-main-hd-vehicles-3x` measured 15.47, 15.77, 15.73, 16.08 and 15.81 ms a picture in one run and 15.57 in another, against a 9 ms budget, where the earlier run under load 0.85 had recorded lower numbers. The 2x test was stable rather than load-sensitive -- 9.52 ms at load 0.85 and 9.96, 9.81 ms at load ~1.0, all against a 4 ms budget -- so the two tests differ by their work, not by the machine's load. The cause is the **CPU governor**: this machine runs `powersave`, which idles the cores at **800 MHz against a 5,300-5,400 MHz maximum** (15% of peak). Sampled every two seconds through a `hd-vehicles-3x` run, the core sat at 800 MHz at eight of eleven samples and reached only about 2.65 GHz at its highest, so the single-threaded pixel work the HD path does is measured through a clock that is wandering by a factor of three. That is why a quiet machine measured slower: quiet is precisely the condition that keeps the governor at its floor. The test's own gate is therefore backwards for this measurement -- tests/hd_vehicles.py treats `load < 1.0` as the condition under which the time is *trustworthy*, and on a powersave governor it is the condition under which it is least trustworthy. **The feature itself remains correct in every run**: `mismatched 0` in all counts of all three tests, and the units shown at 2x or 3x in every count (hd-vehicles-3x reported `3x fill` 1198226 through 1997993, so 3x really ran). Recorded honestly: **this machine cannot settle the timing question.** Only the `performance` and `powersave` governors are offered, `scaling_governor` is not writable by uid 1000, and sudo is blocked by the no-new-privs flag, so the frequency cannot be pinned for a clean measurement. An extrapolation, explicitly not a measurement: 15.8 ms at 800 MHz and 9.5 ms at 2.65 GHz both scale to roughly 2-5 ms at the 5.4 GHz maximum, which would be inside the 4 ms budget -- so the port may well be fast enough and the budget may be fine, with this machine's clock policy as the only obstacle to saying so. **Nothing was changed**: not the test, not a governor, not a threshold. Nothing was changed in this entry but this log.
+
+#### Next Steps:
+
+Two clean ways forward, both needing the user. (1) Run these three checks with `cpufrequtils`/`power-profiles-daemon` set to `performance` -- the user's sudo, one command -- and report the numbers; if they land under 4 ms and 9 ms the matter is closed. (2) Otherwise give `hd_vehicles.py` the platform gate its docstring already describes ("checked only on a quiet Mac", with zero `sys.platform` checks in the file), so Linux reports the time instead of gating on it. Either is a decision for the user; guessing from a governor-limited machine is what this entry exists to prevent.
+
+#### Files Modified:
+
+- .ai/core-log.md
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
