@@ -26,7 +26,7 @@ compatibility promise for any particular machine.
 | macOS (Apple silicon) | The reference platform. Built and played through the campaign, skirmish, saves and the combined RA2 + Yuri's Revenge app; every check in `Checks` below is written and run against it. |
 | iPhone/iPad | Built and played on a device and in the Simulator, both games in one app. |
 | Windows (x86_64) | Built and played on Windows 10/11; its automated checks also run under Wine on a Mac. |
-| Linux (x86_64) | **New and less proven.** Built with clang, libc++ and lld, and verified to start from the player's own installation and reach the main menu, drawing the original startup movie and the menu. Skirmish, campaign, saves, sound and the enhancements have not been exercised on Linux yet, and the played checks below have not been run against it. |
+| Linux (x86_64) | **New and less proven.** Built with clang, libc++ and lld, and played: the intro movie, a skirmish and its in-game menus, audio on PipeWire, and a 1920x1080 widescreen mode all work. The campaign, saves, LAN and the Enhancements page have not been exercised on Linux yet, and the played checks below have not been run against it. |
 
 The Linux target is a native ELF build: no Wine and no emulation. Wine is only mentioned elsewhere in this file as
 the way the Windows build's checks are run from a Mac.

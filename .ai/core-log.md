@@ -80,3 +80,34 @@ Run the played checks against the Linux binary (`ctest --test-dir build/linux -L
 - User Test: N/A
 
 ---
+
+## 3 COMMIT Unreleased 2026-12-08T07:25:23-07:00
+
+#### Coming From:
+
+Unreleased 03ee281
+
+#### Purpose:
+
+Record the user's hands-on acceptance of the Linux build playing the intro movie and a skirmish, including a 1920x1080 widescreen session.
+
+#### Outcome:
+
+The Linux binary `build/linux/ra2-native` was run twice as an ordinary interactive session on the user's own installation, not through a test harness, and the user played it and accepted the result. Session one started at 640x480 and the user watched the intro movie and played a skirmish to its end (`game-over: abort at frame 4957`); session two was started after setting `[Video]` `ScreenWidth=1920` and `ScreenHeight=1080` in `ra2.ini` and exporting `RA2_NATIVE_WIDESCREEN=1`, and the user watched the intro and played a skirmish again (`game-over: abort at frame 1657`), at a 1920x1080 window in fullscreen. The substring `abort` in both lines is the player's own Abort from the in-game menu, which `ra2/glue/mainloop_native.inc` reports as one of its four documented endings, not a fault; both runs returned to the main menu afterwards. Neither session reached a single link-closure trap: a count of `unrecovered` and `trap reached` lines in both logs is zero, so no recovered-code gap was hit across two skirmishes, two intros and the menus. Audio came up on PipeWire (`Built-in Audio Analog Stereo`, 44100 Hz stereo) and the user reports it correct. The widescreen path behaved as designed once the window was large enough: `widescreen: 1920x1080 -> 1440x1080` while the window was 800x600 points, then `widescreen: 1440x1080 -> 1920x1080` after the window was resized, with the map view growing from 472x448 at 640x480 to 1752x1048 at 1920x1080; the in-play dialogs stayed boxed at 1024x768 centred in 1920x1080, which is the intended behaviour. The menu at 16:9 is pillarboxed in black because the original shell artwork is fixed 4:3; that is the game's own art, not a scaling defect. Three Linux host gaps were found and are recorded here rather than fixed: widescreen requires `RA2_NATIVE_WIDESCREEN=1` on Linux where the Mac enables it automatically, the fullscreen hint text names the Mac keys although Alt+Return is what works, and the window does not adopt the desktop resolution without being resized by hand. Verification is the two run logs and the user's report; `ra2.ini` in the data folder is now at 1920x1080 with the previous file kept as `ra2.ini.bak`, and no repository file outside `.ai/` was touched by the runs. A core-syntax audit was performed: `.ai/core.md` was not changed, entry 3 follows the canonical template and ordering with six sections, the log holds three entries against the 100-entry limit, and no settled history was rewritten.
+
+#### Next Steps:
+
+Exercise the campaign, a save and a load, LAN and the Enhancements page on Linux, since those are the untested areas, and treat the save path as the likeliest to fail because it converts the original's i686 object images to the native layout. Fix the three host gaps found: enable widescreen automatically on Linux as the Mac does, correct the fullscreen hint to name Alt+Return, and adopt the desktop resolution at start. Those changes alter behaviour and have not been made.
+
+#### Files Modified:
+
+- README.md
+- docs/PLAYING.md
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: PASS
+
+---

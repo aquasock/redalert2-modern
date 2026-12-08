@@ -176,10 +176,11 @@ this is the least proven of the four targets: see the Linux row of the status ta
 - **Yuri's Revenge is more of a preview than Red Alert 2,** for the reasons above.
 - **Movies** need `BINKW32.DLL` in the game folder. Without it they play black on Mac, Windows and Linux.
 - **Windows** was tested under Wine and once on a real PC. High-DPI screens and fullscreen have had little testing.
-- **Linux** has been verified to build and reach the main menu, and no further. Skirmish, the campaign, saves, LAN
-  and the Enhancements page have not been exercised on Linux. Its startup movie pauses while its window lacks input
-  focus, so a run started from a script or over a remote session should set `RA2_NATIVE_IGNORE_FOCUS=1`; a window you
-  click is fine.
+- **Linux** has been played through the intro movie and a skirmish, with sound, and at 1920x1080. The campaign,
+  saves, LAN and the Enhancements page have not been exercised on Linux. Widescreen needs `RA2_NATIVE_WIDESCREEN=1`
+  in the environment, and Alt+Return toggles fullscreen even though the on-screen hint still names the Mac keys. Its
+  startup movie pauses while its window lacks input focus, so a run started from a script or over a remote session
+  should set `RA2_NATIVE_IGNORE_FOCUS=1`; a window you click is fine.
 - **iPhone/iPad:** the first start needs about 2 GB of game files copied onto the device. After you quit to the menu
   with Exit Game, the screen may stay black. Close and reopen the app.
 - **Mac:** on very long loads the pointer may show the spinning wheel for a moment. A game folder on a slow network
