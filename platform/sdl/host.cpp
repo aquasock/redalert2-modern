@@ -1023,7 +1023,15 @@ void mouse_move(float x, float y)
 {
     pointer_x = x;
     pointer_y = y;
-    ra2port::post_message(ra2port::main_window(), 0x0200, 0, mouse_lparam(x, y));
+    // MK_LBUTTON / MK_RBUTTON as Windows sends them. A control that follows a drag reads the button from
+    // these flags rather than from the capture alone, and one of the game's own does: its trackbar
+    // subclass (OwnerDraw::Trackbar_Proc, ownrdraw.cpp) falls through from WM_MOUSEMOVE into its
+    // WM_LBUTTONUP case when MK_LBUTTON is clear, which drops the capture and ends the drag. With a bare
+    // 0 every slider drag died at the first motion, so a slider could only be jumped to by clicking it --
+    // on every platform, since this host is shared. The flags are the same ones press_button feeds
+    // set_key_state, so the game's GetKeyState and its message flags now agree.
+    WPARAM keys = (button_down[0] ? 0x0001 : 0) | (button_down[1] ? 0x0002 : 0);
+    ra2port::post_message(ra2port::main_window(), 0x0200, keys, mouse_lparam(x, y));
 }
 // The pointer left the window, or the window was minimised (lane P48, codex1's Windows recheck: "the map goes black
 // after a window size change"). The game reads its cursor where the last motion put it, and a pointer that leaves
