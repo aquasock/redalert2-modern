@@ -736,3 +736,31 @@ The four remaining rows are what is left of the Enhancements page on Linux. Pict
 - Build: N/A
 - Deployment: N/A
 - User Test: PASS
+
+## 25 COMMIT Unreleased 2026-12-08T16:25:00-07:00
+
+#### Coming From:
+
+Unreleased 66ff193
+
+#### Purpose:
+
+Verify the last two Enhancements rows, Picture scaling and HD vehicles, which the user cannot judge by eye and asked this agent to check.
+
+#### Outcome:
+
+**Picture scaling: verified, all three modes.** Three runs of the same frame at 800x600 in a 1224x768 window (scale 1.28), one per mode, dumped through `RA2_NATIVE_WINDOW_DUMP`. `sharp` maps to `SDL_SCALEMODE_PIXELART`, `nearest` to `SDL_SCALEMODE_NEAREST` and `smooth` to `SDL_SCALEMODE_LINEAR` (`ra2_host_set_picture_scaling`, platform/sdl/host.cpp). The three dumps are measurably different, in the order the descriptions promise: distinct colours over a 235,008-pixel sample were **nearest 459, sharp 9537, smooth 13256**, and 15.1% of smooth's pixels carry a colour nearest never produces at all (linear blending) against 11.2% for sharp (pixel art's own algorithm). Read by eye on a crop of "Movies & Credits" and "Options", nearest is blocky with hard pixel edges, smooth is soft and anti-aliased, and sharp sits between them with the letterforms better preserved -- three visibly distinct results, not a setting that quietly does nothing. **HD vehicles: the feature works; the test that judges its timing fails on Linux for a reason that is the test's, not the port's.** `ra2-main-hd-vehicles-3x` and `ra2-main-hd-air-base` passed. `ra2-main-hd-vehicles` failed, and the numbers it printed are the verdict: every count shows `mismatched 0` (no 2x pixel group disagrees with the 1x pixel it stands for) and the units at 2x in all five counts (renders 2200 through 10890, shown 7118 through 7347). The only failure is the time budget -- 9.52 ms a picture against a limit of 4 -- and that budget is Mac-only by the test's own description: tests/hd_vehicles.py's docstring says "the 2x work stays under 4 ms a picture in the median count, **checked only on a quiet Mac**", the file records that the check "failed at 4.68 ms at load 3 beside other lanes, owner ruling 2026-11-15", and yet the code gates it on `load < 1.0` alone with **no platform test at all** (zero occurrences of `sys.platform` or `platform.system` in the file). This machine was quiet (load 0.85, 28 CPUs), so it enforced a Mac-tuned budget on Linux and the run failed for it. Nothing about the HD vehicles themselves is wrong. Recorded honestly and **not acted on**: this agent did not change the test, because widening a threshold until it passes is how a real performance gap gets buried, and the honest state is that 9.52 ms on this machine against 4 ms on the Mac is either a genuine Linux difference worth measuring properly or a budget that never applied here -- that is a decision, not a rounding error. Nothing was changed in this entry but this log.
+
+#### Next Steps:
+
+Picture scaling and HD vehicles are the last two rows, so all eleven Enhancements rows now have a verdict on Linux. Two things to settle when convenient: whether `hd_vehicles.py`'s time budget should gain the platform gate its docstring describes (the functional checks already pass), and whether 9.52 ms a picture on this machine is a Linux performance gap somebody should look at.
+
+#### Files Modified:
+
+- .ai/core-log.md
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
