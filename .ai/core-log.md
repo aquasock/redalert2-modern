@@ -391,3 +391,33 @@ Have the user change several Enhancements rows and restart to confirm each persi
 - User Test: N/A
 
 ---
+
+## 13 COMMIT Unreleased 2026-12-08T10:34:59-07:00
+
+#### Coming From:
+
+Unreleased 7d80fc5
+
+#### Purpose:
+
+Fix the Options sliders, which could only be clicked to a position and not dragged.
+
+#### Outcome:
+
+Found and fixed a host defect, in `platform/sdl/host.cpp`'s `mouse_move`. Windows sets `MK_LBUTTON` / `MK_RBUTTON` in a mouse message's `wParam` while a button is held; this host posted a bare 0 for every `WM_MOUSEMOVE`. The game subclasses the trackbar with `OwnerDraw::Trackbar_Proc` (`ownrdraw.cpp`), whose `WM_MOUSEMOVE` case breaks out when bit 0 is set and otherwise falls through into its `WM_LBUTTONUP` case, which clears `dragging` and calls `ReleaseCapture`. With the flags always clear, the first motion after a press ended the drag: `DispatchMessageA` then routed later motion to the window under the cursor (the dialog, id 0 in the message log) rather than the trackbar. A click still worked because the value is computed inside the `WM_LBUTTONDOWN` case before any motion is needed. `mouse_move` now sets the flags from `button_down`, the same state `press_button` feeds `set_key_state`, so the game's key state and its message flags agree. The diagnosis was checked against evidence at each step rather than assumed: `WM_HSCROLL` carrying `SB_THUMBTRACK` and the game's own TBM queries appear in the captured message log, which ruled out the first theory (that `common_control_proc` had no mouse handling and nothing ever sent `WM_HSCROLL`), and the log's `click ... -> 0x128 id 0` after the first motion is the capture having been released. The bug was present on every platform, since the host is shared; Windows' own USER32 sets these flags, so it never showed there. `port/src/user32.cpp` needed no change and none was made. Verified: the user dragged the sliders and reported them working; `ra2-native-combatsave` passes in 110.72 s, so scripted clicking did not regress; and `tools/check_tree.py --game-exe` reports clean. Also corrected in this entry: the earlier Detail Level comparison in entries 9 and 10 is void, not a negative result, because the slider could not be moved at all, so both runs were at the value already in the INI. A core-syntax audit was performed: `.ai/core.md` was not changed, entry 13 follows the canonical template and ordering with six sections, the log holds thirteen entries against the 100-entry limit, and no settled history was rewritten.
+
+#### Next Steps:
+
+Offer the fix to wormeyman for #4, since it is platform-independent and affects every build. Then retry the Detail Level comparison, now that the slider can move, and have the user finish the Enhancements sweep.
+
+#### Files Modified:
+
+- platform/sdl/host.cpp
+
+#### Status:
+
+- Build: PASS
+- Deployment: PASS
+- User Test: PASS
+
+---
