@@ -201,10 +201,12 @@ directories can simply be merged; hard links are enough.
 - **Yuri's Revenge is more of a preview than Red Alert 2,** for the reasons above.
 - **Movies** need `BINKW32.DLL` in the game folder. Without it they play black on Mac, Windows and Linux.
 - **Windows** was tested under Wine and once on a real PC. High-DPI screens and fullscreen have had little testing.
-- **Linux** has been played through the intro movie and a skirmish, with sound, and at 1920x1080, and Yuri's Revenge
-  has been played there through its main menu, an MCV deploy, unit orders and the first campaign mission. A skirmish
-  save written on Linux loads back on Linux. Saves have not been exchanged with the Mac or Windows versions in either
-  direction, so a save made here has not been shown to open there, and LAN and the Enhancements page are untested.
+- **Linux** has been played through the intro movie and a skirmish, with sound, and at 1920x1080. Yuri's Revenge has
+  been played there through its main menu, an MCV deploy, unit orders, and its first Allied campaign mission through
+  to completion, with a save made at the end. Saves, Red Alert 2's and Yuri's Revenge's alike, are written on Linux in
+  the original's OLE compound-file format and load back on Linux. Saves have not been exchanged with the Mac or
+  Windows versions in either direction, so a save made here has not been shown to open there, and LAN and the
+  Enhancements page are untested.
   Widescreen needs `RA2_NATIVE_WIDESCREEN=1`
   in the environment, and Alt+Return toggles fullscreen even though the on-screen hint still names the Mac keys. Its
   startup movie pauses while its window lacks input focus, so a run started from a script or over a remote session

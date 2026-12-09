@@ -1115,3 +1115,34 @@ The campaign can be played further on Linux; only its first mission has been pla
 - User Test: PASS
 
 ---
+
+## 39 COMMIT Unreleased 2026-12-08T20:34:31-07:00
+
+#### Coming From:
+
+Unreleased a7ddf49
+
+#### Purpose:
+
+Record the user playing a Yuri's Revenge campaign mission to completion and saving, and correct the documents that still called both untested.
+
+#### Outcome:
+
+The user played Yuri's Revenge's first Allied campaign mission on the Linux build through to its end and made a save, reporting "everything worked perfect". That makes the campaign the fifth area confirmed on Linux for Yuri's Revenge, after the main menu, the Options and Movies screens, a skirmish through an MCV deploy, and in-game unit orders, and it is the first evidence that a mission can be finished rather than only started. The saves were checked on disk rather than taken from the report alone: three were written this session in `/home/vash/Games/.yrcombined`, `ALL01UMD.sav` (1,570,816 bytes), `ALL02UMD.sav` (3,704,832 bytes) and `SAVE6D37.SAV` (3,817,984 bytes), and all three begin `d0cf11e0a1b11ae1`, the OLE compound-file signature the original's saves use (`DATA-002`), so Yuri's Revenge's save writer works on Linux in the original's format. What has **not** been shown is cross-platform interchange: these saves have not been opened on the Mac or Windows builds, in either direction, so the claim is that Linux writes and reads its own, not that the format agrees across the three. `README.md`'s Linux row and `docs/PLAYING.md`'s Linux known-issue bullet were brought up to date, having both still said that playing a campaign mission past its opening and YR saves were untested; both now say the first Allied mission was played through and saved, keep the interchange limitation explicit, and leave LAN, the Enhancements page and the played checks as untested. Section 8's per-mission automated win counts were again left alone: a hand-played mission is not a replayed win, and those numbers record replays. The core-syntax audit was performed: `.ai/core.md` was not changed, this entry carries the six canonical sections in order ending with `---`, its number follows entry 38, and it lists no `.ai/` path under Files Modified.
+
+#### Next Steps:
+
+Play on into the second mission, which the saves suggest was already started (`ALL02UMD.sav`). The remaining unexercised Linux areas are LAN games, the Enhancements page, and the automated played checks, none of which has been run against the Linux build; the checks matter most, because they are what would catch a regression without the user playing by hand. `build.sh` still has no `linux-one` target, so both documents keep a hand-rolled cmake invocation for Yuri's Revenge.
+
+#### Files Modified:
+
+- README.md
+- docs/PLAYING.md
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: PASS
+
+---
