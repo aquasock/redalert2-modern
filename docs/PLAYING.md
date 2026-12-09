@@ -172,9 +172,14 @@ cmake -S . -B build/linux-one -G Ninja -DCMAKE_BUILD_TYPE=Release \
       -DRA2_NATIVE_YR=ON -DRA2_NATIVE_COMBINED=ON \
       -DCMAKE_C_COMPILER=clang-21 -DCMAKE_CXX_COMPILER=clang++-21 -DCMAKE_ASM_COMPILER=clang-21 \
       -DCMAKE_CXX_FLAGS=-stdlib=libc++ -DCMAKE_EXE_LINKER_FLAGS="-stdlib=libc++ -fuse-ld=lld"
-cmake --build build/linux-one --target yr-native
-./build/linux-one/yr-native --data-dir "<your game folder>"
+cmake --build build/linux-one --target ra2yr-native ra2-engine yr-engine
+./build/linux-one/ra2yr-native --data-dir "<your game folder>"
 ```
+
+`ra2yr-native` is both games in one program, as on the Mac and Windows: it opens Red Alert 2 and its menu switches to
+Yuri's Revenge (`--game=yr` starts there directly). It must stay beside `ra2-engine.so` and `yr-engine.so`, which it
+loads. Building `yr-native` alone, as an earlier revision of this section said, still works and gives Yuri's Revenge
+on its own.
 
 **Yuri's Revenge needs Red Alert 2's files in the same folder.** It is an expansion: its data is split between its
 own `ra2md.mix` and Red Alert 2's `ra2.mix`, and it looks for `RA2.MIX` as well as `RA2MD.MIX`, with several of its

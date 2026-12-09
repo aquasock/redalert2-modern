@@ -17,12 +17,13 @@ below.
   notices (THIRD_PARTY.md) and the exact source commits (SOURCE.txt) are in the "licenses" folder that comes with
   every download. Source code: https://github.com/meastes/redalert2-modern
 
-On Linux, unpack the tarball and run either binary from inside it:
-  RA2/ra2-native --data-dir "<your Red Alert 2 folder>"
-  RA2/yr-native  --data-dir "<your Red Alert 2 folder>"
-It needs a 64-bit x86 Linux with glibc 2.43 or later and SDL3 (Ubuntu 26.04 or later; "sudo apt install libsdl3-0").
-Yuri's Revenge reads Red Alert 2's files from the same folder, so both games install into one folder and both binaries
-are given that one path. The .desktop file and icon under RA2/share can be copied into ~/.local/share for a menu entry.
+On Linux, unpack the tarball and run:
+  RA2/ra2yr-native --data-dir "<your Red Alert 2 folder>"
+It opens Red Alert 2; Yuri's Revenge is in the same program's main menu (the switch above the buttons), or start it
+directly with --game=yr. It needs a 64-bit x86 Linux with glibc 2.43 or later and SDL3 (Ubuntu 26.04 or later;
+"sudo apt install libsdl3-0"). Yuri's Revenge reads Red Alert 2's files from the same folder, so both games install
+into one folder and the one program is given that one path. The .desktop file and icon under RA2/share can be copied
+into ~/.local/share for a menu entry, and ra2yr-native must stay beside its two engine files.
 
 The player guide follows.
 

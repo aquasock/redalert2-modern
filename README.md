@@ -70,7 +70,7 @@ have their own sections below.
 | `./build.sh linux` | `build/linux/ra2-native`: Red Alert 2 for Linux x86_64 |
 | `./build.sh all` | mac, mac-one, ios simulator, windows, yr-windows and windows-one in turn |
 | `packaging/make_release.sh` | `dist/`: the binary release (Mac zip, Windows zip, unsigned iOS .ipa, notes, SHA-256 sums; players: `docs/PLAYING.md`). Runs on a Mac |
-| `packaging/make_release_linux.sh` | `dist/RA2-linux-x64.tar.gz` and its sums: the two Linux binaries with a .desktop file, icon and notices. Runs on Linux, and only packages what it built there |
+| `packaging/make_release_linux.sh` | `dist/RA2-linux-x64.tar.gz` and its sums: `ra2yr-native` with both engine shared objects, a .desktop file, an icon and the notices. Runs on Linux, and only packages what it built there |
 
 Prerequisites (the script downloads and installs nothing):
 
@@ -102,8 +102,8 @@ The Linux release is its own script (`packaging/make_release_linux.sh`), because
 on Linux and `make_release.sh` packages from a Mac. It builds both games, writes `dist/RA2-linux-x64.tar.gz` with the
 same licence and source notices, and asserts what the tarball requires: the newest `GLIBC_` symbol either binary asks
 for must be no newer than the version it records (2.43 at present -- Red Alert 2 needs 2.42 for `pthread_gettid_np`,
-Yuri's Revenge 2.43 for `sqrtf`, which the units' `-frounding-math` keeps out of line). It ships the two standalone
-games rather than one combined program, because the combined launcher has no Linux branch yet.
+Yuri's Revenge 2.43 for `sqrtf`, which the units' `-frounding-math` keeps out of line). It ships one program, `ra2yr-native`,
+with Red Alert 2 and Yuri's Revenge as the two engine shared objects it loads, as the Mac and Windows releases do.
 
 ### Building on a Windows PC
 

@@ -1329,3 +1329,37 @@ None.
 - User Test: N/A
 
 ---
+
+## 46 COMMIT Unreleased 2026-12-08T22:03:20-07:00
+
+#### Coming From:
+
+Unreleased b2f6874
+
+#### Purpose:
+
+Ship the combined app on Linux, correcting entry 45's claim that its launcher had no Linux branch, and correct the two false attribution and capability claims that session made.
+
+#### Outcome:
+
+**The Linux tarball now ships one program, `ra2yr-native`, with `ra2-engine.so` and `yr-engine.so` beside it, as the Mac and Windows releases do.** The work was not missing: `yr/combined/one_game.cpp` on the local branch `linux-native-aquasock` already carried a complete Linux implementation, written by **Eric J (wormeyman)** in lane L8 -- `memfd_create` plus `dlopen("/proc/self/fd/<n>")` instead of the Mac's `/tmp` copy, `/proc/self/exe` instead of `_NSGetExecutablePath`, `DT_FINI_ARRAY` to run an ended engine's exit handlers, and the XDG settings path -- **32 of that branch's 35 commits are his**, the other 3 being this morning's `aquasock` commits (compiler picking, the layout tools, window sizing). His file was copied in **byte-identical**, not adapted, and `yr/combined.cmake` on `main` already had the Linux branch, so nothing else was needed. Verified by building in the real tree (`ra2yr-native` 32 KB, `ra2-engine.so` 12.6 MB, `yr-engine.so` 13.9 MB) and by extracting the packaged tarball to a clean folder and starting each game from it: `--game=ra2` reports `one-game: engine 0: Red Alert 2` and reaches a menu, `--game=yr` reports `one-game: engine 0: Yuri's Revenge` and reaches a menu, and the tarball holds no game file. `packaging/make_release_linux.sh` was rewritten to build and package the one program: one configure producing all three files, the glibc floor asserted for **all three** (`ra2yr-native` needs 2.38, `ra2-engine.so` 2.42, `yr-engine.so` 2.43, release states 2.43), the game-data scan covering all three, and the `.desktop` file naming `ra2yr-native`. `README.md`, `docs/PLAYING.md` and the release README now describe one program with `--game=yr` and the in-menu switch, and `docs/PLAYING.md` keeps the `yr-native`-alone build as a still-valid alternative. **Two corrections to what this session told the user**, both checkable and both recorded here rather than smoothed over: entry 45 described `linux-native-aquasock` as likely "superseded" without having read it, which was a guess presented as an assessment -- it holds Eric's combined-app work, his memfd security fix for a predictable `/tmp` engine copy (`803bb78`, a real vulnerability: `O_CREAT|O_TRUNC` with no `O_EXCL` or `O_NOFOLLOW`, so another local user could plant a link before the load), and `docs/linux-port-notes.md`, which `main` lacks; and the assistant twice told the user that "somebody" had done work, or that a capability was missing, without checking who or whether. The user was right that this session has been the only collaborator, and also right that the Linux port underneath is not this session's work -- it is Eric's, which is why his PR #4 comment began "that one is already solved on `linux-native`". The core-syntax audit was performed: `.ai/core.md` was not changed, this entry carries the six canonical sections in order ending with `---`, its number follows entry 45, and it lists no `.ai/` path under Files Modified.
+
+#### Next Steps:
+
+The branch `linux-native-aquasock` is now known to be worth reading rather than dismissing: `docs/linux-port-notes.md` should be taken from it, and the remaining differences against `main` (35 files, mostly this session's own later work superseding his earlier versions) decided file by file before the branch is retired. The release decision still waits on the owner, and nothing has been tagged, published or staged.
+
+#### Files Modified:
+
+- yr/combined/one_game.cpp
+- packaging/make_release_linux.sh
+- packaging/release/README.txt
+- docs/PLAYING.md
+- README.md
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---

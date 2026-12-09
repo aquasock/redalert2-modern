@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Builds the Linux binary release into dist/:
 #
-#   RA2-linux-x64.tar.gz     ra2-native (Red Alert 2), yr-native (Yuri's Revenge), a .desktop file and an icon,
-#                            README.txt and licenses/ (Linux x86_64, glibc 2.43+)
+#   RA2-linux-x64.tar.gz     ra2yr-native with ra2-engine.so and yr-engine.so (both games in one program), a .desktop
+#                            file and an icon, README.txt and licenses/ (Linux x86_64, glibc 2.43+)
 #   SHA256SUMS-linux.txt     the SHA-256 of the tarball
 #
 #   packaging/make_release_linux.sh [--no-build] [--allow-dirty] [--game-exe <game.exe>] [--yr-exe <gamemd.exe>]
@@ -14,10 +14,11 @@
 # (tools/check_tree.py's extension and name lists; --game-exe/--yr-exe scan the shipped binaries for any sampled
 # 64-byte piece of the player's own executables' code or resources).
 #
-# Two binaries, not one: the combined app's launcher (yr/combined/one_game.cpp) has no Linux branch yet -- it copies
-# each engine bundle with macOS's copyfile(3) and reads the image with <mach-o/dyld.h> -- so the tarball ships the two
-# standalone games, each of which runs on its own. Yuri's Revenge still needs Red Alert 2's files in the same folder
-# (docs/PLAYING.md, "Yuri's Revenge on Linux").
+# One program, as on the Mac and Windows: ra2yr-native, the thin host, loading ra2-engine.so or yr-engine.so from its
+# own folder. The Linux launcher is wormeyman's (yr/combined/one_game.cpp, lane L8): each start copies the engine into
+# an anonymous memory file (memfd_create) and dlopens /proc/self/fd/<n>, because glibc, like dyld, maps a file once per
+# process, and an ended engine's handlers run through its DT_FINI_ARRAY. Yuri's Revenge still needs Red Alert 2's
+# files in the same folder (docs/PLAYING.md, "Yuri's Revenge on Linux"), and the one binary is given that one path.
 #
 # The tarball does not bundle SDL3 or libc++: the binary is linked against the distribution's, and the glibc it needs
 # is asserted below so the README's stated requirement cannot drift from the artifact.
@@ -58,10 +59,9 @@ for exe in "$game_exe" "$yr_exe"; do
 done
 
 rb="${RA2_RELEASE_BUILD:-build/release}"
+# One configure for the artifact: YR + COMBINED produces ra2yr-native and both engines, and build.sh has no Linux
+# target that does (README "Building on Linux" gives the same command by hand).
 if [[ $build == 1 ]]; then
-  RA2_BUILD_DIR="$rb/linux" ./build.sh linux
-  # Yuri's Revenge alone: build.sh has no Linux target for it (README "Building on Linux"), so the same configure the
-  # docs give, into this folder.
   export RA2_LLVM_MINGW="${RA2_LLVM_MINGW:-$root/toolchains/llvm-mingw-20261020-ucrt-ubuntu-22.04-x86_64}"
   cc=$(for c in clang clang-21 clang-20 clang-19; do command -v "$c" >/dev/null && { echo "$c"; break; }; done)
   cxx=$(for c in clang++ clang++-21 clang++-20 clang++-19; do command -v "$c" >/dev/null && { echo "$c"; break; }; done)
@@ -70,11 +70,12 @@ if [[ $build == 1 ]]; then
         -DRA2_NATIVE_YR=ON -DRA2_NATIVE_COMBINED=ON \
         -DCMAKE_C_COMPILER="$cc" -DCMAKE_CXX_COMPILER="$cxx" -DCMAKE_ASM_COMPILER="$cc" \
         -DCMAKE_CXX_FLAGS="-stdlib=libc++" -DCMAKE_EXE_LINKER_FLAGS="-stdlib=libc++ -fuse-ld=lld"
-  cmake --build "$rb/linux-one" --target yr-native
+  cmake --build "$rb/linux-one" --target ra2yr-native ra2-engine yr-engine
 fi
-ra2_bin="$rb/linux/ra2-native"
-yr_bin="$rb/linux-one/yr-native"
-for b in "$ra2_bin" "$yr_bin"; do [[ -x "$b" ]] || die "$b is missing: build it (without --no-build)"; done
+host_bin="$rb/linux-one/ra2yr-native"
+engines=("$rb/linux-one/ra2-engine.so" "$rb/linux-one/yr-engine.so")
+[[ -x "$host_bin" ]] || die "$host_bin is missing: build it (without --no-build)"
+for e in "${engines[@]}"; do [[ -f "$e" ]] || die "$e is missing: build it (without --no-build)"; done
 
 dist="$root/dist"
 stage=$(mktemp -d "${TMPDIR:-/tmp}/ra2-release-linux.XXXXXX")
@@ -126,11 +127,11 @@ glibc_needed() { objdump -T "$1" | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sed 's/GLIB
 ver_le() { [[ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" == "$2" ]]; }
 
 # ---- the artifact ---------------------------------------------------------------------------------------------
-say "Linux: $ra2_bin, $yr_bin"
+say "Linux: $host_bin, ${engines[*]}"
 app="$stage/RA2"
 mkdir -p "$app/licenses" "$app/share/applications" "$app/share/icons/hicolor/256x256/apps"
-install -m 0755 "$ra2_bin" "$app/ra2-native"
-install -m 0755 "$yr_bin" "$app/yr-native"
+install -m 0755 "$host_bin" "$app/ra2yr-native"
+for e in "${engines[@]}"; do install -m 0644 "$e" "$app/$(basename "$e")"; done
 install -m 0644 packaging/icon/ra2-ico-256.png "$app/share/icons/hicolor/256x256/apps/ra2.png"
 
 # SDL3's licence ships with the Linux build too: it is linked against the distribution's shared object, so the notice
@@ -148,8 +149,9 @@ fi
 need_notices "$app/licenses"
 cp "$app/licenses/README.txt" "$app/README.txt"
 
-# The two binaries' glibc floor, asserted against what the README claims.
-for b in "$app/ra2-native" "$app/yr-native"; do
+# The program's glibc floor, asserted against what the README claims. The engines are checked too: a player loads
+# them through ra2yr-native, so a newer requirement there fails just as hard.
+for b in "$app/ra2yr-native" "$app/ra2-engine.so" "$app/yr-engine.so"; do
   need=$(glibc_needed "$b")
   [[ -n "$need" ]] || die "could not read a GLIBC_ symbol version out of $(basename "$b")"
   ver_le "$need" "$glibc_required" ||
@@ -170,7 +172,7 @@ cat > "$app/share/applications/ra2.desktop" <<'DESKTOP'
 Type=Application
 Name=RA2
 Comment=Red Alert 2 and Yuri's Revenge, natively
-Exec=ra2-native --data-dir %f
+Exec=ra2yr-native --data-dir %f
 Terminal=false
 Categories=Game;StrategyGame;
 Icon=ra2
@@ -182,7 +184,7 @@ grep -q "glibc $glibc_required or later" packaging/release/README.txt ||
   die "packaging/release/README.txt does not say \"glibc $glibc_required or later\": the artifact and its README must agree"
 
 no_game_data "$app"
-scan_binaries "$app/ra2-native" "$app/yr-native"
+scan_binaries "$app/ra2yr-native" "$app/ra2-engine.so" "$app/yr-engine.so"
 (cd "$stage" && tar --owner=0 --group=0 --numeric-owner -czf "$dist/RA2-linux-x64.tar.gz" RA2)
 say "Wrote $dist/RA2-linux-x64.tar.gz ($(du -h "$dist/RA2-linux-x64.tar.gz" | cut -f1))"
 (cd "$dist" && sha256sum RA2-linux-x64.tar.gz > SHA256SUMS-linux.txt)
