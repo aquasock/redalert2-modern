@@ -111,6 +111,8 @@ Topic IDs are the `record_id` prefix. An entry reserves a name; it does not clai
 | Why did the game crash after changing video settings? | HOST | HOST-008 |
 | Why are the menus wrong with Trackpad and wheel zoom on? | HOST | HOST-009 |
 | Why does double-clicking a save in the Load dialog do nothing? | WIN32 | WIN32-002 |
+| Why does the YR Linux build fail on `__extern_always_inline`? | TOOL | TOOL-008 |
+| Why is a patched YR gamemd.exe refused for its `.text`? | GAME | GAME-006 |
 | Why can `basic_string<unsigned short>` not be instantiated? | TOOL | TOOL-003 |
 | Why does a renamed `.init_array` no longer run at load? | OBJ | OBJ-002 |
 | Why do `__start_`/`__stop_` symbols not resolve for a section? | OBJ | OBJ-001 |
@@ -132,6 +134,7 @@ GAME-002: "retail English discs: game.exe and BINKW32.DLL in INSTALL/, ra2.mix a
 GAME-003: "the official 1.006 patch is an RTPatch 5.20 payload wrapped in a Win32 launcher; it requires HKLM\Software\Westwood\Red Alert 2 with InstallPath and Version, and a 32-bit process reads that key under Wow6432Node in a win64 wine prefix"
 GAME-004: "Visual Details has two values, not three: position 0 = 0, any position above 0 = 2 (Medium is unreachable); 0 skips smoke and spark draws entirely, drops particle translucency and dynamic light, and halves trail life; a separate 15 fps MinFrameRate floor gates all particles whatever the setting"
 GAME-005: "no: the Options slider is the campaign's (Options.Difficulty, applied only when Session.Type == GAME_NORMAL); a skirmish takes Scen->Difficulty from Session.Options.AIDifficulty with CDifficulty = DIFF_COUNT-1-Difficulty, and each opponent's Easy/Normal/Hard from Session.Options.AISlots.Difficulties[] in the skirmish setup dialog; measured with Difficulty=2 and 0: identical (scenario 0, AI 2, house 1); where it applies the biases differ -- Easy armor 1.19 rof 0.79 build 0.79, Normal 1.00/1.00/1.00, Hard 0.79/1.19/1.00, team delay 2000/2500/3500"
+GAME-006: "Yuri's Revenge 1.001 is recognised by its section table plus .rdata/.data/.rsrc hashes AND a .text hash, unlike Red Alert 2's accepted list which carries no .text hash at all; a retail 1.000 disc patched with the official YURI-1001-ENGLISH.exe reaches the accepted section layout and three of four hashes but not .text, and neither 74 07 nor the no-CD 90 90 at 0x52F949 reproduces it -- a different compilation of the same version, not a patch artefact"
 DATA-001: "a start reads ra2.ini, language.mix, ra2.mix, maps01.mix, multi.mix, theme.mix, movies01.mix, wdt.mix and game.exe; BINKW32.DLL is needed only for movie video"
 DATA-002: "a save is an OLE compound file (d0cf11e0a1b11ae1), the original's format; Linux<->Windows (real and Wine), Linux<->macOS and Windows<->macOS all pass for RA2, macOS<->Linux for YR; round trips and a mid-combat save too; ~23,200 records over 58 types per RA2 load"
 VIDEO-001: "Bink 1: the port's decoder needs fixed tables read from the installed BINKW32.DLL (bink_video.cpp); without it frames decode black and the movie still paces correctly"
@@ -158,6 +161,7 @@ TOOL-004: "glibc defines __extern_always_inline from __GNUC_STDC_INLINE__ or __G
 TOOL-005: "x86_64 SysV Linux and arm64 macOS are both LP64 (long 8, pointer 8); Win64 is LLP64 (long 4, pointer 8), which is why the Windows build keeps long at 32 bits and the Linux build does not"
 TOOL-006: "Ubuntu 26.04 carries clang 21.1.8, libc++/libc++abi/libunwind 21.1.8, lld 21.1.8 and SDL3 3.4.2; the versioned names are clang++-21, ld.lld-21, llvm-nm-21, and pthread_gettid_np needs __USE_GNU"
 TOOL-007: "the route scripts' clicks are 1024x768 game pixels and the game runs at its own RA2.INI [Video] size, so a 640x480 install starts no game; ra2/tools/ra2_test_data.py builds <build>/test-data (links to the install, RA2.INI and RA2MD.INI at RB_TEST_SCREEN=1024x768, install read-only)"
+TOOL-008: "glibc's sys/cdefs.h picks its extern-inline form from __GNUC_STDC_INLINE__ or __GNUC_GNU_INLINE__, and -fms-compatibility hides the __GNUC__ clang would define (the mingw headers need to see not-gcc-7+), so glibc never defines __extern_always_inline and its <string.h>/<stdlib.h> overloads do not parse; platform/linux/dialect_linux.hpp defines __GNUC_GNU_INLINE__ for the RA2 units, yr/sdk/yr_prelude.h does not, and adding it there changed nothing (580 errors either way, measured) because the prelude is force-included after glibc has decided -- put it in yr_units_objs compile definitions"
 LIC-001: "the rebuild tree is GPL-3.0-or-later with Electronic Arts' section 7 terms; this project's own code is GPL-3.0-or-later; no game file may be redistributed"
 ```
 
@@ -419,6 +423,35 @@ Records are grouped in the order of the topic catalog, and numbered within each 
     - "vendor/ra2-rebuild/src/loaddlg.cpp: the LBN_DBLCLK case setting State 0x40F, and the `State == STATE_OK || State == 0x40F` confirm"
     - "vendor/ra2-rebuild/src/keyboard.cpp: WM_LBUTTONDBLCLK faked into two clicks; vendor/ra2-rebuild/src/techno.cpp, display.cpp, foot.cpp: ACTION_SELF, the deploy cursor and MISSION_UNLOAD"
   verification: "Read from the source on 2026-12-08: `grep -c 0x0203 platform/sdl/host.cpp` returns 0, and the receiving and confirming code paths were read in full. Not reproduced in a run (the Load dialog was not driven with a scripted double click). The related claims were confirmed in the same pass: `Keyboard.ini` has `TypeSelect=84` in both the game folder and the test data, and the ACTION_SELF -> deploy chain was followed through three units (core-log entry 30)."
+
+- record_id: TOOL-008
+  kind: TOOL
+  topic_id: TOOL
+  title: "The YR units need __GNUC_GNU_INLINE__ from the compiler command line, not from their force-included prelude"
+  status: VERIFIED
+  verified_date: 2026-12-08
+  statement: "`-fms-compatibility` (which the YR units take, for VC6 dialect) hides the `__GNUC__` clang would otherwise define, and the generated mingw headers are arranged to see \"not gcc 7+\" so a version is defined explicitly instead. glibc's `sys/cdefs.h` picks its extern-inline form from `__GNUC_STDC_INLINE__` or `__GNUC_GNU_INLINE__`, so with neither defined it never defines `__extern_always_inline`, and its `<string.h>`/`<stdlib.h>` overloads fail to parse: **580 errors**, all `unknown type name '__extern_always_inline'` plus their downstream `cannot initialize return object`. The Red Alert 2 units are immune because `platform/linux/dialect_linux.hpp` defines `__GNUC_GNU_INLINE__`; YR's units take `yr/sdk/yr_prelude.h` instead, which does not. **Adding the define to that prelude changes nothing** -- measured both ways with the change stashed and restored, 580 errors before and 580 after -- because the prelude is force-included with `-include` while the generated mingw headers arrive by `-isystem`, so the define lands after glibc's `sys/cdefs.h` has already made its choice."
+  consequence: "The define belongs on `yr_units_objs`' compile command line (`yr/yr.cmake`, beside the existing `__GNUC__=4 __GNUC_MINOR__=2` in `target_compile_definitions`), where it precedes every include. Not yet tried. Behind this error family the next ones visible in the same run are `typedef redefinition with different types ('_Mbstatet' vs '__mbstate_t')` and `conflicting types for '_rotl64'/'_rotr64'` (core-reference TOOL-001), which are presumably also waiting on the same include-order settlement."
+  sources:
+    - "platform/linux/dialect_linux.hpp: the __GNUC_GNU_INLINE__ define and its comment"
+    - "yr/sdk/yr_prelude.h: the __linux__ block (wint_t, mm_malloc.h, _malloca) and the absence of the inline define"
+    - "yr/yr.cmake: yr_units_objs' target_compile_options (-include yr_prelude.h, -isystem .../mingw) and target_compile_definitions"
+    - "glibc sys/cdefs.h's __extern_always_inline selection"
+  verification: "Measured on this machine, 2026-12-08: `cmake --build build/linux-one --target yr-engine` gives 580 `error:` lines with the prelude unchanged and 580 with `__GNUC_GNU_INLINE__` added to it (the change stashed, counted, restored, counted). The configure itself succeeds (435 YR units) once `ra2_windows_coff_sources` is defined (core-log entry 31)."
+
+- record_id: GAME-006
+  kind: GAME
+  topic_id: GAME
+  title: "YR 1.001 is matched on .text as well as its data sections, and a retail 1.000 disc patched to 1.001 does not match"
+  status: VERIFIED
+  verified_date: 2026-12-08
+  statement: "The YR build check (`kYrSections`, port/include/ra2port/game_builds.hpp) requires the four-section layout **and** a SHA-256 for each of `.text`, `.rdata`, `.data` and `.rsrc`. This differs from Red Alert 2's accepted list, which carries section hashes for `.rdata`, `.data` and `.rsrc` but **no `.text` hash at all** (`GAME-001`), presumably because code legitimately varies between pressings. A retail 1.000 `gamemd.exe` (4,808,976 bytes, from `Downloads/RA2/Yuris Revenge.iso`, SHA-256 of the image 4091d777...) patched with the official `YURI-1001-ENGLISH.EXE` (2,499,822 bytes, SHA-256 49acccbe..., cncnz.com) becomes **4,813,072 bytes** and then matches the accepted 1.001 **section table exactly** (all four sections' va/vsize/raw offset/raw size) and its `.rdata`, `.data` and `.rsrc` hashes -- but **not** `.text`. Normalising the documented no-CD change at `0x52F949` either way (retail `74 07` kept, or `90 90`) produces `.text` hashes `8b77a8f8...` and `b0314811...`, neither of which is the accepted `9468a34a...`. So the file is a different *compilation* of 1.001, not a patch artefact. The patch requires `HKLM\SOFTWARE\Westwood\Yuri's Revenge` -> `InstallPath` under Wine (written to both the plain and `Wow6432Node` paths; the same shape as `GAME-003`)."
+  consequence: "Until a `gamemd.exe` matching the accepted `.text` is found, the port refuses this build with \"different code in .text\". A second disc image (a MODE1/2352 raw bin) converted to ISO by dropping each sector's 16-byte header came out byte-identical to the first (710,268,928 bytes, SHA-256 4091d777...), so pressings are not interchangeable at random. The two ways forward are finding a matching pressing (wormeyman's working YR setup would settle it in one hash) or relaxing the YR check to the RA2 shape (layout plus `.rdata`/`.data`/`.rsrc`), which is a validation decision rather than a mechanical one."
+  sources:
+    - "port/include/ra2port/game_builds.hpp: kYrSections (four hashes including .text), kYrSteamSections, kYrPatches ({0x0052F949, {0x74,0x07}, {0x90,0x90}}), and the RA2 comparison set with no .text hash"
+    - "Section-by-section SHA-256 computed on the patched gamemd.exe with a script that walks the PE section table"
+    - "The official patch's own strings ('Yuri's Revenge Executable&Ra2md.exe&', 'SOFTWARE\\Westwood\\Yuri's Revenge', 'Missing or Invalid Registry/INI entry')"
+  verification: "Measured on this machine, 2026-12-08: the patched executable's section table compared field by field against kYrSections, then each section hashed; three matched and `.text` did not; the 0x52F949 bytes were read (retail `74 07`) and both substitutions hashed, neither matching. The two disc images were hashed whole and found identical. Not reproduced: a YR run, since the build does not complete (core-log entry 31)."
 
 - record_id: OBJ-001
   kind: OBJ

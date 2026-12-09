@@ -909,3 +909,26 @@ The double-click fix is waiting if the user wants it: `press_button` in `platfor
 - Build: N/A
 - Deployment: N/A
 - User Test: N/A
+
+## 31 COMMIT Unreleased 2026-12-08T18:45:00-07:00
+
+#### Coming From:
+
+Unreleased 389e3a0
+
+#### Purpose:
+
+Get Yuri's Revenge building on Linux: extract the game data, patch it to 1.001, take wormeyman's YR cmake Linux branches, and find out how far the build gets.
+
+#### Outcome:
+
+**Three of five steps done; the build is blocked on a known dialect problem and the game files are the wrong pressing.** Game data: `Downloads/RA2/Yuris Revenge.iso` extracted to `/home/vash/Games/YurisRevenge` (286 MB, 22 files, `gamemd.exe`, `ra2md.mix` 196 MB, `langmd.mix` 81 MB). Game1-Game6 turned out to be volumes of one cabinet archive, extracted together after a first attempt yielded only 19 files. The official 1.001 patch (`YURI-1001-ENGLISH.EXE`, 2,499,822 bytes, SHA-256 49acccbe..., from cncnz.com's download page) applied under Wine in a fresh prefix `/home/vash/.wine-yr`: it wants `HKLM\SOFTWARE\Westwood\Yuri's Revenge` -> `InstallPath` (the same shape as RA2's documented 1.006 case, GAME-003), written to both the plain and `Wow6432Node` paths; `gamemd.exe` went 4,808,976 -> **4,813,072 bytes** and its section table then matched the accepted 1.001 build **exactly** (all four sections' va/vsize/raw/rawsize). **But the build is not accepted:** `.rdata`, `.data` and `.rsrc` hash to the accepted values and `.text` does not, and neither the retail bytes (`74 07`) nor the documented no-CD variant (`90 90`) at `0x52F949` reproduces the accepted `.text` hash when substituted. So this 1.001 is a *different compilation* of the same version, not a patch artefact. A second image the user supplied (`Desktop/Command & Conquer - Red Alert 2 - Yuri's Revenge (USA, Europe).7z`, a MODE1/2352 raw bin) converted to an ISO by dropping each sector's 16-byte header came out at 710,268,928 bytes with SHA-256 `4091d777...` -- **byte-identical to the ISO already extracted**, so it offered nothing new. **Build progress:** wormeyman's two commits were taken (`0081118`, `389e3a0`; one conflict in `yr/sdk/yr_prelude.h`, a pure addition on his side, resolved by taking his block, authorship preserved). Configure then failed on `ra2_windows_coff_sources is not defined` -- his YR cmake calls it unconditionally while this tree's Red Alert 2 cmake calls it only under `if(WIN32)`, which is why RA2 never needed it on Linux. Adding *that one function* to `CMakeLists.txt` (24 lines, no `cmake/linux.cmake`, whose other contents this tree does not want: it force-includes a `linux_char_traits.hpp` that `port/src/storage.cpp` replaces with its own `wchar_traits`) took the configure from failing to **succeeding**: 435 YR units generated, `Configuring done`. **The build then stopped at 580 errors**, all one family: `unknown type name '__extern_always_inline'` from glibc's `<string.h>` -- core-reference **TOOL-004** exactly, where `-fms-compatibility` hides `__GNUC__` so glibc never picks an extern-inline model. The Red Alert 2 units are immune because `platform/linux/dialect_linux.hpp` defines `__GNUC_GNU_INLINE__`; YR's units take `yr/sdk/yr_prelude.h` instead, which never got that define. **A fix was tried and disproved:** adding `__GNUC_GNU_INLINE__` to that prelude changed the error count by **zero** (580 before, 580 after, measured both ways with the change stashed and restored), so it was **reverted rather than committed** -- the prelude is force-included and the generated mingw headers arrive by `-isystem`, so the define presumably lands after glibc's `sys/cdefs.h` has already decided. The likelier route is `-D__GNUC_GNU_INLINE__=1` on `yr_units_objs`' command line. Not attempted: the next error family (`typedef redefinition '_Mbstatet'`, `conflicting types '_rotl64'`) is presumably queued behind this one. A core-syntax audit was performed: `.ai/core.md` is unchanged, this entry follows the canonical template and ordering, and the log holds thirty-one entries against the 100-entry limit.
+
+#### Next Steps:
+
+Two independent blockers. (1) **Build:** put `__GNUC_GNU_INLINE__=1` in `yr_units_objs`' compile definitions (`yr/yr.cmake`, beside the existing `__GNUC__=4 __GNUC_MINOR__=2`) and see whether the 580 errors fall; expect the `_Mbstatet`/`_rotl64` family next. (2) **Game files:** the `.text` check needs a different 1.001 `gamemd.exe` pressing, or a decision to relax the check for YR as it already is for RA2 (whose accepted list carries no `.text` hash at all). wormeyman has a working YR setup and his `gamemd.exe` would settle which build the port wants in one hash -- worth asking him directly.
+
+#### Files Modified:
+
+- CMakeLists.txt
+- .ai/core-reference.md

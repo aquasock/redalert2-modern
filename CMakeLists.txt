@@ -78,6 +78,30 @@ if(WIN32)
   # The x86_64 Windows build (cmake/llvm-mingw-x86_64.cmake): the port's Windows layer (platform/win).
   include(cmake/windows.cmake)
   ra2_windows_port()
+elseif(RA2_NATIVE_YR AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Yuri's Revenge on Linux (yr/yr.cmake's Linux branch) compiles its glue units from copies whose
+  # assembler labels use the COFF spelling, and it asks for that through ra2_windows_coff_sources --
+  # the Windows build's name. Only the function is wanted here: cmake/windows.cmake's port layer
+  # (ra2_windows_port) is Win32's, and Red Alert 2's own cmake never calls it on Linux. Written out
+  # rather than including wormeyman's cmake/linux.cmake, which also force-includes a char-traits
+  # header this tree does not use (storage.cpp carries its own wchar_traits).
+  function(ra2_windows_coff_sources out_var)
+    set(compiled "")
+    foreach(source IN LISTS ARGN)
+      if(NOT source MATCHES "\\.cpp$")
+        list(APPEND compiled "${source}")
+        continue()
+      endif()
+      file(RELATIVE_PATH relative "${CMAKE_CURRENT_SOURCE_DIR}" "${source}")
+      set(copy "${CMAKE_CURRENT_BINARY_DIR}/coff/${relative}")
+      add_custom_command(OUTPUT "${copy}"
+        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/coff_asm_labels.py" "${source}" "${copy}"
+        DEPENDS "${source}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/coff_asm_labels.py"
+        VERBATIM)
+      list(APPEND compiled "${copy}")
+    endforeach()
+    set(${out_var} "${compiled}" PARENT_SCOPE)
+  endfunction()
 endif()
 
 # The SDL host (platform/sdl): window, input, touch, the app's setup and the Enhancements page, in its game mode
