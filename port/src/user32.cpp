@@ -815,10 +815,30 @@ extern "C" int ra2port_top_dialog_control_center(int id, int *x, int *y)
     *y = (rc.top + rc.bottom) / 2;
     return 1;
 }
+// Diagnostic (RA2_NATIVE_PRESENT_LOG=1): why the host is holding its presents, at most once a
+// second. The case that freezes the picture while the game runs on is app_active=0 with menu=1:
+// a focus loss while a dialog is shown holds every present until the focus returns, and the
+// window keeps its last frame.
+static void presents_log(const char *why, bool menu, bool held)
+{
+    const char *on = getenv("RA2_NATIVE_PRESENT_LOG");
+    if (!on || *on != '1') return;
+    static std::chrono::steady_clock::time_point last{};
+    auto now = std::chrono::steady_clock::now();
+    if (now - last < std::chrono::seconds(1)) return;
+    last = now;
+    fprintf(stderr,
+            "present: %s held=%d menu=%d app_active=%d menu_seen_active=%d hold=%d exposure=%d dirty=%d\n",
+            why, held ? 1 : 0, menu ? 1 : 0, app_active ? 1 : 0, menu_seen_active ? 1 : 0, hold_presents ? 1 : 0,
+            exposure_pending ? 1 : 0, dialogs_dirty() ? 1 : 0);
+}
 extern "C" bool ra2port_presents_held(void)
 {
     bool menu = dialog_shown();
-    if (!app_active && menu && menu_seen_active) return true;
+    if (!app_active && menu && menu_seen_active) {
+        presents_log("stuck: inactive with a menu", menu, true);
+        return true;
+    }
     if (!hold_presents) {
         if (app_active && menu) menu_seen_active = true;
         return false;
@@ -829,6 +849,7 @@ extern "C" bool ra2port_presents_held(void)
     if (held > std::chrono::milliseconds(1500)
         || (!exposure_pending && !dialogs_dirty() && (!menu || held > std::chrono::milliseconds(800))))
         hold_presents = false;
+    if (hold_presents) presents_log("holding", menu, true);
     return hold_presents;
 }
 // The game's screen redraw mark 0x008523DC is still set (link/native_menu_redraw.cpp; absent
@@ -942,6 +963,11 @@ LRESULT DispatchMessageA(const MSG *msg)
     if (msg->message == 0x001C && target == main_hwnd) {
         exposure_pending = true;
         exposure_restart = true;
+        // Logged on a change only: the host holds every present from here, and a loss while a
+        // dialog is shown is what leaves the window on its last frame (RA2_NATIVE_PRESENT_LOG).
+        if (app_active != (msg->wParam != 0))
+            fprintf(stderr, "app: %s (WM_ACTIVATEAPP %d) dialogs shown %d\n", msg->wParam != 0 ? "active" : "inactive",
+                    (int)msg->wParam, dialog_shown() ? 1 : 0);
         app_active = msg->wParam != 0;
         hold_presents = true;
         hold_since = std::chrono::steady_clock::now();

@@ -1638,3 +1638,33 @@ None.
 - User Test: N/A
 
 ---
+
+## 56 COMMIT Unreleased 2026-12-09T14:17:48-07:00
+
+#### Coming From:
+
+Unreleased 8259d36
+
+#### Purpose:
+
+Record what the owner's "frozen picture, game still playing" report actually was, with measurement, and correct three claims this session made about it without evidence.
+
+#### Outcome:
+
+The freeze is **the designed inactive-window behaviour, not a hang and not a crash**, and it was measured rather than argued. `port/src/user32.cpp`'s `ra2port_presents_held` returns true unconditionally when the window is inactive and a dialog is shown; the host therefore presents nothing, and the window keeps its last frame, which is what `user32.cpp:734`'s comment says it is for ("as an inactive Windows game keeps its last frame", so the menu does not flash black and buttonless while the game redraws it). Instrumented for the night with an environment-gated log (`RA2_NATIVE_PRESENT_LOG=1`: why presents are held, once a second) and an unconditional line on each `WM_ACTIVATEAPP` change, and watched with `RA2_NATIVE_PRESENT_COUNT=1` plus a 5-second sampler. The measured sequence: presents at 29.3 a second, then `app: inactive (WM_ACTIVATEAPP 0) dialogs shown 1` at 14:13:21, then 175 lines of `present: stuck: inactive with a menu` with presents frozen, then on a click `app: active (WM_ACTIVATEAPP 1)` and presents resumed, then `app: inactive ... dialogs shown 0`, presents again, and the mission's video played. So the owner's own description -- "the display keeps freezing", and later "that worked. it advanced to a menu" -- was accurate throughout, and the "rock solid" run did freeze; it froze at 14:13:21, immediately after the owner turned to the terminal, which is the moment a freeze is least likely to be noticed. Separately, the end-of-mission picture freeze the owner reported first is a **modal dialog loop**: the stack, captured with the preload shim and resolved with `addr2line`, is `PeekMessageA <- Peek_Windows_Message <- Windows_Message_Handler <- UI::Updated <- WWMessageBox::Process <- LoadOptionsClass::Dialog <- Game_Options_Dialog_Proc <- ... <- Windows_Message_Handler <- Game_Options_Dialog <- Ingame_Menu_Dialog <- Main_Game`, with `Windows_Message_Handler` present twice: a message box ran its own loop inside the game's, and `WWMessageBox::Process`'s `while (retval < 0) { if (UI::Updated()) break; }` never calls the host's frame callback, so `host: stats:` stops -- correctly, the game stopped advancing game frames. **Three claims this session made and withdrew**, all recorded because they were wrong in front of the owner: that the game was "hung" (it said so on the strength of `syscw +0` over 4 s, but Xlib writes through `writev`, which that counter does not include); that "the missing `host: layout:` line" was a defect (it is `log_layout`'s de-duplication of an identical line, host.cpp:415); and that the freeze "explains your original report" (it may, but the 13:56 event predates this instrumentation, so there is no `WM_ACTIVATEAPP` record for it and the link is unproven). **Two things recorded as open, neither fixed.** The inactive-with-menu early return has no time bound, where every other hold path expires after 800 to 1500 ms, so the port freezes where Windows would keep drawing an inactive window. And `pause_on_focus_loss = app` (host.cpp:3239) with `app` false on a plain Linux launch means the game keeps running while the picture is frozen and the owner cannot see it, which is the state that cost this session's ending menu. The owner's decision was to log and move on, so neither was changed; the instrumentation was kept because it is environment-gated and no check in `tests/`, `yr/tests/` or `ra2/tests/` matches the lines it writes. After the wording change the build was rebuilt and both engines relinked. The core-syntax audit was performed: `.ai/core.md` was not changed, this entry carries the six canonical sections in order ending with `---`, its number follows entry 55, and it lists no `.ai/` path under Files Modified.
+
+#### Next Steps:
+
+If the inactive freeze ever needs changing, the two candidate fixes are named above: bound the hold, or pause on focus loss for plain launches too. Both want the owner's decision because the first reopens the menu-repaint defect the hold exists to prevent, and the second changes how every Linux player's game behaves. The mouse-thread segfault is still the open defect and now has a confirmed mechanism (entry 57).
+
+#### Files Modified:
+
+- port/src/user32.cpp
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: PASS
+
+---
