@@ -1608,3 +1608,33 @@ The crash needs a different instrument, not another guard: the fault is a `memcp
 - User Test: FAIL
 
 ---
+
+## 55 COMMIT Unreleased 2026-12-09T13:47:05-07:00
+
+#### Coming From:
+
+Unreleased 6939e13
+
+#### Purpose:
+
+Answer the owner's three questions about the Linux launcher -- whether it is Eric's, whether he has one, and how a player picks a game and points it at their game data -- and log what the answers exposed rather than changing it, because the launcher and the packaging are Eric J's lane (L8).
+
+#### Outcome:
+
+`.ai/core-reference.md` gained **`HOST-012`**, `VERIFIED`, with its index line and routing row; the reference was re-audited afterwards and holds 48 records with 48 index lines, 46 routing rows, no dangling or duplicate ids. **What was established.** There is no separate launcher program: `ra2yr-native`, the thin host, *is* the launcher, and its Linux implementation is Eric's -- `memfd_create` plus `dlopen("/proc/self/fd/<n>")`, `/proc/self/exe`, `DT_FINI_ARRAY` for an ended engine's exit handlers, and the XDG settings path -- copied in byte-identical, which was re-confirmed by diffing our copy against `wormeyman/linux-native`'s. A player picks the game with `--game=ra2|yr`, with the main menu's toggle (labelled "Play Yuri's Revenge" or "Play Red Alert 2", which ends the running game through its own Exit Game and starts the other engine on the same window without its movies), or not at all, because the choice is persisted as `game=` and used on the next start. Game data comes from `--data-dir` or `RA2_DATA_DIR`, one folder for both games. **Then the run, which found the documentation wrong.** `docs/PLAYING.md:159` says there is no first-start prompt on Linux and that `--data-dir` must be given every time. The picker exists and works: with `--app` and `RA2_NATIVE_SETUP_ANSWERS` answering the dialog, the app log shows `app: dialog "Choose the folder where Red Alert 2 is installed ..." -> Choose Folder...`, then `app: folder chosen: /home/vash/Games/.yrcombined`, then `app: game folder ... game.exe ...`, and the settings file gained `data_dir=`, so later starts need no `--data-dir`. It is unreachable on a plain launch because `launched_as_app()` is a hardcoded `return false` in `platform/linux/host_linux.cpp:54`, which makes `in_bundle()` false and `app_mode` false unless `--app` is passed. **Three defects were recorded and none were fixed.** The `.desktop` that `packaging/make_release_linux.sh` generates is `Exec=ra2yr-native --data-dir %f`: from a menu with nothing selected, `%f` expands to nothing, `--data-dir` takes no value, and the program prints only `one-game: engine 0: Red Alert 2` and exits 0 -- reproduced exactly, no window and no message; the line also names the binary with no path, so it works only if `ra2yr-native` is on `PATH`. The prompt says settings and saves are kept "in your Library" on Linux, because `kOwnFiles` falls to the `#else` branch of an `#if defined(_WIN32)`. And `kDefaultFolder` is `/Applications` for every non-Windows platform, which does not exist on Linux. **One side effect to own:** the app's log path is not overridable, so the verification runs appended to the owner's real `~/.local/state/RA2Native/logs/ra2-native.log`; the settings file was a throwaway and no other file of the owner's was touched. Two earlier attempts are worth recording because they are traps: a `--run-to` invocation refuses with `--run-to needs --data-dir or RA2_DATA_DIR` before app mode is ever reached, so it cannot be used to test the prompt, and a launch without `--app` exits 0 silently, which looks like a crash-free success rather than a missing prompt. The core-syntax audit was performed: `.ai/core.md` was not changed, this entry carries the six canonical sections in order ending with `---`, its number follows entry 54, and it lists no `.ai/` path under Files Modified.
+
+#### Next Steps:
+
+The three fixes are small and deliberately left undone: `--app` (and an absolute path, or a `Path=` entry) in the generated `Exec` line, and Linux values for `kDefaultFolder` and `kOwnFiles`. They sit in Eric's lane, so they want a note to him rather than a local change, unless the owner decides the desktop entry is ours to fix. `docs/PLAYING.md:159` should also be corrected once the decision is made, since it currently states the opposite of what the binary does. Still open from before: the mouse-thread use-after-free crash (entry 54), `yr-native-original-layouts` missing `${ra2_original_layouts_target}`, the owner's unreadable pre-fix saves, and the release decision entry 45 deferred.
+
+#### Files Modified:
+
+None.
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---
