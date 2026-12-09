@@ -581,7 +581,12 @@ def yr_args(build, unit, triple, cache):
         return ([CXX[triple], '-include', str(YR_SDK / 'yr_win_first.h')] + TRIPLES[triple] + YR_DEFINES + inc + DIALECT +
                 YR_WARNINGS + ['-include', str(PRELUDE), '-include', str(YR_SDK / 'yr_prelude.h'),
                                '-isystem', str(gen / 'mingw'), str(unit)])
-    return ([CXX[triple]] + TRIPLES[triple] + YR_DEFINES + inc + DIALECT + YR_WARNINGS +
+    # The native Linux build's own flags, which the dump needs and did not carry: -stdlib=libc++ (the real
+    # units are compiled with it; without it the dump cannot find <cmath> or <new>, and every linux64 unit failed)
+    # and __GNUC_GNU_INLINE__=1 (glibc's <sys/cdefs.h> picks its extern-inline form from it; yr/yr.cmake sets
+    # both for yr_units_objs, core-reference TOOL-008).
+    linux_flags = ['-stdlib=libc++', '-D__GNUC_GNU_INLINE__=1'] if triple == 'linux64' else []
+    return ([CXX[triple]] + TRIPLES[triple] + linux_flags + YR_DEFINES + inc + DIALECT + YR_WARNINGS +
             ['-include', str(PRELUDE), '-include', str(YR_SDK / 'yr_prelude.h'), '-idirafter', str(gen / 'mingw'), str(unit)])
 
 

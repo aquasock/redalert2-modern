@@ -1487,3 +1487,34 @@ None.
 - User Test: N/A
 
 ---
+
+## 51 COMMIT Unreleased 2026-12-09T12:45:20-07:00
+
+#### Coming From:
+
+Unreleased b77e073
+
+#### Purpose:
+
+Make Yuri's Revenge's saves load on Linux, after the owner found that loading one aborted the game.
+
+#### Outcome:
+
+Two faults in the save-layout pipeline, both of which had silently starved the native build of the maps that convert gamemd.exe's saves, and both fixed. **`tools/original_layouts.py` did not give the native Linux dump the build's own flags:** the dump was compiled without `-stdlib=libc++` and without `__GNUC_GNU_INLINE__=1`, which `yr/yr.cmake` sets for `yr_units_objs`, so all 181 `linux64` dumps died on `fatal error: 'cmath' file not found` / `'new' file not found` and about 45 types had no native layout at all. **`yr/yr.cmake` made the i686 header tree only under `WIN32`:** `gen-yr/mingw-i686` did not exist on Linux, so `tools/original_layouts.py` fell back to the native LP64 headers, where `winnt.h`'s `_rotl64`/`_rotr64` clash with the i686 target's own declaration and 104 units failed to dump. The tree is now generated on every host. Measured across the two: **2458 types and 5749 ops with 285 dump failures before, 3042 types and 24086 ops with 0 problems and 0 unmatched members after**, and the generated layout table grew from 1185 to 1733 entries; `MouseClass`, `BuildingClass`, `InfantryClass`, `UnitClass`, `HouseClass` and `CellClass` are among the types that now have a layout and had none. **What the missing maps did:** a save read an object with no layout to convert it, so nothing registered the objects the file's pointers referred to and `SwizzleManagerClass::Reset` finished with 200 or more unmatched ids, at which point `ra2port_swizzle_done` raises SIGFPE deliberately -- the abort the owner saw, on the main thread in `Load_Game`. With the maps present the same load reports **0 unmatched ids**. **Verified by running it:** a save written by the fixed build loads through the Load Game dialog in the same process and, after closing and reopening the app, in a fresh one; and `yr-native-save` (`yr/tests/yr_save_roundtrip.py`) passes whole, "saved at frame 500, loaded, saved after the load, loaded again; the installed game's ALL01UMD.sav loaded and played". The owner made a save in play, loaded it, restarted the app and loaded it again, and reports it loading correctly. **A consequence the owner must know:** the saves written by the earlier broken build are malformed and cannot be recovered -- where a type had no layout the writer logged `no layout for BuildingClass (2480 bytes): written as is` and put native bytes, native pointer widths included, into a file that claims gamemd.exe's format, so reading one back still aborts (that is why `yr-native-save`'s installed-save step failed before the fixtures were rewritten). **Not fixed, and found while here:** ctest `yr-native-original-layouts` fails on Linux because its command omits `${ra2_original_layouts_target}`, so it dumps with `-arch arm64` and clang rejects that for an `x86_64-pc-linux-gnu` target; the generator itself reports 0 problems when given `--target linux`. The core-syntax audit was performed: `.ai/core.md` was not changed, this entry carries the six canonical sections in order ending with `---`, its number follows entry 50, and it lists no `.ai/` path under Files Modified.
+
+#### Next Steps:
+
+The mouse-thread crash the owner reported first is still open and its fix is unproven: `port/src/ddraw_dsound.cpp` carries a one-guard change that a surface with no pixel buffer refuses a lock as lost rather than answering `DD_OK` with a null base, and the fault address decodes exactly as a null base plus the cursor's pixel offset, but the owner's last session ran with that guard and it never fired, so neither the crash nor the fix was reproduced and it is not in this commit. Also worth doing: the owner's saves from before this fix cannot be read and should be deleted or kept only as evidence, and ctest `yr-native-original-layouts` needs `--target linux` so it checks what the build actually generates.
+
+#### Files Modified:
+
+- tools/original_layouts.py
+- yr/yr.cmake
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: PASS
+
+---

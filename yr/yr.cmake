@@ -60,17 +60,19 @@ execute_process(
 if(ra2_yr_rc)
   message(FATAL_ERROR "yr_sdk.py failed")
 endif()
-if(WIN32)
-  # The original-layout dumps' i686 side (tools/original_layouts.py) reads the headers as the Mac build rewrites them
-  # (the C library's own headers kept): a second tree beside the Windows build's, as ra2/tools/ra2_probe.py makes for
-  # the rebuild (lane P19: without it every YR i686 dump stopped at <sys/types.h> and the Windows game had 7 of 85 maps).
-  execute_process(
-    COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/yr/tools/yr_sdk.py"
-            --mingw "${RA2_NATIVE_YR_MINGW}" --out "${RA2_NATIVE_YR_GEN}/mingw-i686"
-    RESULT_VARIABLE ra2_yr_rc)
-  if(ra2_yr_rc)
-    message(FATAL_ERROR "yr_sdk.py (mingw-i686) failed")
-  endif()
+# The original-layout dumps' i686 side (tools/original_layouts.py) reads the headers as the Mac build rewrites them
+# (the C library's own headers kept): a second tree beside the Windows build's, as ra2/tools/ra2_probe.py makes for
+# the rebuild (lane P19: without it every YR i686 dump stopped at <sys/types.h> and the Windows game had 7 of 85 maps).
+# Made on every host, not only Windows (lane P107): the native Linux build needs the same dumps, and with the tree
+# missing, tools/original_layouts.py fell back to the native (LP64) headers, where winnt.h's _rotl64 clashes with
+# the i686 target's own declaration -- 104 units failed to dump and about 45 types were left with no layout, so
+# gamemd.exe's saves could not be loaded on Linux (the swizzle table could not resolve their pointers).
+execute_process(
+  COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/yr/tools/yr_sdk.py"
+          --mingw "${RA2_NATIVE_YR_MINGW}" --out "${RA2_NATIVE_YR_GEN}/mingw-i686"
+  RESULT_VARIABLE ra2_yr_rc)
+if(ra2_yr_rc)
+  message(FATAL_ERROR "yr_sdk.py (mingw-i686) failed")
 endif()
 execute_process(
   COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/yr/tools/yr_units.py" --out "${RA2_NATIVE_YR_GEN}"
