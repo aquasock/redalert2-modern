@@ -1578,3 +1578,33 @@ None.
 - User Test: N/A
 
 ---
+
+## 54 COMMIT Unreleased 2026-12-09T13:39:10-07:00
+
+#### Coming From:
+
+Unreleased 9030b74
+
+#### Purpose:
+
+Commit the DirectDraw lock-contract fix on its own merits, having established that it does not address the crash it was written for, and record what the automated suite can and cannot say about the owner's crash.
+
+#### Outcome:
+
+`port/src/ddraw_dsound.cpp`'s `Lock` now fails a lock on a surface with no pixel buffer as `DDERR_SURFACELOST` instead of answering `DD_OK`. That is a real contract violation on its own: `describe()` sets `lpSurface` from `pixels.data()`, which is null for an empty buffer, so a lock with a NULL rect returned `DD_OK` with a null base and `DSurface::Lock` handed callers null plus a pixel offset -- a small non-null address no blit would refuse. **It does not fix the owner's crash, and the entry says so rather than implying otherwise.** The evidence against it is decisive and comes from the guard's own log line: `lock on an empty ... surface refused` has fired **zero times** in every run measured -- three played sessions (including one that saved and loaded), the eleven-test gameplay suite below, and `yr-native-window-resize`, which deliberately parks the cursor on window edges. Had the buffer been empty at lock time the refusal would fire constantly, so the faulting surface was almost certainly freed after the lock and before the blit, which a guard in `Lock` cannot catch. The crash therefore **remains open and undiagnosed**. **The suite, run to be sure nothing else moved:** eleven gameplay-weighted YR tests, 9 passed and 2 failed. Passed were `yr-native-skirmish-smoke`, `yr-native-window-resize`, `yr-native-save`, `yr-native-hd-vehicles`, `yr-native-combat`, `yr-native-standins`, `yr-native-standins-triggers`, `yr-native-save-dialog` and `yr-native-movie-list`. The two failures are pre-existing and not from this work: `yr-native-pause-screen` reports `backdrop lit in 89.3% of tiles` against a 90% threshold, the same number entry 17 recorded as pre-existing and the same failure Eric J reports at 87% on his machine; and `yr-native-controls` fails its queue-five and double-click checks in every configuration tried, guarded or not. **An earlier claim of this agent's is withdrawn:** I told the owner the guard perturbed `yr-native-controls`, on the strength of an A/B run. The guard's refusal path never executes, so it cannot change behaviour, and those differences were run-to-run variance -- the right-click check depends on which unit sits under the cursor and the skirmish spawns units in different places each run. After the comment was reworded the build was rebuilt and `yr-native-skirmish-smoke` and `yr-native-save` re-passed. The core-syntax audit was performed: `.ai/core.md` was not changed, this entry carries the six canonical sections in order ending with `---`, its number follows entry 53, and it lists no `.ai/` path under Files Modified.
+
+#### Next Steps:
+
+The crash needs a different instrument, not another guard: the fault is a `memcpy` reading from a small non-null address on the mouse thread in `WWMouseClass::Save_Background`, the surface is most likely freed between the lock and the blit, and what would settle it is catching the free rather than the empty lock -- for example a quit-time or `mprotect`-based watch on the cursor's save buffer (`field_44`), or a build with the surface allocator instrumented. Reproducing it at all is the first obstacle: scripted input cannot, because the mouse thread reads the physical cursor through `GetCursorPos`, so it needs the owner at the keyboard. Still open elsewhere: ctest `yr-native-original-layouts` needs `${ra2_original_layouts_target}` so it checks what the Linux build generates, the owner's pre-fix saves are unreadable and can be deleted, and the release decision entry 45 deferred is unmade.
+
+#### Files Modified:
+
+- port/src/ddraw_dsound.cpp
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: FAIL
+
+---
