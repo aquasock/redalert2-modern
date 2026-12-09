@@ -1668,3 +1668,34 @@ If the inactive freeze ever needs changing, the two candidate fixes are named ab
 - User Test: PASS
 
 ---
+
+## 57 COMMIT Unreleased 2026-12-09T14:29:58-07:00
+
+#### Coming From:
+
+Unreleased 17cbd9e
+
+#### Purpose:
+
+Fix the mouse-thread segfault at the point where a null surface base becomes a pointer, having established the mechanism by arithmetic rather than by guesswork.
+
+#### Outcome:
+
+**The mechanism is confirmed exactly.** `DSurface::Lock` (`vendor/ra2-decomp/src/dsurface.cpp:356`) ends `return(((char*)LockPtr) + point.Y * Stride() + point.X * Bytes_Per_Pixel());`, so a null `LockPtr` comes back as a small non-null address, and the owner's crash faulted reading `0xa3636`. The arithmetic is exact: `174 * 3840 + 539 * 2 = 669238 = 0xa3636`, where 3840 is the stride of a 1920-wide 16bpp surface and 174,539 are the cursor's own y and x. So the fault address is a null base plus the cursor's pixel offset, which is what the register dump said and what the mouse thread was doing. **The blit was never at fault:** `XSurface::Prep_For_Blit` returns false when `source.Lock(...)` gives null, so the game handles a missing buffer correctly; it cannot handle a null dressed up as an address. **The fix is in `yr/fixups.json` as lane P109**, a native text fixup that leaves the vendored tree untouched: `if (LockPtr == NULL) return(NULL);` before `BASECLASS::Lock()`, so both the outer and the already-locked path refuse. It is strictly safe -- a null `LockPtr` could only ever have produced a bogus address -- and the generator's unique-match check passed. **Why the earlier `ddraw` guard never fired is now explained:** the port's `Lock` (`port/src/ddraw_dsound.cpp`, lane P106) is only called when `LockCount == 0`, so a surface that empties while already locked reuses the cached `LockPtr` and never reaches the refusal at all. That is why this session measured zero firings across three played sessions and eleven checks, and it is recorded rather than glossed. **Verified:** the generated unit carries the fixup at `build/linux-one/gen-yr/units/dsurface.cpp:380`, both engines rebuilt, and five checks on the lock and blit paths passed -- `yr-native-skirmish-smoke` (75.38 s), `yr-native-save` (87.99 s), `yr-native-hd-vehicles` (110.79 s, 3x: 16,456 renders, 10,479 pixels shown), `yr-native-combat` (170.40 s) and `yr-native-standins` (120.38 s). `yr-save`'s four stages loaded `YRSAVE1.SAV`, `YRSAVE2.SAV` and the installed `ALL01UMD.sav` with no unmatched swizzle ids. **Not verified, and not claimed:** that this stops the owner's crash. The crash has never been reproduced on demand, because it needs physical cursor motion on the mouse thread, which scripted input cannot produce. The claim is only that the mechanism which produced a small non-null address can no longer produce one. `.ai/core-reference.md` gained `GAME-009` with its index line and routing row, recording the mechanism, both ends of the seam and the reason the `ddraw` guard was unreachable; the reference was re-audited and holds 49 records with 49 index lines, 47 routing rows, no dangling or duplicate ids. The owner's hunch that this is related to the frozen-picture report was also tested: the freeze is the designed inactive-window hold (entry 56), its stack has no blit in it at all, and no shared mechanism was found -- so the two are recorded as separate, and the hunch is not claimed as confirmed. The core-syntax audit was performed: `.ai/core.md` was not changed, this entry carries the six canonical sections in order ending with `---`, its number follows entry 56, and it lists no `.ai/` path under Files Modified.
+
+#### Next Steps:
+
+The crash needs one more night of real mouse work with the fix in place; if it recurs, the capture shim is already armed for it (`/tmp/crashcap/cap.so` with `RA2_CRASH_CAPTURE`) and the registers will say at once whether it is the same null-plus-offset or something new. Should it recur, the next instrument is an ASan build, which catches the free rather than waiting for the blit. Still open elsewhere: the inactive-window freeze has no time bound and `pause_on_focus_loss` is off on a plain Linux launch (both entry 56), `yr-native-original-layouts` omits `${ra2_original_layouts_target}`, and the release decision entry 45 deferred is unmade.
+
+#### Files Modified:
+
+- yr/fixups.json
+- .ai/core-reference.md
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: FAIL
+
+---
