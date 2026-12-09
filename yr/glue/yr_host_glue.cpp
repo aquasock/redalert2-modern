@@ -3,7 +3,7 @@
 // port/src/user32.cpp), for yr-native (lanes Y1, Y2). The YR globals' table is generated
 // (yr/tools/yr_data.py); there are no RA2 self-tests here.
 #include <stdint.h>
-#ifndef __MINGW32__
+#if !defined(__MINGW32__) && !defined(__linux__)
 #include <mach-o/getsect.h>
 #include <dlfcn.h>
 #endif
@@ -41,6 +41,27 @@ void ra2_native_original_records()
     YrInitialiser *volatile first = &yr_init_first;
     YrInitialiser *volatile last = &yr_init_last;
     for (YrInitialiser *p = first + 1; p < last; ++p) {
+        if (*p) {
+            (*p)();
+            ++count;
+        }
+    }
+    fprintf(stderr, "yr-native: %lu static initialisers run after the original data\n", count);
+}
+#elif defined(__linux__)
+// The native Linux build: defer_initializers.py renamed each object's .init_array to ra2_initarr (a
+// name lld makes __start_/__stop_ symbols for), so ld.so no longer calls the pointers and the linker
+// keeps them in link order -- the units' order, as the original _initterm ran them. The same section
+// name Red Alert 2's host glue reads (ra2/glue/rb_host_glue.cpp): defer_elf takes it from its own
+// default, so --section does not reach the ELF path.
+typedef void (*Initialiser)(void);
+extern "C" Initialiser __start_ra2_initarr[], __stop_ra2_initarr[];
+
+void ra2_native_original_records()
+{
+    yr_construct_globals();
+    unsigned long count = 0;
+    for (Initialiser *p = __start_ra2_initarr; p < __stop_ra2_initarr; ++p) {
         if (*p) {
             (*p)();
             ++count;

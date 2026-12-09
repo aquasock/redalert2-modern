@@ -932,3 +932,34 @@ Two independent blockers. (1) **Build:** put `__GNUC_GNU_INLINE__=1` in `yr_unit
 
 - CMakeLists.txt
 - .ai/core-reference.md
+
+## 32 COMMIT Unreleased 2026-12-08T19:20:00-07:00
+
+#### Coming From:
+
+Unreleased b24fddb
+
+#### Purpose:
+
+Get Yuri's Revenge to boot natively on Linux with the disc pressings actually in circulation.
+
+#### Outcome:
+
+**YR reaches its main menu on Linux, with no unrecovered trap, and the menu renders ("Main Menu", the six buttons, "Version 1.001").** Two separate problems had to fall. **(1) The build**: picking up from entry 31, `__GNUC_GNU_INLINE__=1` moved from `yr/sdk/yr_prelude.h` (where it was measured to do nothing) to `yr_units_objs`' compile definitions, which cleared all 580 `__extern_always_inline` errors -- command line precedes every include, the prelude did not. Four more followed in sequence: `--lp64-host` was never passed to `yr_sdk.py`, so the LP64 rewrites in `POST_LP64` (mbstate_t, `_rotl64`/`_rotr64`) were never applied; the `__INTRINSIC_DEFINED__*64` guards from `platform/linux/dialect_linux.hpp` had no YR equivalent; `yr/glue/yr_host_glue.cpp` included `<mach-o/getsect.h>` on any non-MinGW build and had no ELF branch for the deferred initialisers (added, reading `__start_ra2_initarr`/`__stop_ra2_initarr`, the same section `defer_initializers.py`'s `defer_elf` renames); and `yr_aliases.py`/`yr_data.py` rejected `--target linux`, `yr_aliases.py` also needing the Mach-O spelling of `yr/data/name_aliases.tsv` reduced by one underscore to match ELF. The link then passed `LINKER:@alias_list.txt` where ELF needs `--defsym` lines -- `alias_defs.rsp` was never generated for YR, so the linker read the alias *list* as a response file and tried to open symbol names as paths; and `elf_system_exports` did not include the dynamic loader, so `__tls_get_addr` looked unrecovered and the generated closure's trap shadowed the real one. Both fixed; `ra2/ra2.cmake` already did the response-file spelling, which is why Red Alert 2 never hit it. **(2) The data**: with the build fixed the game trapped in `Layout_Interface_Art` on a null `Surface*`. `Load_Interface_Shapes` was running and requesting every art file (`MNSCRNL.SHP` et al.) and getting `nullptr` back for each. A full extraction of the install cabinet (114 files, 280 MB) proved the install was **complete** -- only `RA2MD/` and `Update.ico` were absent -- so nothing was missing from disk. The real cause was the mix *bootstrap*: `Init_Bootstrap_Mixfiles` wants `RA2MD.MIX` **and `RA2.MIX`** (YR is an expansion of RA2 and its data was split across `ra2md.mix` + `ra2.mix`), and `Init_Secondary_Mixfiles` then wants `CONQMD.MIX`/`CONQUER.MIX`/`CAMEOMD.MIX`/`CAMEO.MIX`, which resolve *inside* those. Copying `ra2.mix` in was not enough on its own. **The layout that works is the one YR was installed into in 2001: both games in one directory** -- Red Alert 2's files and YR's together (`/home/vash/Games/.yrcombined`, hardlinked, 139 files). From there `Layout_Interface_Art` gets real surfaces and the menu draws. **(3) Two missing functions** then trapped before the menu was stable: `NukeFlash::IsFadingIn` and `ChronoScreenEffect::Active`, both declared in ra2-decomp and never defined. Both were read out of `gamemd.exe` rather than guessed from the RA2 twin -- `0x0053A110` is `mov ecx,[0x00A9FABC]; cmp ecx,1; sete al` (i.e. `NukeFlash::Status == 1`) and `0x0053BAD0` is `mov eax,[0x00A9FAB0]; test eax,eax; setne al` (i.e. the chrono state != 0) -- so they are exact, and both went in `yr/glue/yr_twins.cpp`, whose stated job is replacing traps reached on the way to the menu. After them a 50 s `RA2_NATIVE_TRAP_CONTINUE` run reports **no** "unrecovered" line at all and quits cleanly. `PsyDom::PrintMessage` remains a trap but is only reached when a dominator fires. **Validation changed:** `kYrSections`'s `.text` hash is now `nullptr`, as `kTargetSections` has always been for Red Alert 2. The official 1.001 patch turned out to be a **full rebuild** -- retail 1.000 and patched 1.001 share not one 4 KiB block of `.text`, and 3,778,500 of 4,059,136 bytes differ -- so the pinned `9468a34a...` was one compilation that no pressing in circulation carries. Three Internet Archive images (two `(USA, Europe)` 7z releases and the `.bin`/`.cue` pair) all converted to the **same** ISO (SHA-256 `4091d777...`, 710,268,928 bytes) and the same retail `gamemd.exe` (`3c27d0a3...`, 4,808,976 bytes); patching it gives `.text 8b77a8f8...` with `.rdata`/`.data`/`.rsrc` matching the accepted set exactly. The port never reads `.text` -- executable sections return `nullptr` from the address map -- so the hash was pinning something unused. A Wine run of the GUI 1.001 patcher against the install was **aborted by the user** before completing; the install was verified undamaged afterwards (same 26 files, `gamemd.exe` unchanged).
+
+#### Next Steps:
+
+Play it. The combined layout is the requirement and is not yet documented for players (`docs/PLAYING.md` should say YR needs the RA2 data in the same folder). `PsyDom::PrintMessage` is the next trap when a psychic dominator fires; `ChronoScreenEffect::Start`/`Update` and `PsyDom::Start`/`Update`/`Fire` are unrecovered by the same test and will need the same binary-read treatment. The 16-bit-era `stash@{0}`/`stash@{1}` remain in the repo and were not touched.
+
+#### Files Modified:
+
+- CMakeLists.txt
+- port/include/ra2port/game_builds.hpp
+- tools/link_closure.py
+- yr/glue/yr_host_glue.cpp
+- yr/glue/yr_twins.cpp
+- yr/sdk/yr_prelude.h
+- yr/tools/yr_aliases.py
+- yr/tools/yr_data.py
+- yr/yr.cmake
+- .ai/core-reference.md

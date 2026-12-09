@@ -45,6 +45,13 @@ if(WIN32 AND CMAKE_HOST_APPLE)
 elseif(WIN32)
   # A Windows host (lane P42): no macOS SDK, so the tracked list of the headers it would have left out.
   set(ra2_yr_sdk_args --host-headers "${CMAKE_CURRENT_SOURCE_DIR}/yr/data/host_c_headers.txt")
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # The native x86_64 Linux build: the LP64 rewrites (yr_sdk.py's POST_LP64). clang declares its own MSVC
+  # intrinsics on an x86_64 target and they take a 64-bit `long`, where the mingw headers take __int64, and
+  # glibc's <wchar.h> declares mbstate_t as the Mac SDK's does. --host-headers is deliberately not passed:
+  # it also sets KEEP_ALL_LONG, and the units' `long` must stay 32 bits for the Win32 structures (-isystem
+  # puts the rewritten headers ahead of glibc's, the C library's own staying the host's).
+  set(ra2_yr_sdk_args --lp64-host)
 endif()
 execute_process(
   COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/yr/tools/yr_sdk.py"
@@ -113,6 +120,17 @@ target_compile_options(yr_units_objs PRIVATE ${ra2_yr_dialect_options}
   # gives the repeats, so it goes in __DATA, where ld64 keeps the first.
   -fno-zero-initialized-in-bss)
 target_compile_definitions(yr_units_objs PRIVATE WIN32 _WIN32 __GNUC__=4 __GNUC_MINOR__=2 RA2_NATIVE_YR=1)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # glibc's <sys/cdefs.h> picks its extern-inline form from __GNUC_STDC_INLINE__ or __GNUC_GNU_INLINE__; with
+  # neither defined it never defines __extern_always_inline and its <string.h>/<stdlib.h> overloads do not
+  # parse (580 errors: core-reference TOOL-008). -fms-compatibility hides the __GNUC__ clang would define,
+  # and the mingw headers are given __GNUC__=4 above instead, so no form is chosen. platform/linux/
+  # dialect_linux.hpp settles this for the Red Alert 2 units; this is the YR units' equivalent. It must be a
+  # command-line define, not one in yr/sdk/yr_prelude.h: the prelude is force-included with -include while
+  # the generated mingw headers arrive by -isystem, so a define there lands after cdefs.h has decided
+  # (measured: 580 errors either way).
+  target_compile_definitions(yr_units_objs PRIVATE __GNUC_GNU_INLINE__=1)
+endif()
 if(WIN32)
   target_compile_options(yr_units_objs BEFORE PRIVATE "SHELL:-include ${CMAKE_CURRENT_SOURCE_DIR}/yr/sdk/yr_win_first.h")
 endif()
@@ -140,7 +158,10 @@ elseif(ra2_yr_linux)
   # compiler's driver, --cxx) and the SDL3 given in --system-libs (the system's libSDL3.so unless CMakeLists.txt names
   # another).
   set(ra2_yr_obj_args --target linux "--nm=${CMAKE_NM}")
-  set(ra2_yr_sys_args --target linux "--nm=${CMAKE_NM}" "--cxx=${CMAKE_CXX_COMPILER}")
+  # --cxx is not here: link_closure.py and yr_data.py take --target/--nm/--sysroot only, and the layouts
+  # tool is given the compiler through ra2_original_layouts_target (CMakeLists.txt). elf_system_exports
+  # reads the system libraries from ldconfig, not from the driver.
+  set(ra2_yr_sys_args --target linux "--nm=${CMAKE_NM}")
   if(NOT RA2_NATIVE_CLOSURE_SYSTEM_LIBS)
     set(RA2_NATIVE_CLOSURE_SYSTEM_LIBS "$<TARGET_FILE:SDL3::SDL3>")
   endif()
@@ -189,11 +210,14 @@ file(GENERATE OUTPUT "${RA2_NATIVE_YR_GEN}/closure_inputs.txt"
      CONTENT "$<JOIN:$<TARGET_OBJECTS:yr_units_objs>;$<TARGET_OBJECTS:yr_data_obj>;$<TARGET_FILE:ra2_port>,\n>\n")
 add_custom_command(
   OUTPUT "${RA2_NATIVE_YR_GEN}/link_closure.c" "${RA2_NATIVE_YR_GEN}/link_closure.json" "${RA2_NATIVE_YR_GEN}/alias_list.txt"
+         "${RA2_NATIVE_YR_GEN}/alias_defs.rsp"
   COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/link_closure.py"
           --inputs "${RA2_NATIVE_YR_GEN}/closure_inputs.txt" --host $<TARGET_OBJECTS:yr_host_objs>
           --out "${RA2_NATIVE_YR_GEN}/link_closure.c" --system-libs ${RA2_NATIVE_CLOSURE_SYSTEM_LIBS}
           ${ra2_yr_sys_args} --data-from 0x7E1000
           --aliases "${RA2_NATIVE_YR_GEN}/aliases.tsv" --alias-list "${RA2_NATIVE_YR_GEN}/alias_list.txt"
+          # ELF: the same aliases as --defsym lines in a response file (ld has no -alias_list).
+          --alias-defs "${RA2_NATIVE_YR_GEN}/alias_defs.rsp"
   DEPENDS yr_units_objs yr_data_obj ra2_port yr_host_objs "${CMAKE_CURRENT_SOURCE_DIR}/tools/link_closure.py"
           $<TARGET_FILE:ra2_port> $<TARGET_OBJECTS:yr_host_objs> $<TARGET_OBJECTS:yr_units_objs> $<TARGET_OBJECTS:yr_data_obj>
   COMMAND_EXPAND_LISTS VERBATIM)
@@ -265,9 +289,14 @@ if(ra2_yr_linux)
   # --defsym lines in <alias_list> (link_closure.py --target linux) read as a response file. <target> is yr-native or
   # an engine (yr/combined.cmake: Red Alert 2's with the rebuild's list). zlib: the host's mod import
   # (platform/sdl/mod_import.cpp).
+  # The response file is alias_defs.rsp (--defsym lines), not alias_list.txt (space-separated pairs): ELF has
+  # no -alias_list, and -Wl,@ is the spelling that works -- the driver expands a bare @file itself, which
+  # leaves the options after it attached to the wrong words (ra2/ra2.cmake says the same).
   function(ra2_yr_linux_link target alias_list)
-    target_link_options(${target} PRIVATE -fuse-ld=lld "LINKER:--allow-multiple-definition" "LINKER:@${alias_list}")
-    set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS "${alias_list}")
+    get_filename_component(_yr_alias_dir "${alias_list}" DIRECTORY)
+    set(_yr_defs "${_yr_alias_dir}/alias_defs.rsp")
+    target_link_options(${target} PRIVATE -fuse-ld=lld "LINKER:--allow-multiple-definition" "-Wl,@${_yr_defs}")
+    set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS "${_yr_defs}")
     target_link_libraries(${target} PRIVATE z ${CMAKE_DL_LIBS})
   endfunction()
   ra2_yr_linux_link(yr-native "${RA2_NATIVE_YR_GEN}/alias_list.txt")

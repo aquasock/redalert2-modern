@@ -171,17 +171,25 @@ def main():
     ap.add_argument('--system-libs', nargs='*', default=[])
     ap.add_argument('--frameworks', nargs='*', default=[])
     ap.add_argument('--sdk', default='', help="the SDK whose system libraries count (the iOS build's; lane Y7)")
-    ap.add_argument('--target', choices=('apple', 'windows'), default='apple', help='object format (lane Y13: x86_64 Windows)')
+    ap.add_argument('--target', choices=('apple', 'windows', 'linux'), default='apple',
+                    help='object format (lane Y13: x86_64 Windows; lane L8: ELF)')
     ap.add_argument('--nm', default='nm', help="nm for the objects (Windows: the toolchain's llvm-nm)")
     ap.add_argument('--sysroot', default='', help='Windows: the mingw-w64 sysroot')
     a = ap.parse_args()
     if a.target == 'windows':
         link_closure.NM, link_closure.PREFIX = a.nm, '_'
+    elif a.target == 'linux':
+        # ELF: no leading underscore (PREFIX stays ''), and mangled names carry the one the Mac's objects
+        # do not have to (link_closure.MANGLED is '__Z' for Mach-O, '_Z' here).
+        link_closure.NM, link_closure.MANGLED = a.nm, '_Z'
 
     paths = [l.strip() for l in a.inputs.read_text().splitlines() if l.strip()] + [str(p) for p in a.host]
     paths = [p for p in paths if not p.endswith(a.out.with_suffix('.cpp.o').name)]
     if a.target == 'windows':
         system = link_closure.windows_system_exports(a.sysroot, a.system_libs)
+    elif a.target == 'linux':
+        # glibc, libc++, the compiler's runtime, SDL3 and zlib, read from their dynamic symbol tables.
+        system = link_closure.elf_system_exports([l for l in a.system_libs if l])
     else:
         system = link_closure.system_exports(a.sdk, frameworks=a.frameworks, libs=a.system_libs)
     link_closure.DATA_FROM = RDATA[0]

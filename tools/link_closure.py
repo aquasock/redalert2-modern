@@ -64,8 +64,13 @@ def elf_system_exports(libs=()):
     names = set()
     paths = list(libs)
     out = subprocess.run(['ldconfig', '-p'], capture_output=True, text=True).stdout
+    # The dynamic loader is in the list for __tls_get_addr: a general-dynamic TLS model call goes through
+    # it (the units reach it through libc++/the port's thread-locals), and ld.so is the only library that
+    # exports it -- libc.so.6 does not. Without it the symbol looks unrecovered and the generated closure
+    # defines a trap that shadows the real one, which aborts at the first TLS access.
     wanted = ('libc.so.6', 'libm.so.6', 'libc++.so.1', 'libc++abi.so.1', 'libunwind.so.1', 'libgcc_s.so.1',
-              'libz.so.1', 'libdl.so.2', 'libpthread.so.0', 'librt.so.1', 'libgcc_s.so')
+              'libz.so.1', 'libdl.so.2', 'libpthread.so.0', 'librt.so.1', 'libgcc_s.so',
+              'ld-linux-x86-64.so.2', 'ld-linux-aarch64.so.1')
     for line in out.splitlines():
         # ldconfig -p lines: "<soname> (<arch>) => <path>", or "<soname> => <path>".
         parts = line.split()

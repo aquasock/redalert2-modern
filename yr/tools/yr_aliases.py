@@ -101,13 +101,15 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--inputs', type=Path, required=True)
     ap.add_argument('--out', type=Path, required=True)
-    ap.add_argument('--target', choices=('apple', 'windows'), default='apple')
+    ap.add_argument('--target', choices=('apple', 'windows', 'linux'), default='apple')
     ap.add_argument('--nm', default='nm', help="nm for the objects (Windows: the toolchain's llvm-nm)")
     a = ap.parse_args()
     global NM, PREFIX
     NM = a.nm
     if a.target == 'windows':
         PREFIX = '_'
+    # Linux (ELF) names carry no leading underscore, as the Mac's objects do: PREFIX stays ''. The
+    # platform is only named so the build can say which it is (--nm the host's nm).
     paths = [l.strip() for l in a.inputs.read_text().splitlines() if l.strip()]
     defined, undefined = nm(paths)
     dem_undefined = demangle(sorted(undefined))
@@ -176,9 +178,16 @@ def main():
         if len(candidates) == 1 and candidates[0][0] != sym:
             rows.append((sym, candidates[0][0]))
             by_csv.append('# 0x%08X %s -> %s' % (address, dem, candidates[0][1]))
+    # The table is written in the Mach-O spelling, one leading underscore on every name (a mangled
+    # name is __Z...), because that is how link_closure.py reads COFF too. ELF objects carry none:
+    # nm gives _Z9Init_Gamev, so the table's __Z9Init_Gamev has to lose one underscore to match
+    # (PREFIX is '' for the native Linux build, '_' for Windows).
+    def obj_spelling(sym):
+        return sym[1:] if not PREFIX and sym.startswith('_') else sym
     for line in NAME_ALIASES.read_text().splitlines():
         if line and not line.startswith(('#', 'alias\t')):
             alias, target = line.split('\t')[:2]
+            alias, target = obj_spelling(alias), obj_spelling(target)
             if alias in undefined and target in defined:
                 rows.append((alias, target))
     a.out.write_text('# yr_aliases.py: YR address names bound to the definition at that address\n'

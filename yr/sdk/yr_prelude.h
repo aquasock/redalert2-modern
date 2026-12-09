@@ -58,6 +58,28 @@ typedef long long off64_t;
 // allocation as mingw's for its small sizes (lane L1).
 #define _malloca(size) __builtin_alloca(size)
 #define _freea(p) ((void)(p))
+// winnt.h's x86 blocks (psdk_inc/intrin-impl.h) declare the 64-bit MSVC intrinsics with __int64 (long long)
+// and bittest them, while clang's own builtins -- present because -fms-extensions is on -- take a 64-bit
+// `long` on LP64. The types differ and the two declarations clash. The game never names any of them (nothing
+// a VC6 target could emit uses a 64-bit interlocked) and on the Mac the same blocks are compiled out by
+// arch; the __INTRINSIC_DEFINED_* guards leave them out here too. platform/linux/dialect_linux.hpp carries
+// the same list for the Red Alert 2 units.
+#define __INTRINSIC_DEFINED__InterlockedAnd64
+#define __INTRINSIC_DEFINED__InterlockedCompareExchange64
+#define __INTRINSIC_DEFINED__InterlockedDecrement64
+#define __INTRINSIC_DEFINED__InterlockedExchange64
+#define __INTRINSIC_DEFINED__InterlockedExchangeAdd64
+#define __INTRINSIC_DEFINED__InterlockedIncrement64
+#define __INTRINSIC_DEFINED__InterlockedOr64
+#define __INTRINSIC_DEFINED__InterlockedXor64
+#define __INTRINSIC_DEFINED__bittest64
+#define __INTRINSIC_DEFINED__bittestandcomplement64
+#define __INTRINSIC_DEFINED__bittestandreset64
+#define __INTRINSIC_DEFINED__bittestandset64
+#define __INTRINSIC_DEFINED__interlockedbittestandreset64
+#define __INTRINSIC_DEFINED__interlockedbittestandset64
+#define __INTRINSIC_DEFINED__rotl64
+#define __INTRINSIC_DEFINED__rotr64
 #endif
 #ifndef __MINGW32__
 typedef int _off_t;   // (Windows: the toolchain's own, a 32-bit long)
