@@ -110,6 +110,7 @@ Topic IDs are the `record_id` prefix. An entry reserves a name; it does not clai
 | Why does changing video settings corrupt the picture until it crashes? | HOST | HOST-007 |
 | Why did the game crash after changing video settings? | HOST | HOST-008 |
 | Why are the menus wrong with Trackpad and wheel zoom on? | HOST | HOST-009 |
+| Why does double-clicking a save in the Load dialog do nothing? | WIN32 | WIN32-002 |
 | Why can `basic_string<unsigned short>` not be instantiated? | TOOL | TOOL-003 |
 | Why does a renamed `.init_array` no longer run at load? | OBJ | OBJ-002 |
 | Why do `__start_`/`__stop_` symbols not resolve for a section? | OBJ | OBJ-001 |
@@ -136,6 +137,7 @@ DATA-002: "a save is an OLE compound file (d0cf11e0a1b11ae1), the original's for
 VIDEO-001: "Bink 1: the port's decoder needs fixed tables read from the installed BINKW32.DLL (bink_video.cpp); without it frames decode black and the movie still paces correctly"
 VIDEO-002: "Play_Movie stretches only on the .vqa branch; every RA2 movie is .bik through BinkHandle, which has no StretchRect, so Options.StretchMovies is a no-op on every platform and enlarging a movie must be an enhancement, done at composite time (not inside bink_video_copy_565, which corrupts the next screen)"
 WIN32-001: "WM_MOUSEMOVE must carry MK_LBUTTON (0x0001) while the button is held: OwnerDraw::Trackbar_Proc falls through from its move case into its LBUTTONUP case when bit 0 is clear, clearing dragging and releasing capture, so a host posting wParam 0 breaks drags but not clicks; the proc sends WM_HSCROLL with SB_THUMBTRACK (5), which is all the Options dialog acts on"
+WIN32-002: "the port never posts WM_LBUTTONDBLCLK (0x0203): press_button sends 0x0201 on every press, so LBN_DBLCLK is never raised; the game loads a save on a list double click (loaddlg.cpp sets State 0x40F, treated like OK) and the lobby and mission lists behave the same, so those need a select-then-press instead; the map is unaffected because keyboard.cpp fakes a real double click into two clicks anyway"
 HOST-001: "BinkHandle::Draw_Frame calls BinkPause when !GameInFocus, so a headless or unfocused window stalls the startup movie forever; every test sets RA2_NATIVE_IGNORE_FOCUS=1"
 HOST-002: "settings live at support_dir()/settings (or RA2_NATIVE_SETTINGS), one enh_<row>=value line per Enhancements row plus fullscreen; app_settings.load / ra2_enhancements_store / atexit(save_app_settings) sat inside if(app_mode), and launched_as_app() is false on Linux, so nothing was stored or saved; fullscreen records the live window state at exit, not the toggle"
 HOST-003: "the game draws its own cursor: each pointer movement redraws it and unlocks the primary, which asks the host for another present, and present_deferred runs on every event pump; with vsync each present waits a vblank, so presents outrun the display and take the frame's slot from the game -- measured 60 presents/s at 14.7 game frames/s while the mouse moved, 60.7 frames with it still; present_now now presents at most once a display refresh, keeping the request pending rather than dropping it"
@@ -402,6 +404,21 @@ Records are grouped in the order of the topic catalog, and numbered within each 
     - "ra2/glue/zoom_native.inc: RB_Render_Size (the 168/32 render scaling)"
     - "Measured with a temporary RA2_NATIVE_LAYOUT_LOG print and by pixel bounds on RA2_NATIVE_WINDOW_DUMP output"
   verification: "Measured on this machine at 1280x720 in a 1280x720 window: the print gave `pic 2392x1408 nominal 1280x720 usable 1280x720 scale 1.0000 r 2`; with the picture rect built from pic_w the dump's content spanned x 0..1039 of 1280; built from nominal_w the dialog measured 427x307; with the enhancement off the log reads `layout: menu 1280x720 at the scale of 1280x720: picture 0,0 1280x720 in 1280x720` and the menu is correct. The identical-to-upstream comparison was made with git show origin/main against the working file. Three failed attempts at this are recorded in core-log entry 29 so they are not repeated (core-log entry 29)."
+
+- record_id: WIN32-002
+  kind: WIN32
+  topic_id: WIN32
+  title: "The port never posts WM_LBUTTONDBLCLK, so LBN_DBLCLK-driven actions (loading a save by double click) do not work"
+  status: VERIFIED
+  verified_date: 2026-12-08
+  statement: "`press_button` (platform/sdl/host.cpp) posts `0x0201` (WM_LBUTTONDOWN) on every press; `0x0203` (WM_LBUTTONDBLCLK) appears nowhere in that file. The receiving side is implemented -- `listbox_proc` and the other controls handle `0x0203` and raise `LBN_DBLCLK` from it -- but nothing ever sends the message. The game uses it where a list's double click confirms: `loaddlg.cpp` sets `State = 0x40F` on `LBN_DBLCLK` over the saved-games list, and the dialog's OK path treats `0x40F` the same as `STATE_OK` (`if (State == STATE_OK || State == 0x40F)`), so a double click loads the selected save; `serialed.cpp`, `netdlg2.cpp` and `wonline.cpp` have the same `LBN_DBLCLK` handling for their lists. The map is **not** affected: `WWKeyboardClass::Message_Handler` turns a real `WM_LBUTTONDBLCLK` into a press and a release (`Put_Mouse_Message(VK_LBUTTON, ...)` twice), so a map click behaves identically whether the host sends one double click or two single ones. Deploying on the second click is the original game's own behaviour, not this port's: `techno.cpp` returns `ACTION_SELF` when the clicked object is the only current selection and is the player's, `display.cpp` sets the deploy cursor for it, and `foot.cpp` executes `MISSION_UNLOAD`."
+  consequence: "Not fixed (user's direction, 2026-12-08): double-clicking a save in the Load dialog does nothing; the player selects the row and presses Load. The fix, described but not made: track the previous press's time and point in `press_button` and post `0x0203` instead of a second `0x0201` when the presses fall within `GetDoubleClickTime()` and within a few pixels. Select-by-type is **not** a double click and is unaffected: it is the `TypeSelect` command bound to `T` (`Keyboard.ini`: `TypeSelect=84`), held while clicking."
+  sources:
+    - "platform/sdl/host.cpp: press_button (posts 0x0201 only)"
+    - "port/src/user32.cpp: listbox_proc's 0x0203 case and notify_parent(hwnd, 2) (LBN_DBLCLK)"
+    - "vendor/ra2-rebuild/src/loaddlg.cpp: the LBN_DBLCLK case setting State 0x40F, and the `State == STATE_OK || State == 0x40F` confirm"
+    - "vendor/ra2-rebuild/src/keyboard.cpp: WM_LBUTTONDBLCLK faked into two clicks; vendor/ra2-rebuild/src/techno.cpp, display.cpp, foot.cpp: ACTION_SELF, the deploy cursor and MISSION_UNLOAD"
+  verification: "Read from the source on 2026-12-08: `grep -c 0x0203 platform/sdl/host.cpp` returns 0, and the receiving and confirming code paths were read in full. Not reproduced in a run (the Load dialog was not driven with a scripted double click). The related claims were confirmed in the same pass: `Keyboard.ini` has `TypeSelect=84` in both the game folder and the test data, and the ACTION_SELF -> deploy chain was followed through three units (core-log entry 30)."
 
 - record_id: OBJ-001
   kind: OBJ

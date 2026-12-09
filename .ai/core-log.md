@@ -880,3 +880,32 @@ Whoever takes this needs the render-scale layout, not the window sizing. The log
 
 - .ai/core-log.md
 - .ai/core-reference.md
+
+## 30 COMMIT Unreleased 2026-12-08T17:40:00-07:00
+
+#### Coming From:
+
+Unreleased 7ade1b8
+
+#### Purpose:
+
+Log a real gap found while answering a user's question about double-clicking a GI (user: "just log it", not fix it).
+
+#### Outcome:
+
+**The port never sends a double click, so the Load dialog's "double-click a save to load it" cannot work.** `press_button` (platform/sdl/host.cpp) posts `0x0201` (WM_LBUTTONDOWN) on every press and `0x0203` (WM_LBUTTONDBLCLK) appears nowhere in that file -- 0 occurrences. The receive side exists: `listbox_proc` and the other controls already handle `0x0203`, and `LBN_DBLCLK` is delivered from it. The game uses it in two places that matter: `loaddlg.cpp` (a double click on the saved-games list sets `State = 0x40F`, which the dialog then treats like its OK button and loads the selected save) and the lobby and mission lists, which behave the same way. With no `0x0203`, double-clicking a save does nothing and the player must select the row and press Load. **Not fixed, at the user's direction.** The fix is small and was described to him: track the previous press's time and point in `press_button`, and post `0x0203` instead of a second `0x0201` when the two land within the system double-click time (`GetDoubleClickTime`, or SDL's equivalent) and within a few pixels. Recorded honestly: the map's own behaviour does **not** depend on this, which is why the gap went unnoticed. The game fakes a real double click into two clicks itself (`keyboard.cpp`: `WM_LBUTTONDBLCLK` puts a press and a release), so a map click behaves the same whether the host sends `0x0203` or two `0x0201`s. Related findings from the same conversation, worth having written down because the user asked whether his memory was right: **deploy-on-second-click is the original game's**, not a port bug -- `techno.cpp` returns `ACTION_SELF` when the clicked object is the only current selection and is the player's, `display.cpp` turns that into the deploy cursor, and `foot.cpp` executes `MISSION_UNLOAD`; and **select-all-of-type is the `TypeSelect` key, T** (`Keyboard.ini` has `TypeSelect=84`, 84 being 'T'), held then clicked, not a double click. A core-syntax audit was performed: `.ai/core.md` is unchanged, this entry follows the canonical template and ordering, and the log holds thirty entries against the 100-entry limit.
+
+#### Next Steps:
+
+The double-click fix is waiting if the user wants it: `press_button` in `platform/sdl/host.cpp`, plus a check that the Load and lobby lists behave once it is sent.
+
+#### Files Modified:
+
+- .ai/core-log.md
+- .ai/core-reference.md
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
