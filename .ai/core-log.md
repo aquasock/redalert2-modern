@@ -1731,3 +1731,67 @@ Act on Eric J's PR #4 comment of 2026-12-09T21:20Z, which reported that two of `
 - User Test: N/A
 
 ---
+
+## 59 COMMIT Unreleased 2026-12-09T15:13:40-07:00
+
+#### Coming From:
+
+Unreleased 33d890d
+
+#### Purpose:
+
+Take the third of `HOST-012`'s Linux defects -- `launched_as_app()` -- after auditing the checks that the change could disturb, and with the owner's decision on the behaviour change it carries.
+
+#### Outcome:
+
+`platform/linux/host_linux.cpp`'s `launched_as_app()` is now Eric J's test, `!isatty(0) && getenv("RA2_NATIVE_FROM_TERMINAL") == nullptr`, replacing a hardcoded `false`, so a desktop launch (a .desktop entry, a menu, a file manager: no terminal on standard input) enters app mode and gets the first-run folder prompt without `--app`. **The behaviour change was named before it was taken and the owner decided on it:** app mode also sets `pause_on_focus_loss = app` (host.cpp:3239), so every Linux desktop launch now pauses when the window loses focus, where before the game ran on unseen behind a frozen picture -- the state entry 56 recorded. **Verified in all three modes rather than argued:** a pipe with no tty gave app mode (`app: logging to ...` present), a pipe with `RA2_NATIVE_FROM_TERMINAL=1` gave the terminal path (no `app:` line, `one-game: engine 0: Red Alert 2`), and a real tty allocated with `script -qec` gave the terminal path. The `RA2_NATIVE_FROM_TERMINAL` escape and its reason were written into the source comment, because a launch whose input is a pipe but which wants the terminal path otherwise has no way to say so. **The audit was the point of doing this slowly.** Standard input under ctest was measured, not assumed: a probe test reported `isatty(0) = False` and `fd0 -> pipe:[...]`, so the change would flip every check into app mode unless something exempted it. Of 75 harnesses, 7 pass no exempting flag; all 7 are harmless -- `ra2_frame_clock`, `yr_planning_click`, `ra2_planning_click` and `ra2_walls` drive the game through `ra2_step.py`, which starts it with `--run-to=never` (exempt at `main.cpp:402`), and `commander_place`, `commander_select` and `mapinfo_tables` launch a fake step server or nothing at all. Every harness that starts the real game passes `--run-to`, `--skirmish`, `--smoke-test` or `--app`. **A gap in the shared test environment was found and is recorded rather than papered over:** `tests/game_process.py` exports `TEST_ENV` to every launch, but 64 harnesses build their environment themselves (`env = dict(os.environ)`), so `TEST_ENV` is not the dependable mechanism the audit needed -- the flags above are, and they were checked per file. **Regression checks:** `yr-native-skirmish-smoke` (75.42 s), `yr-native-original-layouts` (41.44 s) and `yr-native-save` (87.98 s) pass. The RA2 step-server checks skip, as they did before this change, because no RA2 data dir is configured in this build. **`-DRB_DATA_DIR=/home/vash/Games/.yrcombined` was set in `build/linux-one`'s CMake cache to try those checks, and has been reverted to empty** at the owner's request; it is a build-directory setting and never a repository one. **That attempt also put a stray game window on the owner's screen:** `ra2_walls` hung at `t25352` with `click msg 0201 at 831,640: outside the menu, dropped` against the `build/linux-one/test-data` fixture, would not complete, and was killed; `ra2_walls` is not meaningful on this machine and was not run again. The core-syntax audit was performed: `.ai/core.md` was not changed, this entry carries the six canonical sections in order ending with `---`, its number follows entry 58, and it lists no `.ai/` path under Files Modified.
+
+#### Next Steps:
+
+`HOST-012`'s three defects are now all closed on this tree, so what remains there is the `.desktop` in `packaging/make_release_linux.sh` (`--app` or no arguments, plus an absolute path or a `Path=`), which belongs with the tarball work Eric asked to keep out of PR #4. Still open: `yr-native-member-aliases` fails pre-existing (entry 58), the mouse-thread crash needs a played session with entry 57's fix in place, and the release decision entry 45 deferred is unmade.
+
+#### Files Modified:
+
+- platform/linux/host_linux.cpp
+- .ai/core-reference.md
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+**Later the same day this change was reverted (`84fe0d4`)**: turning on `pause_on_focus_loss` for desktop launches added a second focus pause on top of the game's own `GameInFocus` handling, and the paused game never repainted, so the owner was left with an invisible menu that nothing could dismiss -- strictly worse than the problem it addressed. The audit findings above stand and are worth keeping: standard input under ctest is a pipe, seven harnesses pass no exempting flag (all harmless), and `TEST_ENV` does not reach the 64 harnesses that build their own environment.
+
+---
+
+## 60 COMMIT Unreleased 2026-12-09T16:26:00-07:00
+
+#### Coming From:
+
+Unreleased 84fe0d4
+
+#### Purpose:
+
+Fix the real cause of the owner's still picture -- `Restore_Surface` refusing every lock while the window is unfocused -- after an evening spent on three wrong explanations, and revert the commit that made it worse.
+
+#### Outcome:
+
+**One gate, three symptoms.** `Restore_Surface` (`vendor/ra2-decomp/src/dsurface.cpp:290`) starts `if (!WindowedMode && !GameInFocus) return(false);`, and `DSurface::Lock` starts `if (!Restore_Surface(this)) return(NULL);`. So in fullscreen, losing focus makes **every** lock return null, `Prep_For_Blit` gives up on a null buffer, and every blit is skipped -- while the simulation runs on, since audio, timers, input and the ESC menu need no lock. That is the owner's report exactly ("the game visuals just stop updating to the user"), and it is why the menu was audible but invisible, why a Bink movie stopped in `Draw_Frame`, and why the isometric terrain stopped first. The owner said all evening that it was one bug and that they had not changed focus; both were right, and this session spent hours contradicting them with a hang theory, a presentation-hold theory and a focus-pause regression, each wrong. **The fix is lane P110 in `yr/fixups.json`**: the gate is dropped. The original could afford it because losing focus also stopped the simulation; this port keeps it running, so the gate only ever hid a live game. The host presents regardless of focus (`present_now` checks `in_background`, not focus), so the surface is never lost and there is nothing to protect. **The owner confirmed it works**: played YR with the gate removed, alt-tabbed away and back, and the picture kept updating where every earlier build froze. **`8d19328` was reverted** (`84fe0d4`): it had turned on `pause_on_focus_loss` for the owner's launches, adding a second focus pause on top of the game's own `GameInFocus` handling, and the paused game never repainted, leaving an invisible menu that nothing could dismiss. The commit was well-intentioned -- it made the folder prompt reachable from a desktop launch -- and it is now out of the way. `launched_as_app()` is back to returning false. `.ai/core-reference.md` gained `GAME-010` with its index line and routing row; the reference was re-audited and holds 50 records with 50 index lines, 48 routing rows and no dangling or duplicate ids. **Two new defects were reported by the owner and are recorded, not fixed, because they are separate from this one.** First, clicking the minimap does not recentre the view in YR, though the same click works in Red Alert 2. Second, YR shows the plain desktop cursor instead of the game's own, which Red Alert 2 draws. Working the second from the code gives a firm deduction: `WWMouseClass::Capture_Mouse` calls `::ShowCursor(FALSE)` and sets the captured flag, and `Draw_Mouse` requires `Is_Captured()` -- so a locked-on-screen desktop cursor means **`Capture_Mouse` never ran in YR**, not that the drawing broke. Its callers are mostly guarded on the global mouse pointer (`DAT_00887640`), so the next thing to check is whether that global is bound to the YR object YR's `WinMain` creates (`yr/glue/wwmous_native.inc`). The core-syntax audit was performed: `.ai/core.md` was not changed, this entry carries the six canonical sections in order ending with `---`, its number follows entry 59, and it lists no `.ai/` path under Files Modified.
+
+#### Next Steps:
+
+`GameInFocus` gates more than `Restore_Surface` -- `ownrdraw.cpp`, `mainloop.cpp`, `score.cpp`, `vqa.cpp` and `egos.cpp` all consult it -- so if a still picture recurs, those are the next places to look, and `GAME-010` says to check `GameInFocus` first. The two new defects stand open: the minimap click (`RadarClass::RTacticalClass::Action` requires `Is_Radar_Tactical()` and a click inside `Map.RadarRect`, and logs under `RA2_NATIVE_MSG_LOG=1` would show whether the click reaches the game at all), and the missing YR cursor (`Capture_Mouse` never running; check `DAT_00887640`). Still open from before: `yr-native-member-aliases` fails pre-existing, the mouse-thread segfault is untested since entry 57, and the release decision entry 45 deferred is unmade.
+
+#### Files Modified:
+
+- yr/fixups.json
+- .ai/core-reference.md
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: PASS
+
+---
