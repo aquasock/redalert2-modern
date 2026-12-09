@@ -1393,3 +1393,37 @@ None.
 - User Test: N/A
 
 ---
+
+## 48 COMMIT Unreleased 2026-12-09T06:47:12-07:00
+
+#### Coming From:
+
+Unreleased bff218d
+
+#### Purpose:
+
+Make Options' Movies list in Yuri's Revenge show its films and play the one the player picks, the open item entry 47 handed on.
+
+#### Outcome:
+
+The empty list was two faults, and the second only appeared once the first was fixed. **Lane P103, the list painted nothing:** `OwnerDraw::ListBoxHandler` (gamemd.exe 0x00618D40) draws its frame and backing and then draws every visible row inside `if (GetUpdateRect(window, &update_rect, FALSE))`; this port keeps no update regions and `GetUpdateRect` (port/src/user32.cpp) answers 0, so the row loop never ran. The rows were there all along -- `RA2_NATIVE_MSG_LOG=1` showed `LB_ADDSTRING` 0x4CD with count 3 and each `LB_SETITEMDATA` 0x19A arriving before a paint that drew an empty box, and the window dump held 0 bright pixels in the list's rows. Red Alert 2's `List_Proc` has carried "no region means the client rectangle" since lane P12; Yuri's Revenge had no such row, so **every** YR owner-draw list box was affected, not only this one. **Lane P104, Play Movie crashed:** with the rows visible, pressing one died with SIGSEGV in `Select_Game`'s movie branch, which sign-extended the runner's 32-bit result into the record pointer (`movslq %eax,%r14`, then `mov 0x10(%r14),%esi`). `FUN_0060D380` (0x0060D380) returned the dialog's result as `int`, but the movie list's slot holds a `MovieUnlockableInfo *`; the slot, the runner's return, the dialog procedure's reader and the `LB_GETITEMDATA` result are pointer width now, as Red Alert 2's `Dialog_Box` has been since lane P8. Both are rows in `yr/fixups.json`; the generated unit carries them and `build/linux-one` and `build/linux` both rebuilt clean (275 static initialisers deferred, 528 globals from gamemd.exe, 193 pointers left null -- unchanged). The carried-over `yr/tools/yr_data.py` record-array work is committed here because it is what made the three `MovieUnlockableInfo` tables load at all: this installation's list shows the intro plus one Soviet and one Allied film, the two counts coming from the complemented `[Network] NetID` in RA2MD.INI. **Verified by running it, not by reading it:** the list draws its rows and Play Movie plays the film from the list, Escape returns to the list, and the user played several films and reported "works perfect". New ctest `yr-native-movie-list` (`yr/tests/yr_movie_list.py`) reads the rows out of the window dump (3,237 bright pixels on the fixed build, 0 without) and plays one; run against a build without the rows it fails with both symptoms, 0 pixels and signal 11 at the press. `yr-native-save-dialog` and `yr-native-choose-map`, which drive other YR list boxes, still pass, as does the ra2 `ra2-native` build. `docs/yr-port-notes.md` gained lane P103, and `.ai/core-reference.md` gained `WIN32-005` (the update region) and `WIN32-006` (the pointer-wide dialog slot), with their index and routing rows. The core-syntax audit was performed: `.ai/core.md` was not changed, this entry carries the six canonical sections in order ending with `---`, its number follows entry 47, and it lists no `.ai/` path under Files Modified.
+
+#### Next Steps:
+
+The release decision entry 45 deferred to 2026-12-09 is still the owner's and still unmade: whether to cut a release on the fork or upstream, which version, and whether the Linux artifact rides a 0.1.4 tag; nothing is tagged, published or staged. Worth a check now that this dialog is fixed, since the same two port behaviours could hide behind other YR dialogs that were never opened: the Load dialog's save list and the lobby's list boxes were only exercised through scripts that click by control id, and any dialog whose paint tests the update region while also gating on a count would have looked merely empty. The movie list's own films have now been played to the end by the user, but subtitles, the Skip button during a list-started film and the unlock counters that add rows to the list remain untested.
+
+#### Files Modified:
+
+- yr/fixups.json
+- yr/tools/yr_data.py
+- yr/tests/yr_movie_list.py
+- yr/yr.cmake
+- docs/yr-port-notes.md
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: PASS
+
+---

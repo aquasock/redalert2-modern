@@ -2949,3 +2949,29 @@ play their voice under the mouse (the shared window layer sends WM_NCHITTEST; ct
 campaign's game speed is fixed at Fast as in gamemd.exe (Main_Loop and the Game Controls' hidden slider, DAT_00A8EDDC,
 the original's `-SPEEDCONTROL`); zooming out below 1x is the zoom row's (taken at each game's start in Yuri's Revenge,
 so YR had neither of Red Alert 2's two zoom faults).
+
+## Lane P103 (2026-12-09): Options > Movies was empty, and Play Movie crashed
+
+The owner's report: Yuri's Revenge's Movies list was empty where Red Alert 2 shows "Intro Movie". Two faults, and the
+second only showed once the first was fixed.
+
+**The list painted nothing.** `OwnerDraw::ListBoxHandler` (gamemd.exe 0x00618D40) draws its frame and backing, then
+draws every visible row inside `if (GetUpdateRect(window, &update_rect, FALSE))`. This port keeps no update regions --
+`GetUpdateRect` (port/src/user32.cpp) answers 0 -- so the row loop never ran. `Fill_Movie_List` had been filling the
+box all along: `RA2_NATIVE_MSG_LOG=1` showed `LB_ADDSTRING` 0x4CD with count 3 and each item's `LB_SETITEMDATA` 0x19A
+arriving before the paint that drew nothing. Red Alert 2's `List_Proc` has carried "no region means the client
+rectangle" since lane P12; Yuri's Revenge never got the row. Every YR owner-draw list was affected, not just this one.
+`yr/fixups.json` lane P103 (WIN32-005).
+
+**Play Movie crashed.** With the rows visible, pressing one died with SIGSEGV in `Select_Game`'s movie branch: the
+runner's 32-bit result was sign-extended into the record pointer (`movslq %eax,%r14`) and then dereferenced
+(`mov 0x10(%r14),%esi`). `FUN_0060D380` (0x0060D380), the dialog runner, returned the dialog's result
+as `int`; the movie list's slot holds a `MovieUnlockableInfo *`, so the pointer was truncated and sign-extended back.
+The slot, the runner's return, the dialog procedure's reader and the `LB_GETITEMDATA` result are pointer width now,
+as Red Alert 2's `Dialog_Box` has been since lane P8. `yr/fixups.json` lane P104 (WIN32-006). The rows on this
+installation: the intro plus one Soviet and one Allied film, the two counts coming from the complemented `[Network]
+NetID` in RA2MD.INI ("1 1").
+
+ctest `yr-native-movie-list` (yr/tests/yr_movie_list.py) reads the list's rows out of the window dump and plays one.
+Run against a build without the rows it fails with both symptoms (0 pixels of row text, then signal 11 at the press);
+`yr-native-save-dialog` and `yr-native-choose-map`, which drive other YR list boxes, still pass.

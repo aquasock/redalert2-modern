@@ -620,6 +620,14 @@ add_test(NAME yr-native-save-dialog COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_
          --work "${CMAKE_CURRENT_BINARY_DIR}/yr-save-dialog")
 set_tests_properties(yr-native-save-dialog PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 240)
 
+# ctest yr-native-movie-list (lane P103, the owner's report 2026-12-09): Options > Movies' list draws its rows and a
+# row's Play Movie plays it (yr/tests/yr_movie_list.py; the list painted nothing because its rows are drawn inside
+# GetUpdateRect, and the dialog's result slot was an int, so a row's pointer was truncated and the press crashed)
+add_test(NAME yr-native-movie-list COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/yr/tests/yr_movie_list.py"
+         --binary $<TARGET_FILE:yr-native> --data-dir "${RA2_NATIVE_YR_DATA_DIR}"
+         --work "${CMAKE_CURRENT_BINARY_DIR}/yr-movie-list")
+set_tests_properties(yr-native-movie-list PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+
 # ctest yr-native-choose-map (lane N6): the skirmish lobby's Choose Map, a row clicked, OK, the game started on that
 # map (yr/tests/yr_choose_map.py; the dialog's procedure was a link-closure trap). Lane N8: and Create Random Map,
 # Preview, OK, the generated map played (the random map generator was a link-closure trap; glue/mapgen_native.inc)

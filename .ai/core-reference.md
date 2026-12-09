@@ -116,6 +116,8 @@ Topic IDs are the `record_id` prefix. An entry reserves a name; it does not clai
 | Why does YR say "Failed to initialize. Please reinstall."? | GAME | GAME-007 |
 | Why does the YR Options screen (or any dialog text) trap? | WIN32 | WIN32-003 |
 | Why does a YR campaign mission trap on loading? | WIN32 | WIN32-004 |
+| Why is a dialog's list box empty when its rows were added? | WIN32 | WIN32-005 |
+| Why does Play Movie on a movie-list row crash? | WIN32 | WIN32-006 |
 | Why does YR trap on ProcessClickCoords (in-game clicks)? | TOOL | TOOL-010 |
 | Why does YR crash at an MCV deploy click on rip=0? | TOOL | TOOL-011 |
 | Why does YR not check `.text`, and why does a patched disc not match it? | GAME | GAME-006 |
@@ -154,6 +156,8 @@ WIN32-001: "WM_MOUSEMOVE must carry MK_LBUTTON (0x0001) while the button is held
 WIN32-002: "the port never posts WM_LBUTTONDBLCLK (0x0203): press_button sends 0x0201 on every press, so LBN_DBLCLK is never raised; the game loads a save on a list double click (loaddlg.cpp sets State 0x40F, treated like OK) and the lobby and mission lists behave the same, so those need a select-then-press instead; the map is unaffected because keyboard.cpp fakes a real double click into two clicks anyway"
 WIN32-003: "OwnerDraw::WideToCharString (YR 0x00735090) is declared in a local namespace OwnerDraw in ownrdraw.cpp, sendfile.cpp and wstring.cpp and never defined, so the link closure supplies a trap and any dialog that draws text dies on it -- Options was the first; the binary loops copying each UTF-16 word's low byte until the source NUL, and count is an initial guard rather than a limit (decremented, never re-tested; -1 unbounded)"
 WIN32-004: "INIClass::GetTechnoType (YR 0x00476EB0) and HouseClass::IonSensitivesShouldBeOffline (0x0053A130) are declared and never defined, and both fire while a campaign mission loads -- the first resolves an INI entry against InfantryTypes, UnitTypes, AircraftTypes and BuildingTypes in that order, the second is three bytes of xor al,al/ret (always false); the ProcessClickCoords gap once thought to sit behind them was an alias bug, not a missing function (TOOL-010)"
+WIN32-005: "a WM_PAINT's update region is not optional: both owner-draw list procedures draw their rows inside if (GetUpdateRect(...)) -- RA2's List_Proc 0x005F6690 and YR's OwnerDraw::ListBoxHandler 0x00618D40 -- and this port keeps no update regions, so GetUpdateRect answers none and a list draws its frame and nothing else; every row was added (LB_ADDSTRING counts them) and none was painted; the client rectangle stands in for the region when none is reported (ra2/fixups.json lane P12 for RA2, yr/fixups.json lane P103 for YR)"
+WIN32-006: "a modeless dialog's result slot is pointer-wide in both games and the runner must return it at that width: RA2's Dialog_Box 0x005EAB60 and YR's FUN_0060D380 0x0060D380 hand the dialog a slot through SetWindowLong(dialog, 8/DWL_USER) and return what it stored, and the movie list's slot holds a MovieUnlockableInfo * (YR Fill_Movie_List) or MovieListEntry * (RA2); returned as int, the pointer is truncated and Select_Game sign-extends it back (movslq then mov 0x10(%r14)), so Play Movie reads a garbage address and faults on the press"
 HOST-001: "BinkHandle::Draw_Frame calls BinkPause when !GameInFocus, so a headless or unfocused window stalls the startup movie forever; every test sets RA2_NATIVE_IGNORE_FOCUS=1"
 HOST-002: "settings live at support_dir()/settings (or RA2_NATIVE_SETTINGS), one enh_<row>=value line per Enhancements row plus fullscreen; app_settings.load / ra2_enhancements_store / atexit(save_app_settings) sat inside if(app_mode), and launched_as_app() is false on Linux, so nothing was stored or saved; fullscreen records the live window state at exit, not the toggle"
 HOST-003: "the game draws its own cursor: each pointer movement redraws it and unlocks the primary, which asks the host for another present, and present_deferred runs on every event pump; with vsync each present waits a vblank, so presents outrun the display and take the frame's slot from the game -- measured 60 presents/s at 14.7 game frames/s while the mouse moved, 60.7 frames with it still; present_now now presents at most once a display refresh, keeping the request pending rather than dropping it"
@@ -531,6 +535,36 @@ Records are grouped in the order of the topic catalog, and numbered within each 
     - "gamemd.exe: the disassembly of all three"
   verification: "Measured 2026-12-08. Before: `unrecovered INIClass::GetTechnoType` then SIGSEGV (TRAP_CONTINUE's garbage return), on the scripted path Single Player 719,239 -> New Campaign 719,222 -> Allied 318,115 of an 800x600 window. After GetTechnoType: `unrecovered HouseClass::IonSensitivesShouldBeOffline`, abort. After both: the same run survives 60 s and the log shows the mission's own 640x480 mode being set. Revised 2026-12-08 (core-log entry 35): the `DisplayClass::ProcessClickCoords` trap this record previously described as unimplemented is the alias missed by `yr_aliases.py`; with `TOOL-010` fixed the scripted path reaches gameplay with no trap, and the user confirms units select and move."
 
+- record_id: WIN32-005
+  kind: WIN32
+  topic_id: WIN32
+  title: "An owner-draw list draws its rows only inside GetUpdateRect, which this port answers none for"
+  status: VERIFIED
+  verified_date: 2026-12-09
+  statement: "Both owner-draw list procedures begin their WM_PAINT with `if (GetUpdateRect(window, &update_rect, FALSE))` and draw every visible row inside that test -- Red Alert 2's `OwnerDraw::List_Proc` (unmatched in the rebuild upstream until lane P91, address 0x005F6690 in the port's comments) and Yuri's Revenge's `OwnerDraw::ListBoxHandler` (gamemd.exe 0x00618D40, ownrdraw.cpp). The frame, the bevel and the dimmed backing are drawn before the test, so a list whose rows are skipped still looks like a list. Windows always hands a WM_PAINT a non-empty update region for a control the game invalidated, so the test is true there; **this port keeps no update regions** and `GetUpdateRect` (port/src/user32.cpp:1092) returns 0 with no rectangle, so the test is false on every paint and no row is ever drawn. The rows themselves are present: `LB_GETCOUNT` reports them, `LB_GETITEMDATA` returns each item's data, and the owner-draw subclass (`OD_ADDSTRINGW` 0x4CD) has already copied each row's text into its own node."
+  consequence: "The port's answer is that with no region reported the client rectangle is the region: `if (GetUpdateRect(window, &update_rect, FALSE) || GetClientRect(window, &update_rect))`. Red Alert 2 has carried that row since lane P12 (ra2/fixups.json); Yuri's Revenge had not, which is why every YR owner-draw list box -- Options' Movies, the Load dialog's saves, the lobby's map list -- was blank while Red Alert 2's drew its rows. Applied as yr/fixups.json lane P103. **How to recognise it:** a list box that draws its frame and nothing else, with the rows visible to `LB_GETCOUNT`, is this, not an empty list; check what the proc's paint tests before suspecting the fill function."
+  sources:
+    - "vendor/ra2-decomp/src/ownrdraw.cpp:12574: the YR ListBoxHandler's WM_PAINT test; the same text at vendor/ra2-rebuild/src/ownrdraw.cpp:11725 for RA2's List_Proc"
+    - "port/src/user32.cpp:1092: BOOL GetUpdateRect(HWND, RECT *, BOOL) returns 0 and writes an empty rectangle"
+    - "ra2/fixups.json, lane P12: the RA2 row that takes the client rectangle when no region is reported"
+    - "build/linux-one/gen-yr/units/ownrdraw.cpp: the generated unit, with lane P103's row applied"
+  verification: "Measured 2026-12-09 (core-log entry 48) on Linux with build/linux-one against the owner's installation. `RA2_NATIVE_MSG_LOG=1` on Options > Movies showed `LB_ADDSTRING` 0x4CD, `LB_SETITEMDATA` 0x19A and `LB_SETCURSEL` arriving with count 3, and the window dump (`RA2_NATIVE_WINDOW_DUMP`) showed the list's frame with an empty interior (0 pixels above level 90 in the list's rows); with the row applied the same run drew 3,237. The empty-list fault is reproducible without the row and gone with it."
+
+- record_id: WIN32-006
+  kind: WIN32
+  topic_id: WIN32
+  title: "A dialog's result slot is pointer-wide, so the runner that returns it must be too"
+  status: VERIFIED
+  verified_date: 2026-12-09
+  statement: "Both games run a modeless dialog through a runner that gives the dialog a result slot and returns what the dialog stored in it. Red Alert 2 uses `Dialog_Box` (0x005EAB60); Yuri's Revenge uses `FUN_0060D380` (0x0060D380), which sets `SetWindowLong(dialog, 8, (LONG)&result)`, loops until `result != 0`, and returns `result` as an `int`. The slot is not always an int: the movie list's dialog procedure stores the chosen film's own record pointer into it -- `MovieUnlockableInfo *` in Yuri's Revenge (`Movie_List_Dialog_Proc` 0x0052D870, read back with `LB_GETITEMDATA`, filled by `OptionsClass::Fill_Movie_List`), `MovieListEntry *` in Red Alert 2 -- and `Select_Game`'s movie branch dereferences what it gets (`movie->DiskRequired` / `movie->CD`, `movie->Filename` / `movie->Name`)."
+  consequence: "Kinds and slots are pointer width: `intptr_t` for the slot, the runner's return, the reader in the dialog procedure and the `LB_GETITEMDATA` result. Red Alert 2 has carried these since lane P8 (ra2/fixups.json rows at Dialog_Box, Movie_List_Dialog_Proc and the item-data read); Yuri's Revenge had none of them. Truncated to 32 bits and sign-extended back, the pointer was garbage and the game died the moment Play Movie was pressed. Callers that store a small int (menu selections, the campaign picker's choice) are unaffected either way, so the fix is confined to the movie list's own slot. Data model: TOOL-005."
+  sources:
+    - "vendor/ra2-decomp/src/ownrdraw.cpp:5101-5126: FUN_0060D380, and src/init.cpp:774 and 813: the slot and the item-data read"
+    - "vendor/ra2-rebuild/src/ownrdraw.cpp: Dialog_Box and its 0x005EAB60 comment; src/init.cpp:1080: the item-data read"
+    - "build/linux-one/gen-yr/units/init.cpp: Select_Game's case 14, `(MovieUnlockableInfo *)FUN_0060D380(0x129, Movie_List_Dialog_Proc, true)`"
+    - "objdump -d build/linux-one/yr-engine.so: the crashing build's Select_Game movie branch ran `movslq %eax,%r14` then `mov 0x10(%r14),%esi`; the fixed one keeps the pointer whole (`mov %rax,%r14`, `mov 0x10(%rax),%esi`)"
+  verification: "Measured 2026-12-09 (core-log entry 48) on Linux: with the int return, pressing Play Movie on a listed row died with SIGSEGV and a fault address that moved between runs with the heap layout (0x1f672680, 0x6acbf6d0); with the pointer-width rows, the same scripted press plays the film and Escape returns to the list. The GDB backtrace was unusable (no debug info, an unwind through the movie's own callback), so the diagnosis came from the caller's disassembly: a 32-bit load sign-extended into the record pointer."
+
 - record_id: TOOL-010
   kind: TOOL
   topic_id: TOOL
@@ -838,7 +872,7 @@ Records are grouped in the order of the topic catalog, and numbered within each 
 - A `core-syntax.md` audit is required whenever this file changes, per `.ai/core.md`.
 
 ```yaml
-last_reviewed: 2026-12-08
+last_reviewed: 2026-12-09
 ```
 
 ---
