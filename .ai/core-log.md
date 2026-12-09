@@ -1731,3 +1731,34 @@ Act on Eric J's PR #4 comment of 2026-12-09T21:20Z, which reported that two of `
 - User Test: N/A
 
 ---
+
+## 59 COMMIT Unreleased 2026-12-09T15:13:40-07:00
+
+#### Coming From:
+
+Unreleased 33d890d
+
+#### Purpose:
+
+Take the third of `HOST-012`'s Linux defects -- `launched_as_app()` -- after auditing the checks that the change could disturb, and with the owner's decision on the behaviour change it carries.
+
+#### Outcome:
+
+`platform/linux/host_linux.cpp`'s `launched_as_app()` is now Eric J's test, `!isatty(0) && getenv("RA2_NATIVE_FROM_TERMINAL") == nullptr`, replacing a hardcoded `false`, so a desktop launch (a .desktop entry, a menu, a file manager: no terminal on standard input) enters app mode and gets the first-run folder prompt without `--app`. **The behaviour change was named before it was taken and the owner decided on it:** app mode also sets `pause_on_focus_loss = app` (host.cpp:3239), so every Linux desktop launch now pauses when the window loses focus, where before the game ran on unseen behind a frozen picture -- the state entry 56 recorded. **Verified in all three modes rather than argued:** a pipe with no tty gave app mode (`app: logging to ...` present), a pipe with `RA2_NATIVE_FROM_TERMINAL=1` gave the terminal path (no `app:` line, `one-game: engine 0: Red Alert 2`), and a real tty allocated with `script -qec` gave the terminal path. The `RA2_NATIVE_FROM_TERMINAL` escape and its reason were written into the source comment, because a launch whose input is a pipe but which wants the terminal path otherwise has no way to say so. **The audit was the point of doing this slowly.** Standard input under ctest was measured, not assumed: a probe test reported `isatty(0) = False` and `fd0 -> pipe:[...]`, so the change would flip every check into app mode unless something exempted it. Of 75 harnesses, 7 pass no exempting flag; all 7 are harmless -- `ra2_frame_clock`, `yr_planning_click`, `ra2_planning_click` and `ra2_walls` drive the game through `ra2_step.py`, which starts it with `--run-to=never` (exempt at `main.cpp:402`), and `commander_place`, `commander_select` and `mapinfo_tables` launch a fake step server or nothing at all. Every harness that starts the real game passes `--run-to`, `--skirmish`, `--smoke-test` or `--app`. **A gap in the shared test environment was found and is recorded rather than papered over:** `tests/game_process.py` exports `TEST_ENV` to every launch, but 64 harnesses build their environment themselves (`env = dict(os.environ)`), so `TEST_ENV` is not the dependable mechanism the audit needed -- the flags above are, and they were checked per file. **Regression checks:** `yr-native-skirmish-smoke` (75.42 s), `yr-native-original-layouts` (41.44 s) and `yr-native-save` (87.98 s) pass. The RA2 step-server checks skip, as they did before this change, because no RA2 data dir is configured in this build. **`-DRB_DATA_DIR=/home/vash/Games/.yrcombined` was set in `build/linux-one`'s CMake cache to try those checks, and has been reverted to empty** at the owner's request; it is a build-directory setting and never a repository one. **That attempt also put a stray game window on the owner's screen:** `ra2_walls` hung at `t25352` with `click msg 0201 at 831,640: outside the menu, dropped` against the `build/linux-one/test-data` fixture, would not complete, and was killed; `ra2_walls` is not meaningful on this machine and was not run again. The core-syntax audit was performed: `.ai/core.md` was not changed, this entry carries the six canonical sections in order ending with `---`, its number follows entry 58, and it lists no `.ai/` path under Files Modified.
+
+#### Next Steps:
+
+`HOST-012`'s three defects are now all closed on this tree, so what remains there is the `.desktop` in `packaging/make_release_linux.sh` (`--app` or no arguments, plus an absolute path or a `Path=`), which belongs with the tarball work Eric asked to keep out of PR #4. Still open: `yr-native-member-aliases` fails pre-existing (entry 58), the mouse-thread crash needs a played session with entry 57's fix in place, and the release decision entry 45 deferred is unmade.
+
+#### Files Modified:
+
+- platform/linux/host_linux.cpp
+- .ai/core-reference.md
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---
