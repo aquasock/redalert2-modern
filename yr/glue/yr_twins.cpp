@@ -65,3 +65,39 @@ char * __fastcall OwnerDraw::WideToCharString(char *dest, wchar_t const *src, in
     *dest = 0;
     return out;
 }
+
+// INIClass::GetTechnoType (YR 0x00476EB0, 186 bytes): read a string entry (default "<none>") and
+// resolve it to a TechnoTypeClass in the four type lists, returning the first match or null. The
+// binary reads the entry once, then tries four finders in this order -- the vectors it indexes are
+// InfantryTypes (0x00A8E348 + 4), UnitTypes (0x00A83CE0 + 4), AircraftTypes (0x00A8B218 + 4) and
+// BuildingTypes (0x00A83C68 + 4) from yr/data/globals.tsv, with each list's count just past its
+// pointer. Declared in ini.h and used by vanimtype.cpp for a voxel anim's ShareSource, but never
+// defined in ra2-decomp or ra2-rebuild: the trap fires while a campaign mission loads.
+#include "always.h"
+#include "ini.h"
+#include "globals.h"
+#include "infatype.h"
+#include "unittype.h"
+#include "airctype.h"
+#include "builtype.h"
+TechnoTypeClass * INIClass::GetTechnoType(char const * section, char const * entry) const
+{
+    char name[0x80];
+    Get_String(section, entry, "<none>", name, sizeof(name));
+    for (int i = 0; i < InfantryTypes.Count(); ++i)
+        if (*InfantryTypes[i] == name) return InfantryTypes[i];
+    for (int i = 0; i < UnitTypes.Count(); ++i)
+        if (*UnitTypes[i] == name) return UnitTypes[i];
+    for (int i = 0; i < AircraftTypes.Count(); ++i)
+        if (*AircraftTypes[i] == name) return AircraftTypes[i];
+    for (int i = 0; i < BuildingTypes.Count(); ++i)
+        if (*BuildingTypes[i] == name) return BuildingTypes[i];
+    return NULL;
+}
+
+// HouseClass::IonSensitivesShouldBeOffline (YR 0x0053A130): three bytes, `xor al,al; ret` -- always
+// false, exactly what the RA2 twin returns (ra2-rebuild/src/ion.cpp, "RA2: always false
+// (0x51FC80)"). Declared in house.h and called from the ion-storm path, never defined; the trap
+// fired while a campaign mission loaded.
+#include "house.h"
+bool HouseClass::IonSensitivesShouldBeOffline(void) const { return false; }

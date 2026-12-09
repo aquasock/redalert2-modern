@@ -115,6 +115,7 @@ Topic IDs are the `record_id` prefix. An entry reserves a name; it does not clai
 | Why is the YR Linux build missing `mbstate_t`/`_rotl64` rewrites? | TOOL | TOOL-009 |
 | Why does YR say "Failed to initialize. Please reinstall."? | GAME | GAME-007 |
 | Why does the YR Options screen (or any dialog text) trap? | WIN32 | WIN32-003 |
+| Why does a YR campaign mission trap on loading? | WIN32 | WIN32-004 |
 | Why is a patched YR gamemd.exe refused for its `.text`? | GAME | GAME-006 |
 | Why can `basic_string<unsigned short>` not be instantiated? | TOOL | TOOL-003 |
 | Why does a renamed `.init_array` no longer run at load? | OBJ | OBJ-002 |
@@ -145,6 +146,7 @@ VIDEO-002: "Play_Movie stretches only on the .vqa branch; every RA2 movie is .bi
 WIN32-001: "WM_MOUSEMOVE must carry MK_LBUTTON (0x0001) while the button is held: OwnerDraw::Trackbar_Proc falls through from its move case into its LBUTTONUP case when bit 0 is clear, clearing dragging and releasing capture, so a host posting wParam 0 breaks drags but not clicks; the proc sends WM_HSCROLL with SB_THUMBTRACK (5), which is all the Options dialog acts on"
 WIN32-002: "the port never posts WM_LBUTTONDBLCLK (0x0203): press_button sends 0x0201 on every press, so LBN_DBLCLK is never raised; the game loads a save on a list double click (loaddlg.cpp sets State 0x40F, treated like OK) and the lobby and mission lists behave the same, so those need a select-then-press instead; the map is unaffected because keyboard.cpp fakes a real double click into two clicks anyway"
 WIN32-003: "OwnerDraw::WideToCharString (YR 0x00735090) is declared in a local namespace OwnerDraw in ownrdraw.cpp, sendfile.cpp and wstring.cpp and never defined, so the link closure supplies a trap and any dialog that draws text dies on it -- Options was the first; the binary loops copying each UTF-16 word's low byte until the source NUL, and count is an initial guard rather than a limit (decremented, never re-tested; -1 unbounded)"
+WIN32-004: "INIClass::GetTechnoType (YR 0x00476EB0) and HouseClass::IonSensitivesShouldBeOffline (0x0053A130) are declared and never defined, and both fire while a campaign mission loads -- the first resolves an INI entry against InfantryTypes, UnitTypes, AircraftTypes and BuildingTypes in that order, the second is three bytes of xor al,al/ret (always false); behind them DisplayClass::ProcessClickCoords (0x00692300, 776 bytes) is the in-game pointer-to-cell converter and still unimplemented"
 HOST-001: "BinkHandle::Draw_Frame calls BinkPause when !GameInFocus, so a headless or unfocused window stalls the startup movie forever; every test sets RA2_NATIVE_IGNORE_FOCUS=1"
 HOST-002: "settings live at support_dir()/settings (or RA2_NATIVE_SETTINGS), one enh_<row>=value line per Enhancements row plus fullscreen; app_settings.load / ra2_enhancements_store / atexit(save_app_settings) sat inside if(app_mode), and launched_as_app() is false on Linux, so nothing was stored or saved; fullscreen records the live window state at exit, not the toggle"
 HOST-003: "the game draws its own cursor: each pointer movement redraws it and unlocks the primary, which asks the host for another present, and present_deferred runs on every event pump; with vsync each present waits a vblank, so presents outrun the display and take the frame's slot from the game -- measured 60 presents/s at 14.7 game frames/s while the mouse moved, 60.7 frames with it still; present_now now presents at most once a display refresh, keeping the request pending rather than dropping it"
@@ -501,6 +503,22 @@ Records are grouped in the order of the topic catalog, and numbered within each 
     - "vendor/ra2-decomp/src/ownrdraw.cpp, sendfile.cpp, wstring.cpp: the local namespace declarations"
     - "gamemd.exe 0x00735090: the 42 bytes, disassembled"
   verification: "Measured 2026-12-08: the Options click previously ended in `ra2-native: unrecovered OwnerDraw::WideToCharString(char*, unsigned short const*, int) reached`; after the fix the same scripted click (t6000 click 719 405 on an 800x600 window) renders the full Options dialog with no trap and no fault. Note the return type: ra2-decomp calls the parameter `wchar_t` but the closure reported `unsigned short` -- the units are built `-fshort-wchar`, so they are the same 16-bit type."
+
+- record_id: WIN32-004
+  kind: WIN32
+  topic_id: WIN32
+  title: "The campaign-load gaps: GetTechnoType and IonSensitivesShouldBeOffline, and ProcessClickCoords behind them"
+  status: VERIFIED
+  verified_date: 2026-12-08
+  statement: "Two functions the campaign load path needs were declared and never defined anywhere in ra2-decomp or ra2-rebuild. **`INIClass::GetTechnoType(char const *section, char const *entry)`** (YR 0x00476EB0, 186 bytes; declared ini.h:72, used by vanimtype.cpp for ShareSource) reads one string entry defaulting to `\"<none>\"` (the literal at 0x817474) and resolves it against four type vectors in this order -- `InfantryTypes` (0x00A8E348, vector at +4), `UnitTypes` (0x00A83CE0, +4), `AircraftTypes` (0x00A8B218, +4), `BuildingTypes` (0x00A83C68, +4), each with its count just past the pointer -- returning the first match or null. **`HouseClass::IonSensitivesShouldBeOffline() const`** (YR 0x0053A130) is three bytes, `32 c0 c3` = `xor al,al; ret`, i.e. always false, matching the RA2 twin. Both are implemented in `yr/glue/yr_twins.cpp`. Behind them, **`DisplayClass::ProcessClickCoords(Point2D*, Cell*, Coord*, ObjectClass**, unsigned char*, unsigned char*)`** (YR 0x00692300, **776 bytes**) is undefined and traps on the first in-game frame -- it is the pointer-to-cell/hit-test converter, so it runs on every click and pointer move."
+  consequence: "The campaign picker and mission load now work; nothing past the first in-game frame does. ProcessClickCoords is the single blocker to playing and was deliberately not attempted: a subtly wrong coordinate implementation corrupts every click silently rather than failing loudly, so it needs a careful read of all 776 bytes with the Cell/Coord layout in hand. Note the include trap this cost time on: `globals.h` only forward-declares the four TypeClasses, so `infatype.h`, `unittype.h`, `airctype.h` and `builtype.h` must be included for the upcast to `TechnoTypeClass *` to compile."
+  sources:
+    - "vendor/ra2-decomp/data/functions.csv: 0x00476EB0 (186), 0x0053A130 (3), 0x00692300 (776)"
+    - "yr/data/globals.tsv: the four type vectors' addresses"
+    - "vendor/ra2-decomp/include/ini.h:72 and house.h:406: the declarations"
+    - "vendor/ra2-rebuild/src/ion.cpp: Ion_Sensitives_Should_Be_Offline, \"RA2: always false (0x51FC80)\""
+    - "gamemd.exe: the disassembly of all three"
+  verification: "Measured 2026-12-08. Before: `unrecovered INIClass::GetTechnoType` then SIGSEGV (TRAP_CONTINUE's garbage return), on the scripted path Single Player 719,239 -> New Campaign 719,222 -> Allied 318,115 of an 800x600 window. After GetTechnoType: `unrecovered HouseClass::IonSensitivesShouldBeOffline`, abort. After both: the same run survives 60 s, the log shows the mission's own 640x480 mode being set, and `DisplayClass::ProcessClickCoords` traps 596 times on the first in-game frames. Not verified: any actual gameplay, since that trap aborts."
 
 - record_id: OBJ-001
   kind: OBJ

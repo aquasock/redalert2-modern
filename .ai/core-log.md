@@ -986,3 +986,26 @@ Play it. `PsyDom::PrintMessage` and `ChronoScreenEffect::Start`/`Update`, `PsyDo
 
 - yr/glue/yr_twins.cpp
 - .ai/core-reference.md
+
+## 34 COMMIT Unreleased 2026-12-08T19:35:00-07:00
+
+#### Coming From:
+
+Unreleased 62ba72a
+
+#### Purpose:
+
+Fix the crash when a YR campaign mission loads.
+
+#### Outcome:
+
+**The campaign selection screen works and a mission now starts**, where it previously trapped and aborted. Two traps, both on the load path. **(1) `INIClass::GetTechnoType`** (YR 0x00476EB0, 186 bytes) -- declared in ini.h, used by `vanimtype.cpp` for a voxel anim's ShareSource, defined in neither ra2-decomp nor ra2-rebuild. Read from the binary: it reads one string entry (default `"<none>"` at 0x817474), then resolves it against four type vectors in this order -- `InfantryTypes` (0x00A8E348+4), `UnitTypes` (0x00A83CE0+4), `AircraftTypes` (0x00A8B218+4), `BuildingTypes` (0x00A83C68+4), each with its count just past the pointer -- returning the first match or null. Implemented with the decomp's own `INIClass::Get_String` and `AbstractTypeClass::operator==(char const *)`, which is exactly that comparison and is defined (abstype.cpp:88). The type classes are only forward-declared in globals.h, so infatype.h/unittype.h/airctype.h/builtype.h have to be included for the upcast to `TechnoTypeClass *` to compile. **(2) `HouseClass::IonSensitivesShouldBeOffline`** (YR 0x0053A130) -- three bytes, `xor al,al; ret`, i.e. always false, which is exactly what the RA2 twin returns (ra2-rebuild/src/ion.cpp, "RA2: always false (0x51FC80)"). Both in `yr/glue/yr_twins.cpp`. After them a `TRAP_CONTINUE` run of the whole path (Single Player -> New Campaign -> Allied) survives the full 60 s instead of aborting, and the log shows the mission's own 640x480 mode being set -- the mission begins. **The next gap is core and is not fixed:** `DisplayClass::ProcessClickCoords` (YR 0x00692300, **776 bytes**) -- the in-game pointer-to-cell converter -- is undefined and traps on the first in-game frame, 596 times in that run. It converts a Point2D to Cell/Coord/ObjectClass, i.e. every click and mouse position in play. Not attempted: 776 bytes of coordinate and hit-test logic is not something to write from a quick read, and a subtly wrong version would corrupt every click rather than fail loudly. **Also recorded:** a scripted click was used to reach these screens (the input-script facility at 800x600 coordinates: Single Player 719,239; New Campaign 719,222; Allied icon 318,115), so none of this needed the user to drive a crash.
+
+#### Next Steps:
+
+`DisplayClass::ProcessClickCoords` is the single blocker to playing a mission. It needs a careful read of the 776 bytes at 0x00692300 (or the RA2 twin at its own address) with the Cell/Coord layout in mind, then a verified click test. Everything before it works: menu, Options, campaign picker, mission load.
+
+#### Files Modified:
+
+- yr/glue/yr_twins.cpp
+- .ai/core-reference.md
