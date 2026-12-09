@@ -305,7 +305,6 @@ bool is_fullscreen() { return window && (SDL_GetWindowFlags(window) & SDL_WINDOW
 int render_scale = 1;                       // the game's screen to the window's (lane C16; update_layout_scaled)
 extern "C" int ra2_enh_render_scale(void);
 extern "C" int ra2_enh_sidebar_height(int screen_height);   // enhancements.cpp: the sidebar surface's rows (widescreen)
-extern "C" int ra2port_is_test_run(void);                   // run_progress.cpp: --run-to armed a test run
 extern "C" int ra2_enh_sidebar_rows_for(int screen_height); // enhancements.cpp: the same, nothing noted or logged (P100)
 extern "C" int ra2_enh_dialog_screen(void);   // platform/sdl/enhancements.cpp: in-play dialogs at the window's size (C16)
 // Widescreen (lane Y8; link/native_widescreen.cpp): the Mac app's game mode follows its window, so
@@ -322,13 +321,17 @@ bool widescreen_on()
     static const char *env = getenv("RA2_NATIVE_WIDESCREEN");
     if (env && *env == '0') return false;
     if (env && *env == '1') return true;
-#if defined(__linux__)
-    // A played Linux desktop follows its window, as the Mac app does; a --run-to comparison run keeps
-    // the game's own modes so its frames stay the ones the INI names.
-    return !ra2port_is_test_run();
-#else
+    // The window follows the mode (Scout1250, the user: "changing resolution distorts the screen").
+    // Upstream keeps this off everywhere but the Mac app: `widescreen` is assigned only under
+    // `#if defined(__APPLE__)`, so on Linux the game keeps its own modes and a picture that does not
+    // match the window is letterboxed. This port had made Linux follow its window instead (52cbc1c,
+    // "widescreen and desktop sizing by default"), so the mode came from the window's aspect: a
+    // window dragged taller than wide asked for a portrait mode (816x1080 for a 938x1046 window),
+    // which at render scale 2 is a 1464-wide picture drawn into a 938-wide window -- the picture
+    // 1.5x the window in each direction, clipped and distorted. RA2 has no portrait layout. Linux now
+    // matches upstream: resize the window all you like and the picture letterboxes, centred.
+    // RA2_NATIVE_WIDESCREEN=1 still asks for the window-following behaviour (tests).
     return widescreen;
-#endif
 }
 void fit_window(int width, int height)
 {
