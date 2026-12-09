@@ -160,6 +160,31 @@ There is no first-start prompt on Linux yet: the folder must be given with `--da
 no folder the program exits without a message. There is also no installer, no desktop entry and no packaged build, so
 this is the least proven of the four targets: see the Linux row of the status table in the repository README.
 
+### Yuri's Revenge on Linux
+
+Yuri's Revenge builds and runs on Linux as its own program. `./build.sh linux` builds Red Alert 2 only, so configure
+a second build folder and build the target `yr-native`. Ubuntu's clang packages are versioned (`clang-21`), and
+`build.sh` uses whichever of `clang++`, `clang++-21`, `clang++-20` or `clang++-19` is installed; name the same one
+here:
+
+```
+cmake -S . -B build/linux-one -G Ninja -DCMAKE_BUILD_TYPE=Release \
+      -DRA2_NATIVE_YR=ON -DRA2_NATIVE_COMBINED=ON \
+      -DCMAKE_C_COMPILER=clang-21 -DCMAKE_CXX_COMPILER=clang++-21 -DCMAKE_ASM_COMPILER=clang-21 \
+      -DCMAKE_CXX_FLAGS=-stdlib=libc++ -DCMAKE_EXE_LINKER_FLAGS="-stdlib=libc++ -fuse-ld=lld"
+cmake --build build/linux-one --target yr-native
+./build/linux-one/yr-native --data-dir "<your game folder>"
+```
+
+**Yuri's Revenge needs Red Alert 2's files in the same folder.** It is an expansion: its data is split between its
+own `ra2md.mix` and Red Alert 2's `ra2.mix`, and it looks for `RA2.MIX` as well as `RA2MD.MIX`, with several of its
+sub-archives (`CONQMD.MIX`, `CONQUER.MIX`, `CAMEOMD.MIX`, `CAMEO.MIX`) held inside those two. A folder holding only
+what comes on the Yuri's Revenge disc fails in a way that does not name the cause: with `ra2.mix` missing, the game
+dereferences a null surface while loading its art and the process dies with no message at all; with `ra2.mix` added
+but the rest of Red Alert 2's files still missing, it reaches "Failed to initialize. Please reinstall." Copy both
+games into **one** folder, as the 2001 installer did, and give that folder to `--data-dir`. On Linux the two
+directories can simply be merged; hard links are enough.
+
 ## 8. Known issues in this preview
 
 - **No internet play.** Westwood Online is gone, and its button is disabled. The packet router and NAT are not
@@ -176,10 +201,11 @@ this is the least proven of the four targets: see the Linux row of the status ta
 - **Yuri's Revenge is more of a preview than Red Alert 2,** for the reasons above.
 - **Movies** need `BINKW32.DLL` in the game folder. Without it they play black on Mac, Windows and Linux.
 - **Windows** was tested under Wine and once on a real PC. High-DPI screens and fullscreen have had little testing.
-- **Linux** has been played through the intro movie and a skirmish, with sound, and at 1920x1080. A skirmish save
-  written on Linux loads back on Linux. Saves have not been exchanged with the Mac or Windows versions in either
-  direction, so a save made here has not been shown to open there, and the campaign, LAN and the Enhancements page
-  are untested. Widescreen needs `RA2_NATIVE_WIDESCREEN=1`
+- **Linux** has been played through the intro movie and a skirmish, with sound, and at 1920x1080, and Yuri's Revenge
+  has been played there through its main menu, an MCV deploy, unit orders and the first campaign mission. A skirmish
+  save written on Linux loads back on Linux. Saves have not been exchanged with the Mac or Windows versions in either
+  direction, so a save made here has not been shown to open there, and LAN and the Enhancements page are untested.
+  Widescreen needs `RA2_NATIVE_WIDESCREEN=1`
   in the environment, and Alt+Return toggles fullscreen even though the on-screen hint still names the Mac keys. Its
   startup movie pauses while its window lacks input focus, so a run started from a script or over a remote session
   should set `RA2_NATIVE_IGNORE_FOCUS=1`; a window you click is fine.

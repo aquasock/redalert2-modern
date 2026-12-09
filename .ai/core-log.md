@@ -1085,3 +1085,33 @@ The remaining documentation gap is `docs/PLAYING.md`, which still does not say t
 - User Test: N/A
 
 ---
+
+## 38 COMMIT Unreleased 2026-12-08T20:09:35-07:00
+
+#### Coming From:
+
+Unreleased 1f17349
+
+#### Purpose:
+
+Record the user's confirmation that Yuri's Revenge plays on Linux, and document running it in `docs/PLAYING.md`.
+
+#### Outcome:
+
+The user played a part of Yuri's Revenge's first campaign mission on Linux and reports it working ("worked great. pass"), which makes the campaign the fourth area confirmed on that target alongside the main menu, the Options and Movies screens and a skirmish through an MCV deploy. `docs/PLAYING.md` section 7 gained a "Yuri's Revenge on Linux" subsection carrying three things that until now existed only in this session: that `./build.sh linux` builds Red Alert 2 only and Yuri's Revenge needs a second build folder configured with `-DRA2_NATIVE_YR=ON -DRA2_NATIVE_COMBINED=ON`, the recipe itself (identical to the one in README.md, which was verified by configuring an empty build folder from it during the previous cycle, and differs only in the placeholder for the game folder), and the data requirement the user paid several hours for -- that Yuri's Revenge is an expansion, that it looks for `RA2.MIX` beside `RA2MD.MIX` with `CONQMD.MIX`, `CONQUER.MIX`, `CAMEOMD.MIX` and `CAMEO.MIX` held inside those two, and that a Yuri's Revenge-only folder fails twice over with neither failure naming the cause (a silent null dereference in the screen layout while art loads, then "Failed to initialize. Please reinstall." once `ra2.mix` is present but the rest of Red Alert 2's files are not), so both games go in one folder as the 2001 installer arranged. The known-issues list's Linux bullet was rewritten to say Yuri's Revenge has been played there through its main menu, an MCV deploy, unit orders and the first campaign mission, and to drop the campaign from the untested list while keeping LAN, the Enhancements page and save interoperability cross-platform as untested. The core-syntax audit was performed: `.ai/core.md` was not changed, this entry carries the canonical six sections in order with its `---` terminator, its number follows entry 37, and it lists no `.ai/` path under Files Modified. Section 8's campaign item, which counts automated replay wins per mission, was deliberately left alone: this cycle's evidence is a user playing one mission, not a replayed win, and conflating the two would misstate what has been proven.
+
+#### Next Steps:
+
+The campaign can be played further on Linux; only its first mission has been played by hand, and the automated played checks have still not been run against the Linux build at all. `build.sh` still has no `linux-one` target, so both README.md and `docs/PLAYING.md` document a hand-rolled cmake invocation where every other platform says `./build.sh <target>`; adding one beside `build_linux` would let both sections shrink to a single command, and that is an engineering change needing approval.
+
+#### Files Modified:
+
+- docs/PLAYING.md
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: PASS
+
+---
