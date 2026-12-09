@@ -204,6 +204,11 @@ directories can simply be merged; hard links are enough.
   Allied 1, 3, 4 and 5, and Soviet 1, 2, 3, 6 and 7. The other five have not been proven yet. They are not known to
   be broken.
 - **Yuri's Revenge is more of a preview than Red Alert 2,** for the reasons above.
+- **The two games keep their own display settings.** Switching from one to the other from the main menu does not
+  carry a resolution across: each game reads and writes its own file (Red Alert 2's `RA2.INI`, Yuri's Revenge's
+  `RA2MD.INI`), as the originals do, so Red Alert 2 can open at 1920x1080 while Yuri's Revenge opens at its own
+  size. Set each game's resolution in that game's own Options, and expect Yuri's Revenge's menus to stay 800x600
+  whatever resolution it is set to.
 - **Movies** need `BINKW32.DLL` in the game folder. Without it they play black on Mac, Windows and Linux.
 - **Windows** was tested under Wine and once on a real PC. High-DPI screens and fullscreen have had little testing.
 - **Linux** has been played through the intro movie and a skirmish, with sound, and at 1920x1080. Yuri's Revenge has

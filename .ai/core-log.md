@@ -1427,3 +1427,33 @@ The release decision entry 45 deferred to 2026-12-09 is still the owner's and st
 - User Test: PASS
 
 ---
+
+## 49 COMMIT Unreleased 2026-12-09T06:54:52-07:00
+
+#### Coming From:
+
+Unreleased 08d55a9
+
+#### Purpose:
+
+Record the owner's decision that the two games keep separate display settings across a swap, and the open question about the window's sizing, so both are settled in writing before anyone changes them.
+
+#### Outcome:
+
+The owner asked why Red Alert 2 opened at a different resolution after using **Play Red Alert 2** from Yuri's Revenge's main menu, whether the two were meant to be linked, and what upstream does. **The difference is intended and is the originals' own split:** each engine reads and writes its own `[Video]` block -- Yuri's Revenge `RA2MD.INI` (`options.cpp:260` reading, `:363` writing in the generated unit), Red Alert 2 `ra2.ini` (`:439`, `:545`) -- so on this installation `ra2.ini` holds 1920x1080 from the earlier Linux play and `RA2MD.INI` holds 1024x768. `GAME-008` supplies the rest of the picture: Yuri's Revenge's shell is fixed at 800x600 and its chosen resolution sizes only the battlefield, while Red Alert 2 takes its INI mode at startup. Reproduced rather than inferred, on `build/linux-one` with a write folder seeded to those two sizes: the log shows `engine 0: Yuri's Revenge` at `primary 800x600`, then `swap: Red Alert 2 next` at `primary 1920x1080`, then a swap back at 800x600, the host keeping the window across each swap. Upstream (aquasock's `origin/main`, `fd085ba` v0.1.3) shares the window, the SDL and the port's own settings file between the two engines, but states no resolution policy and carries no mode across a swap; the port's own notes record the same boundary, that each game keeps its INI and saves "so neither game's Load menu lists the other's saves". **The owner's decision is to leave it as it is**, and `docs/PLAYING.md` now says so in its known-behaviour list so the question does not have to be re-derived. **A second subject was raised and is deliberately not acted on:** the owner's impression that the window's size is locked rather than freely resizable. That impression was not reproduced here -- on Linux the window is created `SDL_WINDOW_RESIZABLE` with a 320x240 minimum (`platform/sdl/host.cpp:871`), it is sized to the desktop at start by `size_window_to_desktop` when widescreen is on, a resize sets `layout_dirty` and the mode follows the window, and a scripted `window 1000 700` moved it and re-laid the menu's picture to `933x699 in 1000x700`. Both points are the owner's to take up with Eric J (wormeyman) and upstream's author rather than to change unilaterally, which is why this cycle changes no code. The core-syntax audit was performed: `.ai/core.md` was not changed, this entry carries the six canonical sections in order ending with `---`, its number follows entry 48, and it lists no `.ai/` path under Files Modified.
+
+#### Next Steps:
+
+The display question is now written down and needs no code: raise it with Eric J (wormeyman) and with upstream's author, together with the owner's window-sizing impression, and decide whether the combined app should ever carry a mode across a swap -- doing so would be a new port behaviour, not a restoration, since neither original nor upstream does it. Independently still open from entry 48: the release decision entry 45 deferred (fork or upstream, which version, whether the Linux artifact rides a 0.1.4 tag; nothing tagged, published or staged), and the YR dialogs whose list boxes have only ever been driven by control id.
+
+#### Files Modified:
+
+- docs/PLAYING.md
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---
