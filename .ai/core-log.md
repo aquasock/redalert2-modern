@@ -1363,3 +1363,33 @@ The branch `linux-native-aquasock` is now known to be worth reading rather than 
 - User Test: N/A
 
 ---
+
+## 47 COMMIT Unreleased 2026-12-09T05:37:26-07:00
+
+#### Coming From:
+
+Unreleased 8ffe99c
+
+#### Purpose:
+
+Move the repository from the root disk to the GIT SSD, where the user keeps every other repository, and make the familiar path resolve to it.
+
+#### Outcome:
+
+The repository had lived at `/home/vash/GIT/redalert2-modern`, a plain directory on the root filesystem (`/dev/nvme0n1p2`), while the user's other 76 repositories are on a separate 954 GB ext4 SSD mounted at `/run/media/vash/GIT` (`/dev/nvme1n1p1`, fstab entry with `nofail`). The user's intent had always been for `/home/vash/GIT` to be that SSD, and the directory was a stray with nothing in it but this repository. **`/home/vash/GIT` is now a symlink to `/run/media/vash/GIT`**, so the repository lives at `/run/media/vash/GIT/redalert2-modern` while every absolute path the project and its build folders already contain keeps resolving unchanged. **The build folders could not be carried across and were rebuilt rather than fixed:** CMake caches the absolute source path (`CMAKE_HOME_DIRECTORY`), and a build run from the new path failed at link time before deleting the output it had already replaced, which is how `yr-engine.so` went missing. They are disposable artifacts (2.0 GB of the 2.8 GB total), so `build/linux`, `build/linux-one` and the older `build/sh-linux` were cleared and both configured and built fresh on the SSD: `build/linux-one` for `ra2yr-native` with `ra2-engine.so` and `yr-engine.so`, `build/linux` for `ra2-native`. Both were then run from the new location: Red Alert 2 reached a menu (`reached menu +5843 ms`), and Yuri's Revenge started through the combined launcher (`one-game: engine 0: Yuri's Revenge`, `reached menu +13635 ms`). **The copy was verified before the original was removed:** `git status`, `HEAD` (`8ffe99c`), all three branches, `git fsck`, a file count excluding `build` (11,056 on both sides) and an `rsync --dry-run` reporting only `.git/index` (mtime, from the git commands run in the new copy) as different. The original was then deleted, freeing 2.8 GB on the root filesystem. **Nothing in the repository's history, branches or remotes changed**; this is a working-copy relocation only. The uncommitted `yr/tools/yr_data.py` change from the movie-list investigation was carried across intact and is still uncommitted. The core-syntax audit was performed: `.ai/core.md` was not changed, this entry carries the six canonical sections in order ending with `---`, its number follows entry 46, and it lists no `.ai/` path under Files Modified.
+
+#### Next Steps:
+
+The movie list remains unfixed and unchanged: the `yr_data.py` record-array work is in the tree, the three tables now load (525 to 528 globals, pointer-drop count unchanged at 193), and Options' Movies list is still empty while Red Alert 2's shows "Intro Movie" — a second fault not yet found, to be picked up with fresh eyes. Anyone working in this repository now works on `/run/media/vash/GIT/redalert2-modern` by way of `/home/vash/GIT`; if the SSD is not mounted, that path dangles (fstab's `nofail`), and a build folder must be regenerated rather than moved if the path ever changes again.
+
+#### Files Modified:
+
+None.
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---
