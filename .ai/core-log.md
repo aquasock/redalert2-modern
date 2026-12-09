@@ -1055,3 +1055,33 @@ Play on. `-fno-strict-return` is now on every platform, so any other fall-off-th
 
 - CMakeLists.txt
 - .ai/core-reference.md
+
+## 37 COMMIT Unreleased 2026-12-08T20:05:23-07:00
+
+#### Coming From:
+
+Unreleased 730b597
+
+#### Purpose:
+
+Bring README.md and `.ai/core-reference.md` up to date with Yuri's Revenge running on Linux.
+
+#### Outcome:
+
+README.md gained, in the Status table, an accurate Linux row: Red Alert 2's entry is unchanged in substance, and Yuri's Revenge is now recorded as building and running as its own binary (`yr-native`) through the main menu, the Options and Movies screens, the campaign picker, the start of a campaign mission, and a skirmish through an MCV deploy and unit orders, with the honest limits kept (no campaign play past a mission's opening, no YR saves, no LAN, the played checks still not run on Linux, and saves still not exchanged with the other platforms in either direction). The Linux build section gained the Yuri's Revenge recipe, which had existed only in the session that produced it: a second build folder with `-DRA2_NATIVE_YR=ON -DRA2_NATIVE_COMBINED=ON`, the targets `yr-native` and `yr-engine`, and the note that Ubuntu's clang packages are versioned and must be named the way `build.sh`'s `pick_cc` picks them. That recipe was **verified before commit**: run verbatim it first failed (`clang` is not in PATH on this machine, only `clang-21`), was corrected to the versioned names, and then configured cleanly from an empty folder (`Configuring done`, `435 YR units`, 9 with COFF labels) with both targets present in the generated build. The same section now states the data requirement that cost this session several hours: Yuri's Revenge is an expansion whose data is split between `ra2md.mix` and Red Alert 2's `ra2.mix`, `Init_Bootstrap_Mixfiles` wants `RA2.MIX` as well as `RA2MD.MIX`, and a YR-only folder fails twice over -- a silent null dereference in the screen layout while loading art, then, once `ra2.mix` is present, "Failed to initialize. Please reinstall." -- so both games go in one folder as the 2001 installer did. `.ai/core-reference.md` was revised in place under its own "a record holds what is true now" rule rather than appended to: GAME-006 now says the YR check carries no `.text` hash and explains why the accepted `.text` named a compilation no pressing carries (retail 1.000 and patched 1.001 share not one 4 KiB block), replacing its earlier "the port refuses this build" text; WIN32-004 dropped the claim that `DisplayClass::ProcessClickCoords` is unimplemented, which was wrong -- it is `ScrollClass::Resolve_Point` under another name and the alias generator had missed it (TOOL-010) -- and gained a line saying a null call is not automatically a missing function; the fast-lookup index and the two routing rows were updated to match, and a new `OBJ-005` records the build-system fact that the Linux YR configure needs `ra2_windows_coff_sources`, which this tree defines only under `if(WIN32)`, with the warning that upstream's `cmake/linux.cmake` must not be taken wholesale for it. The core-syntax audit was performed: `.ai/core.md` was not changed, this entry follows the canonical six-section template with its `---` terminator and Status lines, and the record count and ids were checked for duplicates. Two conformance defects found and left as settled history rather than rewritten, as `.ai/core-syntax.md` directs: entries 29 and 31 through 36 in this log (30 conforms) were written before this document was consulted and so lack the `#### Status:` section and `---` terminator, and they list `.ai/core-reference.md` under Files Modified, which is now prohibited; this entry and those after it conform.
+
+#### Next Steps:
+
+The remaining documentation gap is `docs/PLAYING.md`, which still does not say that Yuri's Revenge needs Red Alert 2's data in the same folder; it was outside this cycle's named scope and needs the same paragraph the README now carries. Separately, `build.sh` has no Linux target for Yuri's Revenge, so the README documents a hand-rolled cmake invocation where every other platform says `./build.sh <target>`; adding `linux-one` beside `build_linux` would let that section say `./build.sh linux-one`, and that is an engineering change needing approval.
+
+#### Files Modified:
+
+- README.md
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---

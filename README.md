@@ -26,7 +26,7 @@ compatibility promise for any particular machine.
 | macOS (Apple silicon) | The reference platform. Built and played through the campaign, skirmish, saves and the combined RA2 + Yuri's Revenge app; every check in `Checks` below is written and run against it. |
 | iPhone/iPad | Built and played on a device and in the Simulator, both games in one app. |
 | Windows (x86_64) | Built and played on Windows 10/11; its automated checks also run under Wine on a Mac. |
-| Linux (x86_64) | **New and less proven.** Built with clang, libc++ and lld, and played: the intro movie, a skirmish, its in-game menus, audio on PipeWire, and a 1920x1080 widescreen mode all work. A skirmish save written on Linux loads back on Linux. Saves have **not** been exchanged with the Mac or Windows builds in either direction, so whether a Linux save opens elsewhere is unverified. The campaign, LAN and the Enhancements page have not been exercised on Linux, and the played checks below have not been run against it. |
+| Linux (x86_64) | **New and less proven.** Built with clang, libc++ and lld, and played: Red Alert 2's intro movie, a skirmish, its in-game menus, audio on PipeWire, and a 1920x1080 widescreen mode all work, and a skirmish save written on Linux loads back on Linux. **Yuri's Revenge** builds and runs as its own binary (`yr-native`): the main menu, the Options and Movies screens, the campaign picker, the start of a campaign mission, and a skirmish through an MCV deploy and unit orders all work. Not yet exercised on Linux: playing a campaign mission past its opening, YR saves, LAN, and the played checks below. Saves have **not** been exchanged with the Mac or Windows builds in either direction, so whether a Linux save opens elsewhere is unverified. |
 
 The Linux target is a native ELF build: no Wine and no emulation. Wine is only mentioned elsewhere in this file as
 the way the Windows build's checks are run from a Mac.
@@ -159,6 +159,29 @@ RA2_DATA_DIR=<your game folder> ./build/linux/ra2-native --data-dir "$RA2_DATA_D
 
 The game reads the same folder the other targets read (`docs/PLAYING.md`), and `BINKW32.DLL` in it is needed for the
 movies. Without it the game still runs and the movies play black, which the log says.
+
+**Yuri's Revenge on Linux** has no `build.sh` target yet; configure a second build folder and build its own binary.
+The same compiler, libc++ and llvm-mingw are needed, and the targets are `yr-native` (Yuri's Revenge alone) and
+`yr-engine` (its engine module for the combined app). Ubuntu's clang packages are **versioned** (`clang-21`), and
+`build.sh` picks whichever of `clang++`, `clang++-21`, `clang++-20`, `clang++-19` exists; name the same one here:
+
+```
+cmake -S . -B build/linux-one -G Ninja -DCMAKE_BUILD_TYPE=Release \
+      -DRA2_NATIVE_YR=ON -DRA2_NATIVE_COMBINED=ON \
+      -DCMAKE_C_COMPILER=clang-21 -DCMAKE_CXX_COMPILER=clang++-21 -DCMAKE_ASM_COMPILER=clang-21 \
+      -DCMAKE_CXX_FLAGS=-stdlib=libc++ -DCMAKE_EXE_LINKER_FLAGS="-stdlib=libc++ -fuse-ld=lld"
+cmake --build build/linux-one --target yr-native
+./build/linux-one/yr-native --data-dir <your Yuri's Revenge folder>
+```
+
+**Yuri's Revenge needs Red Alert 2's files too.** It is an expansion: its data is split between its own `ra2md.mix`
+and Red Alert 2's `ra2.mix`, and `Init_Bootstrap_Mixfiles` looks for `RA2.MIX` as well as `RA2MD.MIX` (the sub-mixes
+`CONQMD.MIX`, `CONQUER.MIX`, `CAMEOMD.MIX` and `CAMEO.MIX` resolve inside those two). A folder holding only what is on
+the Yuri's Revenge disc fails in two stages, neither of them clearly: with `ra2.mix` absent the game's screen layout
+dereferences a null surface while loading its art and the process dies with no message at all; with `ra2.mix` present
+but the rest of Red Alert 2's data missing it reaches "Failed to initialize. Please reinstall." Install both games
+into **one** folder, as the 2001 installer did, and point `--data-dir` at it. On Linux the two directories can simply
+be merged (hard links are enough); the reference layout is a single directory holding both games' files.
 
 One behaviour to know when running it without a desktop, from a script, or over a remote session: the game's own
 startup movie pauses itself while its window does not have input focus, so a run whose window never gets focus waits
