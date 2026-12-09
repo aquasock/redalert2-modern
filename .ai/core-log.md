@@ -1518,3 +1518,33 @@ The mouse-thread crash the owner reported first is still open and its fix is unp
 - User Test: PASS
 
 ---
+
+## 52 COMMIT Unreleased 2026-12-09T12:50:41-07:00
+
+#### Coming From:
+
+Unreleased 377bb1d
+
+#### Purpose:
+
+Record the one new finding from Eric J on PR #4 -- that a locked Wayland session stalls every Linux test instance -- so it cannot be mistaken for a port regression.
+
+#### Outcome:
+
+Eric J (wormeyman) reported on `aquasock/redalert2-modern#4` at 2026-12-09T19:11:28Z, while confirming that the cherry-pick pushed at `0722c4a` passes on his machine, that **a locked Plasma Wayland session stalls every game instance at the `window` milestone with 0 frames run**, because the compositor stops drawing for a locked screen. He noted it is not check-specific -- the plain skirmish test fails the same way -- so it reads exactly like a build regression. The same comment confirms the cherry-pick did what it claimed: `tests/lan_pair.py` played 18000 frames with 0 CRC differences between Alpha (18000) and Bravo (18011), Bravo opened the Sound dialog twice, and edge scroll measured 8.6 to 13.0 pixels a frame in the network game against 13.0 in the skirmish, where before the fix his machine got 13.0 against 8.0 and failed -- so the skirmish baseline really does run at 1024x768 now, which is the effect the fix was for. `.ai/core-reference.md` gained **`HOST-010`** with its index line and routing row, recorded as `SOURCED` rather than `VERIFIED`: it is the reporter's observation on his own Wayland desktop and has not been reproduced here, and this project's Linux machines run X11 (`XDG_SESSION_TYPE=x11`, `DISPLAY=:0.0`, no `WAYLAND_DISPLAY`), so the record says so and names the tell that distinguishes a lock from a regression -- a stall at `window`, the last milestone before any frame, hitting every instance started while the screen is locked. It also carries the "how to recognise it" line this file asks of records, so a future reader checks for a lock screen before suspecting the build. `docs/PLAYING.md` gained the same fact in its Linux known-issue bullet, in player terms (unlock and start again) and stating that X11 is what has been tested. The owner's decision was to record it and not to adopt Wayland: "i honestly dont want to test it either". Reference consistency was checked by script after the change: 46 records, 46 index lines, 44 routing rows, no dangling id, no duplicate, and `last_reviewed` moved to 2026-12-09. The core-syntax audit was performed: `.ai/core.md` was not changed, this entry carries the six canonical sections in order ending with `---`, its number follows entry 51, and it lists no `.ai/` path under Files Modified.
+
+#### Next Steps:
+
+Nothing follows from this record. Still open from entry 51: the mouse-thread crash is undiagnosed and its candidate fix in `port/src/ddraw_dsound.cpp` is uncommitted and unproven; ctest `yr-native-original-layouts` needs `${ra2_original_layouts_target}` in its command so it checks what the Linux build generates; and the release decision entry 45 deferred is still unmade.
+
+#### Files Modified:
+
+- docs/PLAYING.md
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---

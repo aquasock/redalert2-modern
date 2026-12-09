@@ -110,6 +110,7 @@ Topic IDs are the `record_id` prefix. An entry reserves a name; it does not clai
 | Why does changing video settings corrupt the picture until it crashes? | HOST | HOST-007 |
 | Why did the game crash after changing video settings? | HOST | HOST-008 |
 | Why are the menus wrong with Trackpad and wheel zoom on? | HOST | HOST-009 |
+| Why does a Linux test run stall at the window milestone with 0 frames? | HOST | HOST-010 |
 | Why does double-clicking a save in the Load dialog do nothing? | WIN32 | WIN32-002 |
 | Why does the YR Linux build fail on `__extern_always_inline`? | TOOL | TOOL-008 |
 | Why is the YR Linux build missing `mbstate_t`/`_rotl64` rewrites? | TOOL | TOOL-009 |
@@ -167,6 +168,7 @@ HOST-006: "on a plain (non-app) launch the saved fullscreen reached no window an
 HOST-007: "with Zoom gestures on, SetDisplayMode records the render-scaled screen (RB_Render_Size: the player's 1784x1080 becomes 3400x2128) and EnumDisplayModes offered it in Set Game Resolution; picking it ran RB_Render_Size again in Change_Display_Mode, growing the surfaces on every pick until the picture broke and the game aborted; RB_Nominal_Size (the inverse, from the recorded nominal_width/height) is now what the list adds"
 HOST-008: "ra2_host_widescreen_target derives a mode from the window's aspect and widescreen_mode rounds its width to a multiple of 8, so the window height jitter the user's log shows (1056 against 1052) moves the target exactly one quantum and back: 1784x1080 then 1792x1080, changing every 300 ms while the menus are open, each change rebuilding the game's surfaces; the fix treats a target within 16 points of the current mode as the same mode, measured at 54,595 decisions on a forced 1895x1056 window with one change (reaching that window's own mode) and none after; dormant on Linux now that widescreen is off by default there"
 HOST-009: "KNOWN BUG, not fixed: at render scale 2 the shell lays its menu out at 1x (800 game px) inside a 2x screen (2392 wide at a 1280x720 mode), so the menu fills only 33% of the texture; building the picture rect from pic_w shows the middle slice at 1:1 (content measured x 0..1039 of 1280) and building it from nominal_w fits the whole screen and halves the menu (dialog measured 427x307, and 800/2392*1280=428); neither mapping can place a 1x menu in a 2x screen; workaround enh_zoomgestures=off"
+HOST-010: "a locked Wayland session (reported on Plasma) stalls every game instance at the `window` milestone with 0 frames run -- the compositor stops drawing for a locked screen, so the present the instance waits for never comes; it is not check-specific (the plain skirmish test fails the same way) and looks exactly like a port regression; test with the session unlocked; this project's Linux machines are X11, so it is SOURCED from the reporter and not reproduced here"
 OBJ-001: "ld/lld synthesise __start_<name>/__stop_<name> only when <name> is a valid C identifier; a section named .rb_initarr gets no such symbols, one named ra2_initarr does"
 OBJ-002: "ld.so runs DT_INIT_ARRAY, built by lld from input sections named .init_array; renaming the section in the object's section-name string table removes it from that array and the linker keeps it in link order as an ordinary section"
 OBJ-003: "two strong definitions of one symbol are a link error in ELF; STB_WEAK on all but one selects the strong one, and --allow-multiple-definition keeps the first in link order"
@@ -430,6 +432,18 @@ Records are grouped in the order of the topic catalog, and numbered within each 
     - "ra2/glue/zoom_native.inc: RB_Render_Size (the 168/32 render scaling)"
     - "Measured with a temporary RA2_NATIVE_LAYOUT_LOG print and by pixel bounds on RA2_NATIVE_WINDOW_DUMP output"
   verification: "Measured on this machine at 1280x720 in a 1280x720 window: the print gave `pic 2392x1408 nominal 1280x720 usable 1280x720 scale 1.0000 r 2`; with the picture rect built from pic_w the dump's content spanned x 0..1039 of 1280; built from nominal_w the dialog measured 427x307; with the enhancement off the log reads `layout: menu 1280x720 at the scale of 1280x720: picture 0,0 1280x720 in 1280x720` and the menu is correct. The identical-to-upstream comparison was made with git show origin/main against the working file. Three failed attempts at this are recorded in core-log entry 29 so they are not repeated (core-log entry 29)."
+
+- record_id: HOST-010
+  kind: HOST
+  topic_id: HOST
+  title: "A locked Wayland session stalls every Linux test instance at the window milestone with 0 frames"
+  status: SOURCED
+  verified_date: 2026-12-09
+  statement: "On a desktop under a Wayland compositor (reported on Plasma), a locked session stalls every game instance at the `window` milestone with 0 frames run: the compositor stops drawing for a locked screen, so the instance never gets the present it waits for. It is not specific to any one check -- the plain skirmish test fails identically -- and it looks exactly like a port regression because the run reports a milestone and then no progress."
+  consequence: "Test runs on a Linux desktop must be made with the session unlocked. If a run stalls at `window` with `frames run 0`, check for a lock screen before suspecting the build. This project's own Linux machines are X11 (`XDG_SESSION_TYPE=x11`, no `WAYLAND_DISPLAY`), so nothing here depends on the behaviour either way; it matters only to testers on Wayland. **How to recognise it:** the stall is at `window`, the last milestone before any frame, and it happens to every instance started while the screen is locked, concurrently or not."
+  sources:
+    - "Eric J (wormeyman), PR aquasock/redalert2-modern#4 comment 2026-12-09T19:11:28Z: 'a locked Plasma Wayland session stalls every instance at the window milestone with 0 frames, because the compositor stops drawing for a locked screen. The plain skirmish test fails the same way, so a lock looks like a regression when it isn't.'"
+  verification: "**Not reproduced on this project's hardware**: reported by a tester on their own Wayland desktop, and every Linux machine this project has measured runs X11 (`XDG_SESSION_TYPE=x11`, `DISPLAY=:0.0`, no `WAYLAND_DISPLAY`), so the fact is SOURCED from that report and has not been confirmed here. The reporter's runs before the lock (18000 frames, 0 CRC differences) and after it are on the same machine, which is what distinguishes a lock from a build change."
 
 - record_id: WIN32-002
   kind: WIN32

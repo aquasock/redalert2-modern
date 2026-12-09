@@ -221,7 +221,9 @@ directories can simply be merged; hard links are enough.
   Widescreen needs `RA2_NATIVE_WIDESCREEN=1`
   in the environment, and Alt+Return toggles fullscreen even though the on-screen hint still names the Mac keys. Its
   startup movie pauses while its window lacks input focus, so a run started from a script or over a remote session
-  should set `RA2_NATIVE_IGNORE_FOCUS=1`; a window you click is fine.
+  should set `RA2_NATIVE_IGNORE_FOCUS=1`; a window you click is fine. The tested desktop is **X11**: under a Wayland
+  compositor (reported on Plasma) a **locked screen** stalls the game at start-up with no frames drawn, because the
+  compositor stops drawing for a locked session — unlock and start it again. Nothing else has been tried on Wayland.
 - **iPhone/iPad:** the first start needs about 2 GB of game files copied onto the device. After you quit to the menu
   with Exit Game, the screen may stay black. Close and reopen the app.
 - **Mac:** on very long loads the pointer may show the spinning wheel for a moment. A game folder on a slow network
