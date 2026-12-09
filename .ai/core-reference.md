@@ -116,6 +116,7 @@ Topic IDs are the `record_id` prefix. An entry reserves a name; it does not clai
 | Why does YR say "Failed to initialize. Please reinstall."? | GAME | GAME-007 |
 | Why does the YR Options screen (or any dialog text) trap? | WIN32 | WIN32-003 |
 | Why does a YR campaign mission trap on loading? | WIN32 | WIN32-004 |
+| Why does YR trap on ProcessClickCoords (in-game clicks)? | TOOL | TOOL-010 |
 | Why is a patched YR gamemd.exe refused for its `.text`? | GAME | GAME-006 |
 | Why can `basic_string<unsigned short>` not be instantiated? | TOOL | TOOL-003 |
 | Why does a renamed `.init_array` no longer run at load? | OBJ | OBJ-002 |
@@ -169,6 +170,7 @@ TOOL-006: "Ubuntu 26.04 carries clang 21.1.8, libc++/libc++abi/libunwind 21.1.8,
 TOOL-007: "the route scripts' clicks are 1024x768 game pixels and the game runs at its own RA2.INI [Video] size, so a 640x480 install starts no game; ra2/tools/ra2_test_data.py builds <build>/test-data (links to the install, RA2.INI and RA2MD.INI at RB_TEST_SCREEN=1024x768, install read-only)"
 TOOL-008: "glibc's sys/cdefs.h picks its extern-inline form from __GNUC_STDC_INLINE__ or __GNUC_GNU_INLINE__, and -fms-compatibility hides the __GNUC__ clang would define (the mingw headers need to see not-gcc-7+), so glibc never defines __extern_always_inline and its <string.h>/<stdlib.h> overloads do not parse; platform/linux/dialect_linux.hpp defines __GNUC_GNU_INLINE__ for the RA2 units, yr/sdk/yr_prelude.h does not, and adding it there changed nothing (580 errors either way, measured) because the prelude is force-included after glibc has decided -- put it in yr_units_objs compile definitions"
 TOOL-009: "yr/tools/yr_sdk.py has two rewrite tables, POST and POST_LP64; POST_LP64 (corecrt.h mbstate_t behind !defined(__linux__), and winnt.h _rotl64/_rotr64 to RA2_ULONG_PH because clang declares its own MSVC intrinsics on an x86_64 target taking a 64-bit long) is applied only when --lp64-host is passed, and yr/yr.cmake passed it on neither the Apple nor the Windows branch -- so the Linux build generated headers with the mingw mbstate_t and the __int64 _rotl64, and clashing declarations followed; the x86_64 Windows build sidesteps the same clash with -isystem over the toolchain headers and the __INTRINSIC_DEFINED__*64 guards in yr/sdk/yr_prelude.h"
+TOOL-010: "yr/tools/yr_aliases.py on Linux must set PREFIX='_' (ELF objects read in the Mach-O spelling, as the Windows build reads COFF) because its by-functions.csv-name pass is guarded on sym.startswith('__Z'); reading ELF names bare (_Z...) skips that pass entirely and silently drops 21 aliases, and one of them was DisplayClass::ProcessClickCoords -> ScrollClass::Resolve_Point (same address 0x00692300), whose absence put a link-closure trap on every in-game click; the output file must still be written bare because this tree's link_closure.py reads ELF names bare, so a trap count of 148 (wormeyman's linux-native number) is the parity check"
 LIC-001: "the rebuild tree is GPL-3.0-or-later with Electronic Arts' section 7 terms; this project's own code is GPL-3.0-or-later; no game file may be redistributed"
 ```
 
@@ -519,6 +521,21 @@ Records are grouped in the order of the topic catalog, and numbered within each 
     - "vendor/ra2-rebuild/src/ion.cpp: Ion_Sensitives_Should_Be_Offline, \"RA2: always false (0x51FC80)\""
     - "gamemd.exe: the disassembly of all three"
   verification: "Measured 2026-12-08. Before: `unrecovered INIClass::GetTechnoType` then SIGSEGV (TRAP_CONTINUE's garbage return), on the scripted path Single Player 719,239 -> New Campaign 719,222 -> Allied 318,115 of an 800x600 window. After GetTechnoType: `unrecovered HouseClass::IonSensitivesShouldBeOffline`, abort. After both: the same run survives 60 s, the log shows the mission's own 640x480 mode being set, and `DisplayClass::ProcessClickCoords` traps 596 times on the first in-game frames. Not verified: any actual gameplay, since that trap aborts."
+
+- record_id: TOOL-010
+  kind: TOOL
+  topic_id: TOOL
+  title: "The YR Linux alias generator must read ELF names in the Mach-O spelling, or it silently drops 21 aliases"
+  status: VERIFIED
+  verified_date: 2026-12-08
+  statement: "`yr/tools/yr_aliases.py` binds a symbol the units leave undefined to the function the tree defines at the same address. Its second pass keys on the `function.csv` name of a matched function, and that pass opens with `if not sym.startswith('__Z') or '(' not in dem: continue` -- two leading underscores, the Mach-O spelling. So the tool has to read the objects in that spelling. On Windows it does (`PREFIX='_'`, COFF read in the Mach-O spelling). The Linux branch had instead used `PREFIX=''` (ELF names bare: `_Z9Init_Gamev`), which makes that guard false for **every** symbol and skips the pass entirely -- **21 aliases silently never generated**, with no error and no warning. One of them was `DisplayClass::ProcessClickCoords` -> `ScrollClass::Resolve_Point` (both at 0x00692300; `Resolve_Point` is defined in scroll.cpp:98, so the function itself was never missing). Without the alias the closure supplies a trap, and it fires on the first in-game frame because `ProcessClickCoords` runs on every mouse position."
+  consequence: "Fixed by setting `PREFIX, ELF = '_', True` on Linux and adding an ELF branch to `demangle()` that converts to the host spelling for `c++filt` and back. The **output file is still written bare** (`_Z...`): this tree's `tools/link_closure.py` reads ELF names bare, and writing the Mach-O spelling -- which is what wormeyman's tree does, its own link_closure having been changed to match -- took the trap count from 174 to **706**. Two conventions therefore coexist in one file, which is why the record exists: the generator compares in the Mach-O spelling and the file is emitted in the bare one. **Parity check: 148 traps**, the same number wormeyman's `linux-native` build produces."
+  sources:
+    - "yr/tools/yr_aliases.py: the `not sym.startswith('__Z')` guard, PREFIX, demangle, and the out_spelling conversion"
+    - "tools/link_closure.py: reads ELF names bare (PREFIX stays '')"
+    - "wormeyman/linux-native yr/tools/yr_aliases.py and yr/tools/yr_data.py: the same convention, its full Linux set"
+    - "vendor/ra2-decomp/src/scroll.cpp:98: ScrollClass::Resolve_Point, the real definition"
+  verification: "Measured 2026-12-08 on this machine. Before: 174 traps, aliases 330, `unrecovered DisplayClass::ProcessClickCoords` then SIGABRT on the first in-game frame. With PREFIX '_' but the file also emitted in Mach-O spelling: 706 traps (the bare-reading link_closure broke). With the conversion added: 344 aliases, 148 traps -- identical to `wormeyman/linux-native`'s build configured the same way -- and `grep ProcessClickCoords link_closure.c` returns 0. User-confirmed: the campaign mission loads and units select and move."
 
 - record_id: OBJ-001
   kind: OBJ

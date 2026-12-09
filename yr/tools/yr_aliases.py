@@ -61,12 +61,19 @@ def msvc_name(sym):
 
 
 def demangle(names):
+    if ELF:
+        # The Linux build (lane L2): the host's c++filt reads the ELF spelling (no leading underscore). A plain name
+        # comes back in the Mach-O spelling, as the Mac's c++filt leaves it, for the underscore drop in main().
+        elf = [n[1:] for n in names]
+        out = subprocess.run([host_tools.tool('c++filt')], input='\n'.join(elf), capture_output=True, text=True).stdout.split('\n')
+        return {n: (d if e.startswith('_Z') else n) for n, e, d in zip(names, elf, out)}
     out = subprocess.run([host_tools.tool('c++filt')], input='\n'.join(names), capture_output=True, text=True).stdout.split('\n')
     return dict(zip(names, out))
 
 
 NM = 'nm'
 PREFIX = ''   # '_' on Windows (lane Y13): COFF names are read in the Mach-O spelling, as link_closure.py does
+ELF = False   # the Linux build (lane L2): ELF names, read in the Mach-O spelling as COFF's (PREFIX '_')
 
 
 def nm(paths):
@@ -104,12 +111,16 @@ def main():
     ap.add_argument('--target', choices=('apple', 'windows', 'linux'), default='apple')
     ap.add_argument('--nm', default='nm', help="nm for the objects (Windows: the toolchain's llvm-nm)")
     a = ap.parse_args()
-    global NM, PREFIX
+    global NM, PREFIX, ELF
     NM = a.nm
     if a.target == 'windows':
         PREFIX = '_'
-    # Linux (ELF) names carry no leading underscore, as the Mac's objects do: PREFIX stays ''. The
-    # platform is only named so the build can say which it is (--nm the host's nm).
+    elif a.target == 'linux':
+        # ELF names are read in the Mach-O spelling, as the Windows build's COFF ones are (PREFIX '_'):
+        # the by-functions.csv-name pass below keys on '__Z', and every address-name list this tool reads
+        # is written in that spelling. Reading them bare (_Z...) skips that pass entirely and silently
+        # loses its aliases -- 21 of them, ProcessClickCoords among them (core-log entry 35).
+        PREFIX, ELF = '_', True
     paths = [l.strip() for l in a.inputs.read_text().splitlines() if l.strip()]
     defined, undefined = nm(paths)
     dem_undefined = demangle(sorted(undefined))
@@ -178,21 +189,19 @@ def main():
         if len(candidates) == 1 and candidates[0][0] != sym:
             rows.append((sym, candidates[0][0]))
             by_csv.append('# 0x%08X %s -> %s' % (address, dem, candidates[0][1]))
-    # The table is written in the Mach-O spelling, one leading underscore on every name (a mangled
-    # name is __Z...), because that is how link_closure.py reads COFF too. ELF objects carry none:
-    # nm gives _Z9Init_Gamev, so the table's __Z9Init_Gamev has to lose one underscore to match
-    # (PREFIX is '' for the native Linux build, '_' for Windows).
-    def obj_spelling(sym):
-        return sym[1:] if not PREFIX and sym.startswith('_') else sym
     for line in NAME_ALIASES.read_text().splitlines():
         if line and not line.startswith(('#', 'alias\t')):
             alias, target = line.split('\t')[:2]
-            alias, target = obj_spelling(alias), obj_spelling(target)
             if alias in undefined and target in defined:
                 rows.append((alias, target))
+    # The file's spelling is what the link tools read: this tree's tools/link_closure.py reads ELF names
+    # bare (_Z...), so one leading underscore comes off on the way out (the Windows build's COFF readers
+    # want it kept). The lists are compared in the Mach-O spelling above; only the file is converted.
+    def out_spelling(sym):
+        return sym[1:] if ELF and sym.startswith('_') else sym
     a.out.write_text('# yr_aliases.py: YR address names bound to the definition at that address\n'
                      + ''.join(l + '\n' for l in by_csv) + 'alias\ttarget\n'
-                     + ''.join('%s\t%s\n' % r for r in rows))
+                     + ''.join('%s\t%s\n' % (out_spelling(x), out_spelling(y)) for x, y in rows))
     print('yr_aliases: %d address names bound (%d by functions.csv name), %d left' % (len(rows), len(by_csv), unbound))
 
 

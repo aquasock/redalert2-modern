@@ -1009,3 +1009,26 @@ Fix the crash when a YR campaign mission loads.
 
 - yr/glue/yr_twins.cpp
 - .ai/core-reference.md
+
+## 35 COMMIT Unreleased 2026-12-08T19:50:00-07:00
+
+#### Coming From:
+
+Unreleased d42bb0d
+
+#### Purpose:
+
+Fix the trap that stopped Yuri's Revenge gameplay: `DisplayClass::ProcessClickCoords`.
+
+#### Outcome:
+
+**YR is playable -- units select and move.** The function was never missing; it was **bound under a different name in the two trees**. `ScrollClass::Resolve_Point(Point2D const&, Cell&, Coord&, ObjectClass*&, bool&, bool&)` is defined (scroll.cpp:98) and already linked in our build, and it is the same function: `yr_aliases.py`'s address-name pass maps `0x00692300` to it, exactly as the Red Alert 2 tree's `rebase` maps it to the same target. wormeyman's build produces that alias; ours did not, and the difference was **one line of convention**. His `yr_aliases.py` on Linux sets `PREFIX='_'` -- it reads ELF objects **in the Mach-O spelling**, as the Windows build reads COFF -- and its by-`functions.csv`-name pass is guarded on `if not sym.startswith('__Z')`. Our Linux branch had set `PREFIX=''` (ELF names bare, `_Z...`), so that guard skipped the **entire** pass: 21 aliases were silently never generated, `ProcessClickCoords` among them, and the closure's trap took its place. Fixed by adopting his convention -- `PREFIX, ELF = '_', True` on Linux, `demangle()` converting to the host spelling for `c++filt` and back -- while the *output file* is still written in bare spelling, because this tree's `tools/link_closure.py` reads ELF names bare. **Verified by parity:** our build now reports `yr_aliases: 344 address names bound (15 by functions.csv name)`, generates the alias, and its trap count is **148 -- the same number as his linux-native build**. Before: 174 traps, `ProcessClickCoords` among them, SIGABRT on the first in-game frame. After: the scripted path Single Player -> New Campaign -> Allied loads the mission with **zero** unrecovered symbols, and the user confirms units select and move. **Method note:** this was found by building his `wormeyman/linux-native` in a worktree (`/tmp/wm-main`) and comparing artefacts rather than reading source -- his build had 0 closure refs to `ProcessClickCoords` and ours had the trap; `diff` of the two `aliases.tsv` outputs then named `ScrollClass::Resolve_Point`, and the generator diff showed why. The earlier conclusion in entry 34 that this was ~2700 bytes needing reconstruction from `gamemd.exe` was **wrong** -- it was an alias regression in our own Linux branch. His `main` branch is arm64/Mac-only and fails to build for Linux (`RA2PORT_ALLOW_HOST`, `off64_t`); `linux-native` is main + 45 commits and is the Linux tree.
+
+#### Next Steps:
+
+Nothing blocking play. Worth running the rest of his YR suites against this build to find further gaps (`yr-native-controls`, `yr-native-skirmish-smoke`); the alignment with his trap count means we should be at parity with his Linux port. `docs/PLAYING.md` still does not say YR needs Red Alert 2's data in the same folder.
+
+#### Files Modified:
+
+- yr/tools/yr_aliases.py
+- .ai/core-reference.md
