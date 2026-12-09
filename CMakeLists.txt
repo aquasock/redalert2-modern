@@ -150,11 +150,17 @@ if(RA2_NATIVE_YR)
     # The VC6 dialect on mingw-w64 headers (platform/win/dialect_win.hpp), before the prelude.
     target_compile_options(ra2_dialect BEFORE INTERFACE
       "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include ${CMAKE_CURRENT_SOURCE_DIR}/platform/win/dialect_win.hpp>")
-    # A function that falls off its end without a return (VC6 left eax as it was) returns as on the Mac, whose clang
-    # has -fno-strict-return by default; mingw's clang put a trap (int3) there (lane P19: Yuri's Revenge's
-    # TechnoClass::VoiceDeploy at an MCV's deploy click, "Red Alert 2 stopped" on codex1's PC).
-    target_compile_options(ra2_dialect INTERFACE "$<$<COMPILE_LANGUAGE:CXX>:-fno-strict-return>")
   endif()
+  # A function that falls off its end without a return (VC6 left eax as it was) returns as on the Mac, whose clang
+  # has -fno-strict-return by default; mingw's clang put a trap (int3) there (lane P19: Yuri's Revenge's
+  # TechnoClass::VoiceDeploy at an MCV's deploy click, "Red Alert 2 stopped" on codex1's PC).
+  # Not Windows-only: the recovered tree is full of `int` functions that never return a value (TechnoClass's
+  # VoiceDeploy, VoiceEnter, VoiceHarvest, VoiceCapture, ...), because VC6 left eax as it was and the Mac's clang
+  # keeps a function's fall-off-end path reachable by default. Upstream clang does NOT: strict-return became the
+  # default, so on the Linux build the paths after such a call are made unreachable and the game jumps to null --
+  # the same crash lane P19 fixed on mingw, seen at a Yuri's Revenge MCV's deploy click (Player_Assign_Mission ->
+  # VoiceDeploy), reproduced 2026-12-08 and fixed by giving Linux the flag too (core-log entry 36).
+  target_compile_options(ra2_dialect INTERFACE "$<$<COMPILE_LANGUAGE:CXX>:-fno-strict-return>")
   # The host's Apple frameworks and zlib, and what link_closure.py counts as system.
   if(WIN32)
     set(ra2_closure_frameworks "")

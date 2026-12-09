@@ -117,6 +117,7 @@ Topic IDs are the `record_id` prefix. An entry reserves a name; it does not clai
 | Why does the YR Options screen (or any dialog text) trap? | WIN32 | WIN32-003 |
 | Why does a YR campaign mission trap on loading? | WIN32 | WIN32-004 |
 | Why does YR trap on ProcessClickCoords (in-game clicks)? | TOOL | TOOL-010 |
+| Why does YR crash at an MCV deploy click on rip=0? | TOOL | TOOL-011 |
 | Why is a patched YR gamemd.exe refused for its `.text`? | GAME | GAME-006 |
 | Why can `basic_string<unsigned short>` not be instantiated? | TOOL | TOOL-003 |
 | Why does a renamed `.init_array` no longer run at load? | OBJ | OBJ-002 |
@@ -171,6 +172,7 @@ TOOL-007: "the route scripts' clicks are 1024x768 game pixels and the game runs 
 TOOL-008: "glibc's sys/cdefs.h picks its extern-inline form from __GNUC_STDC_INLINE__ or __GNUC_GNU_INLINE__, and -fms-compatibility hides the __GNUC__ clang would define (the mingw headers need to see not-gcc-7+), so glibc never defines __extern_always_inline and its <string.h>/<stdlib.h> overloads do not parse; platform/linux/dialect_linux.hpp defines __GNUC_GNU_INLINE__ for the RA2 units, yr/sdk/yr_prelude.h does not, and adding it there changed nothing (580 errors either way, measured) because the prelude is force-included after glibc has decided -- put it in yr_units_objs compile definitions"
 TOOL-009: "yr/tools/yr_sdk.py has two rewrite tables, POST and POST_LP64; POST_LP64 (corecrt.h mbstate_t behind !defined(__linux__), and winnt.h _rotl64/_rotr64 to RA2_ULONG_PH because clang declares its own MSVC intrinsics on an x86_64 target taking a 64-bit long) is applied only when --lp64-host is passed, and yr/yr.cmake passed it on neither the Apple nor the Windows branch -- so the Linux build generated headers with the mingw mbstate_t and the __int64 _rotl64, and clashing declarations followed; the x86_64 Windows build sidesteps the same clash with -isystem over the toolchain headers and the __INTRINSIC_DEFINED__*64 guards in yr/sdk/yr_prelude.h"
 TOOL-010: "yr/tools/yr_aliases.py on Linux must set PREFIX='_' (ELF objects read in the Mach-O spelling, as the Windows build reads COFF) because its by-functions.csv-name pass is guarded on sym.startswith('__Z'); reading ELF names bare (_Z...) skips that pass entirely and silently drops 21 aliases, and one of them was DisplayClass::ProcessClickCoords -> ScrollClass::Resolve_Point (same address 0x00692300), whose absence put a link-closure trap on every in-game click; the output file must still be written bare because this tree's link_closure.py reads ELF names bare, so a trap count of 148 (wormeyman's linux-native number) is the parity check"
+TOOL-011: "clang strict-return became the default, so a function declared int that falls off its end (VC6 left eax alone; TechnoClass::VoiceDeploy, VoiceEnter, VoiceHarvest, VoiceCapture) makes every path after its call unreachable and the game jumps to null -- the Mac is safe because -fno-strict-return is the Apple default and mingw needed it explicitly (lane P19), but the CMakeLists flag sat inside if(WIN32) and so never applied to Linux, where an MCV deploy click crashed at rip=0 with a valid object and a non-null vtable slot"
 LIC-001: "the rebuild tree is GPL-3.0-or-later with Electronic Arts' section 7 terms; this project's own code is GPL-3.0-or-later; no game file may be redistributed"
 ```
 
@@ -536,6 +538,22 @@ Records are grouped in the order of the topic catalog, and numbered within each 
     - "wormeyman/linux-native yr/tools/yr_aliases.py and yr/tools/yr_data.py: the same convention, its full Linux set"
     - "vendor/ra2-decomp/src/scroll.cpp:98: ScrollClass::Resolve_Point, the real definition"
   verification: "Measured 2026-12-08 on this machine. Before: 174 traps, aliases 330, `unrecovered DisplayClass::ProcessClickCoords` then SIGABRT on the first in-game frame. With PREFIX '_' but the file also emitted in Mach-O spelling: 706 traps (the bare-reading link_closure broke). With the conversion added: 344 aliases, 148 traps -- identical to `wormeyman/linux-native`'s build configured the same way -- and `grep ProcessClickCoords link_closure.c` returns 0. User-confirmed: the campaign mission loads and units select and move."
+
+- record_id: TOOL-011
+  kind: TOOL
+  topic_id: TOOL
+  title: "-fno-strict-return is required on every platform, not only Windows: upstream clang made strict-return the default"
+  status: VERIFIED
+  verified_date: 2026-12-08
+  statement: "The recovered tree is full of functions declared `int` that never return a value (`TechnoClass::VoiceDeploy` is `int VoiceDeploy(void)` with no `return`; so are `VoiceEnter`, `VoiceHarvest`, `VoiceCapture`), because VC6 left `eax` as it was. Apple's clang keeps a function's fall-off-the-end path reachable **by default** (`-fno-strict-return` is the Apple default), so the Mac build was always safe. mingw's clang needed it explicitly -- `CMakeLists.txt` has carried `target_compile_options(ra2_dialect INTERFACE ...-fno-strict-return)` since lane P19, whose comment names this exact symptom: *\"Yuri's Revenge's TechnoClass::VoiceDeploy at an MCV's deploy click\"*. But that line sat **inside `if(WIN32)`**, so no Linux build ever had it. **Upstream clang made strict-return the default**, which means on Linux the code after such a call is treated as unreachable and the game jumps to null."
+  consequence: "Fixed by moving the flag out of the `WIN32` block so every target gets it (453 compile lines, was 0). Any other fall-off-the-end function in the tree is covered by the same change. **How to recognise it:** `rip = 0` with a *valid* object pointer, a *valid* vtable, and a *non-null* target slot -- nothing is missing, which is what distinguishes it from a declared-never-defined function (WIN32-003, WIN32-004) where the closure supplies a trap and prints `unrecovered`. Also a gdb warning: with no debug info an unwind through a vtable produces plausible-looking but false frames; a return address that resolves into a *vtable* symbol (e.g. `vtable for UnitTypeClass`) means the frame is bogus and the disassembly of the suspected caller is the reliable source."
+  sources:
+    - "CMakeLists.txt: the ra2_dialect options block and what lane P19's comment records"
+    - "vendor/ra2-decomp/src/techno.cpp:7113: int TechnoClass::VoiceDeploy(void) with no return"
+    - "vendor/ra2-decomp/include/techno.h:450-453: the int-returning virtuals"
+    - "vendor/ra2-decomp/src/techno.cpp:4022: Player_Assign_Mission's MISSION_UNLOAD -> VoiceDeploy"
+    - "docs/regressions.md (upstream): the P19-yrcrash row"
+  verification: "Measured 2026-12-08 on this machine. Before: a scripted skirmish + MCV deploy click (`s3+8000 key D`) faults at `rip=0`; `r13` a valid UnitClass, its vtable `vtable for UnitClass + 16`, slot `0x700` = `0x555555b92ad0` (non-null); `build.ninja` had **0** occurrences of `-fno-strict-return`. `enh_hdvehicles=0` and `=2` both faulted identically (exit 139, 0 traps), exonerating HD vehicles. After moving the flag: 453 occurrences, and the user confirms the MCV deploys."
 
 - record_id: OBJ-001
   kind: OBJ

@@ -1032,3 +1032,26 @@ Nothing blocking play. Worth running the rest of his YR suites against this buil
 
 - yr/tools/yr_aliases.py
 - .ai/core-reference.md
+
+## 36 COMMIT Unreleased 2026-12-08T20:10:00-07:00
+
+#### Coming From:
+
+Unreleased cea62c7
+
+#### Purpose:
+
+Fix the crash on deploying the MCV (a Yuri's Revenge skirmish).
+
+#### Outcome:
+
+**The MCV deploys; user-confirmed.** The cause was a **clang default**, not a missing function and not the HD-vehicles enhancement (which was tested and exonerated: `enh_hdvehicles=0` and `=2` both crashed identically, `exit=139`, zero traps). The recovered tree is full of functions declared `int` that never return a value -- `TechnoClass::VoiceDeploy`, `VoiceEnter`, `VoiceHarvest`, `VoiceCapture` -- because VC6 left `eax` as it was, and the Mac's clang keeps a fall-off-the-end path reachable **by default** (`-fno-strict-return` is the Apple default). **Upstream clang made strict-return the default**, so on the Linux build the code after such a call is treated as unreachable and the game jumps to null. `CMakeLists.txt` already had the fix, with a comment naming this exact symptom -- *"Yuri's Revenge's TechnoClass::VoiceDeploy at an MCV's deploy click"*, lane P19 -- but it sat inside `if(WIN32)`, because upstream hit it on mingw. The flag now applies to every target: `target_compile_options(ra2_dialect INTERFACE ...-fno-strict-return)` moved out of the `WIN32` block, so 453 compile lines carry it (was 0). **Evidence chain:** the fault is `rip=0` with a valid `UnitClass` object (`rbx`), a valid vtable (`vtable for UnitClass + 16`), and a **non-null** vtable slot at `0x700` (`0x555555b92ad0`) -- so nothing is missing; the compiler removed the return path. The first backtrace (`TechnoClass::Response_Select` under `Do_MISSION_DECONSTRUCTION`) was a **misattribution**: with no debug info gdb unwound through the vtable, and a return address at `0x555555b87230` resolves into `UnitTypeClass`'s vtable, not code. The reliable frame came from disassembling `Player_Assign_Mission` itself: `call *0x700(%rax)` after the `MISSION_MOVE`/`MISSION_ATTACK` compare, i.e. the virtual `VoiceDeploy`, matching `Player_Assign_Mission`'s source at techno.cpp:4022. Two hypotheses were raised and disproved before this one -- HD vehicles (both settings crash) and `Response_Select` (gdb artefact) -- and both are recorded as such.
+
+#### Next Steps:
+
+Play on. `-fno-strict-return` is now on every platform, so any other fall-off-the-end function in the tree is safe too; the flag's comment says why it is not Windows-only.
+
+#### Files Modified:
+
+- CMakeLists.txt
+- .ai/core-reference.md
