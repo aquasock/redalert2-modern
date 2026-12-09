@@ -857,3 +857,26 @@ The user should enter and leave fullscreen and change resolution by hand to conf
 - Build: PASS
 - Deployment: PASS
 - User Test: PASS
+
+## 29 COMMIT Unreleased 2026-12-08T17:25:00-07:00
+
+#### Coming From:
+
+Unreleased 94678ad
+
+#### Purpose:
+
+Record a known bug rather than fix it, at the user's direction: with Trackpad and wheel zoom on, the menus lay out wrongly, and the user does not want it pursued ("its so weird... log it as a known bug. I really dont want to dive into fixing it").
+
+#### Outcome:
+
+**The bug.** With the Trackpad and wheel zoom enhancement **on** (render scale 2), the shell's menus -- the Options page and the resolution-change dialogs -- appear at the wrong size and place: cut off at the right with black to their left, or, when the picture rectangle is corrected to the nominal size instead, at about half size and centred. With that enhancement **off** everything is correct. The user's workaround, applied: `enh_zoomgestures=off` in the settings file, after which the menus are readable and the game is stable. The map's wheel/pinch zoom below 1x is what that costs. **Measured, not guessed.** `RA2_NATIVE_LAYOUT_LOG=1` (a temporary print in `update_layout_scaled`, since removed) at 1280x720 in a 1280x720 window reported `pic 2392x1408 nominal 1280x720 usable 1280x720 scale 1.0000 r 2`. The picture rectangle was then built from `pic_w`/`pic_h` -- the render-scaled screen -- instead of `nominal_w`/`nominal_h`: 2392x1408 centred on a 1280x720 window, so the window showed only the middle slice of it at 1:1. Pixel bounds on a window dump confirmed it: content spanned x 0..1039 of 1280. Changing that one expression to `nominal_w`/`nominal_h` was tried and **is not the answer**: the dialog then measured 427x307, and `800 / 2392 * 1280 = 428` explains exactly that number -- the menu is an 800-game-pixel object inside a 2392-wide screen, so fitting the whole screen into the window halves the menu. **Why neither mapping can work.** At render scale 2 the game lays the shell's menu out at 1x (800 game pixels wide) inside a screen that is 2x in its map column (2392 wide), so the menu occupies only 33% of the texture, in a region the host has no way to identify from `update_layout_scaled` alone. A correct fix has to know which parts of the screen are render-scaled and which are not -- the render-scale architecture in `ra2/glue/zoom_native.inc` and `update_layout_scaled` -- and that code is **inherited, not written here**: `update_layout_scaled` is byte-for-byte identical to `origin/main`'s (8138 bytes both) and `zoom_native.inc` exists upstream. Three attempts at this were made this session and all were wrong or incomplete: the widescreen aspect clamp (which fixed a different trigger, portrait windows), the `pic_w` -> `nominal` change (measured to be wrong, reverted), and the fullscreen crash fix (a real bug, but a different one). Recorded so the next attempt does not repeat them. A core-syntax audit was performed: `.ai/core.md` is unchanged, this entry follows the canonical template and ordering, and the log holds twenty-nine entries against the 100-entry limit.
+
+#### Next Steps:
+
+Whoever takes this needs the render-scale layout, not the window sizing. The log switch is a one-line print at the top of `update_layout_scaled`'s non-play branch (`platform/sdl/host.cpp`, the `double scale = SDL_min(...)` line) printing `pic_w`, `pic_h`, `nominal_w`, `nominal_h`, `usable.w`, `usable.h`, `scale` and `r`; those six numbers settle any hypothesis in one run. The user has declined to pursue it and set the enhancement off.
+
+#### Files Modified:
+
+- .ai/core-log.md
+- .ai/core-reference.md
