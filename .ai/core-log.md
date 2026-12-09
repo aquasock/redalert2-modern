@@ -1237,3 +1237,33 @@ Three documents were audited against what has actually been verified, and only g
 - User Test: N/A
 
 ---
+
+## 43 COMMIT Unreleased 2026-12-08T21:19:10-07:00
+
+#### Coming From:
+
+Unreleased 93e5f5d
+
+#### Purpose:
+
+Restore the two records `GAME-005` and `HOST-008` that had fast-lookup and routing entries with no record behind them, by re-verifying their subjects rather than transcribing their index summaries.
+
+#### Outcome:
+
+The reference is now internally consistent: 43 records, 43 index lines, no duplicate ids, and no routing row pointing at a missing record (checked by script after the change). **`GAME-005`** was rebuilt from measurement. Read from source: `Read_Scenario_INI` (scenario.cpp:1717-1728) splits on `Session.Type`, applying `Options.Difficulty` only under `GAME_NORMAL` and otherwise taking `Scen->Difficulty` from `Session.Options.AIDifficulty` with `CDifficulty = DIFF_COUNT - 1 - Scen->Difficulty`; `DIFF_COUNT` is 3 (`diff.hh`). Measured, twice: a skirmish run at `[Options] Difficulty=0` and again at `Difficulty=2` reported the identical state both times (`scenario 0, scenario AI 2, player house 1`), confirming the slider never reaches a skirmish; and the per-level bias table is the port's own `RA2_NATIVE_DIFF_LOG=1` output (`Easy armor 1.19 rof 0.79 build 0.79 teamdelay 2000`, `Normal 1.00/1.00/1.00/2500`, `Hard 0.79/1.19/1.00/3500`, firepower and cost 1.00 throughout). The earlier index line carried those numbers but had them as a repetition of a past run; the record now cites what was re-measured, and adds firepower and cost which the index omitted. It also records something the index did not: `Options.Difficulty` is clamped 0..4 while `DIFF_COUNT` is 3, so a hand-edited `Difficulty=4` makes the campaign branch compute `CDifficulty = -2` and `house.cpp` index `Rule->Diff[-2]`; both UI sliders are 0..2 and the campaign picker's button (`0x40E`) copies its slider into `Options.Difficulty` before the scenario loads, so normal play cannot reach it, but a non-UI load path was **not** tested and the record says so rather than claiming the case is safe. This corrects an earlier core-log claim that a hand-edited `Difficulty=4` was "too" safe on the strength of the campaign-selection switch, which is not the code path `Read_Scenario_INI` takes. **`HOST-008`** was likewise rebuilt and its number corrected. The mechanism is read from `host.cpp` (`widescreen_mode` rounds width to a multiple of 8; the 16-point band is the fix) and the pre-fix oscillation comes from the user's crash log as recorded in core-log entry 22, not from a fresh reproduction -- reproducing it would mean removing the band. The **index's "35,596 decisions" was wrong and is replaced**: the count is however many times the shell's idle step asks in the interval, so it is not a constant, and my re-measurement over 20 s on a forced 1895x1056 window logged 54,595 decisions with **one** change (reaching that window's own 1376x768) and none for the remaining ~54,594, where an earlier note had reported "0 changes out of the same 35,596" by counting only the settled portion. The record also states what the index omitted: the crash attributed to the loop was never reproduced, and the path is now **dormant on Linux** since `94678ad` made widescreen follow upstream's `#if defined(__APPLE__)`, so it applies only with `RA2_NATIVE_WIDESCREEN=1`. The core-syntax audit was performed: `.ai/core.md` was not changed, this entry carries the six canonical sections in order ending with `---`, its number follows entry 42, and it lists no `.ai/` path under Files Modified.
+
+#### Next Steps:
+
+No reference inconsistency remains. The one open question either record raises is `GAME-005`'s out-of-range case: whether a load path other than the UI (a save, or a scenario started without the campaign picker) can carry a hand-edited `Difficulty=4` into `Rule->Diff[]`, which would need either a guard or a demonstration that it cannot happen.
+
+#### Files Modified:
+
+None.
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---
