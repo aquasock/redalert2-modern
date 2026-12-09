@@ -69,7 +69,8 @@ have their own sections below.
 | `./build.sh windows-one` | `build/windows-one/RA2/`: both games for Windows, `RA2.exe` (the folder is the app) |
 | `./build.sh linux` | `build/linux/ra2-native`: Red Alert 2 for Linux x86_64 |
 | `./build.sh all` | mac, mac-one, ios simulator, windows, yr-windows and windows-one in turn |
-| `packaging/make_release.sh` | `dist/`: the binary release (Mac zip, Windows zip, unsigned iOS .ipa, notes, SHA-256 sums; players: `docs/PLAYING.md`) |
+| `packaging/make_release.sh` | `dist/`: the binary release (Mac zip, Windows zip, unsigned iOS .ipa, notes, SHA-256 sums; players: `docs/PLAYING.md`). Runs on a Mac |
+| `packaging/make_release_linux.sh` | `dist/RA2-linux-x64.tar.gz` and its sums: the two Linux binaries with a .desktop file, icon and notices. Runs on Linux, and only packages what it built there |
 
 Prerequisites (the script downloads and installs nothing):
 
@@ -96,6 +97,13 @@ Prerequisites (the script downloads and installs nothing):
 The Mac and Simulator apps are signed ad hoc; nothing is notarised or signed with a developer identity. The release
 (`packaging/make_release.sh`) ships the Mac app ad-hoc signed and the iOS app unsigned, for players to sign with
 their own Apple ID (`docs/PLAYING.md`).
+
+The Linux release is its own script (`packaging/make_release_linux.sh`), because the Linux binaries have to be built
+on Linux and `make_release.sh` packages from a Mac. It builds both games, writes `dist/RA2-linux-x64.tar.gz` with the
+same licence and source notices, and asserts what the tarball requires: the newest `GLIBC_` symbol either binary asks
+for must be no newer than the version it records (2.43 at present -- Red Alert 2 needs 2.42 for `pthread_gettid_np`,
+Yuri's Revenge 2.43 for `sqrtf`, which the units' `-frounding-math` keeps out of line). It ships the two standalone
+games rather than one combined program, because the combined launcher has no Linux branch yet.
 
 ### Building on a Windows PC
 

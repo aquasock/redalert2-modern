@@ -1267,3 +1267,35 @@ None.
 - User Test: N/A
 
 ---
+
+## 44 COMMIT Unreleased 2026-12-08T21:47:39-07:00
+
+#### Coming From:
+
+Unreleased 262ecd0
+
+#### Purpose:
+
+Package the Linux build as a distributable tarball.
+
+#### Outcome:
+
+`packaging/make_release_linux.sh` produces `dist/RA2-linux-x64.tar.gz` (6.8 MB) containing `ra2-native`, `yr-native`, a `.desktop` file, a 256-pixel icon, `README.txt` and the same `licenses/` folder the other artifacts carry, plus `dist/SHA256SUMS-linux.txt`. It is a separate script from `make_release.sh` because that one packages the Mac, Windows and iOS artifacts and therefore runs on a Mac with `ditto`/`otool`/`codesign`, while the Linux binaries have to be built on Linux; it shares `packaging/notices.sh` and `tools/check_tree.py`'s game-data refusals, and takes the same `--no-build`/`--allow-dirty`/`--game-exe`/`--yr-exe` arguments. **Verified by running it**, not by reading it: the tarball was extracted to a clean folder and both binaries reached a main menu from it (`run-to: reached menu ... dialog #0 shown (11 controls)` for each), with no game file inside (`find` for mix/shp/exe/sav found none), and the scan against the real `game.exe` and `gamemd.exe` reported none of their sampled code or resource pieces in either binary. Three limits of the artifact were established while doing it. **(1) The combined app does not build on Linux yet:** `yr/combined/one_game.cpp` includes `<copyfile.h>` and uses `mach-o/dyld.h` to copy each engine bundle into a fresh image, so the tarball ships the two standalone games instead of one program; Yuri's Revenge still needs Red Alert 2's files in the same folder. **(2) The binaries need glibc 2.43, not 2.42, and the two differ:** `ra2-native` needs 2.42 for `pthread_gettid_np`, `yr-native` needs 2.43 for `sqrtf`. The cause is read, not guessed: the units are compiled with `-frounding-math`, which stops clang inlining `sqrtf` into `sqrtss` (confirmed on a two-line test), and glibc 2.43 introduced a new versioned `sqrtf`; Red Alert 2's tree never calls it, which is why only the YR binary carries it. Binding to `sqrtf@GLIBC_2.2.5` would drop the floor back to 2.42, but that is a link change and was left out of a packaging cycle. **(3) No AppImage:** an AppImage's premise is running on older systems, and a binary needing glibc 2.42+ runs on fewer machines than the plain tarball suggests, so the tarball is the honest artifact until that floor comes down. The script enforces its own claims rather than documenting them: it reads the newest `GLIBC_` symbol version out of each binary and fails if either exceeds the version it records, and it fails if `packaging/release/README.txt` does not state that same version, so the artifact and the text a player reads cannot drift apart. All three guards were made to fail on purpose before being trusted -- `RA2_LINUX_GLIBC=2.42` refused the YR binary, a doctored README stating 2.30 was refused, and the scan and notices checks passed against the real installs. `README.md` gained the script in its build table and a paragraph on why Linux packages separately and what it asserts; `packaging/release/README.txt`, which becomes the tarball's own `README.txt`, gained Linux in its platform list and a short paragraph on unpacking, the glibc 2.43 and SDL3 requirement, the shared game folder and the `.desktop` file. The core-syntax audit was performed: `.ai/core.md` was not changed, this entry carries the six canonical sections in order ending with `---`, its number follows entry 43, and it lists no `.ai/` path under Files Modified.
+
+#### Next Steps:
+
+Three things would each improve the artifact and none is packaging alone. The glibc floor could come down to 2.42 by binding `sqrtf` to `GLIBC_2.2.5`, or lower still by replacing `pthread_gettid_np` with each thread publishing its own tid (the `gettid()` symbol is 2.30 and the raw syscall has no floor) and suppressing the `__isoc23_*` family that glibc 2.38 introduced. The combined launcher could get a Linux branch -- copying the engine `.so` with plain I/O and reading `/proc/self/exe` instead of `_NSGetExecutablePath` -- which would make the tarball one program like the Mac and Windows releases. And the tarball is not yet wired into anything that publishes it: `dist/` is gitignored and the owner still cuts releases by hand.
+
+#### Files Modified:
+
+- packaging/make_release_linux.sh
+- packaging/release/README.txt
+- README.md
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---
