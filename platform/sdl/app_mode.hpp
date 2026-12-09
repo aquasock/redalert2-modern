@@ -268,10 +268,15 @@ std::string wait_pick(Pick &p)
 }
 // Where the folder picker first opens, and where the app keeps its own files (the setup
 // question's wording). Windows (lane C7): the system's default folder; SDL's Windows
-// dialog splits a Mac path into a folder and a file name.
+// dialog splits a Mac path into a folder and a file name. Linux (lane L1, as wormeyman's
+// linux-native has it): the home folder, because a game lives anywhere under it (a Steam
+// library, a Wine prefix), and the app's own files are host_linux.cpp's XDG data folder.
 #if defined(_WIN32)
 const char *const kDefaultFolder = nullptr;
 const char kOwnFiles[] = "in your AppData folder";
+#elif defined(__linux__)
+const char *const kDefaultFolder = getenv("HOME");
+const char kOwnFiles[] = "in ~/.local/share/RA2Native";
 #else
 const char *const kDefaultFolder = "/Applications";
 const char kOwnFiles[] = "in your Library";

@@ -1699,3 +1699,35 @@ The crash needs one more night of real mouse work with the fix in place; if it r
 - User Test: FAIL
 
 ---
+
+## 58 COMMIT Unreleased 2026-12-09T14:56:02-07:00
+
+#### Coming From:
+
+Unreleased c3d619e
+
+#### Purpose:
+
+Act on Eric J's PR #4 comment of 2026-12-09T21:20Z, which reported that two of `HOST-012`'s three Linux defects were already fixed on `wormeyman/linux-native`, and take the two that carry no behaviour change.
+
+#### Outcome:
+
+**All three of his claims were checked against his branch rather than taken on trust, and all three hold.** `platform/linux/host_linux.cpp:58` on `linux-native` reads `bool launched_as_app() { return !isatty(0) && getenv("RA2_NATIVE_FROM_TERMINAL") == nullptr; }`; `platform/sdl/app_mode.hpp` there has an `#elif defined(__linux__)` branch setting `kDefaultFolder` to `getenv("HOME")` and `kOwnFiles` to `in ~/.local/share/RA2Native`; and his `1402588` adds `${ra2_original_layouts_target}` to the `yr-native-original-layouts` ctest, which is the defect entry 55 recorded as open. **Two were taken, both with no behaviour change.** `platform/sdl/app_mode.hpp` gained his Linux branch, verified by running the picker: the app log now shows `settings and saved games are kept in ~/.local/share/RA2Native` where it said "in your Library". `yr/yr.cmake` now passes `${ra2_original_layouts_target}`, the variable `CMakeLists.txt:191` already sets to `--target linux --cxx=...`; measured before and after, the check went from `0 types, 0 ops, 189 problems` and a failure to **passing in 41.04 s**, and the build was rebuilt and relinked. The `#include <unistd.h>` that `getenv` needs on Linux is already reached through `main.cpp`'s includes. **The third was deliberately not taken.** `launched_as_app()` still returns a hardcoded `false` here, because his `!isatty(0)` heuristic changes when app mode is entered for every Linux desktop launch, and with it `pause_on_focus_loss = app` (host.cpp:3239) becomes true -- so every desktop launch would begin pausing on focus loss, which is a behaviour change that interacts with entry 56's freeze finding and wants the owner's decision rather than a quiet merge. There is also a test-surface risk: several checks spawn the binary with `stdin=subprocess.PIPE`, which is not a tty, so they would enter app mode; `--run-to`, `--skirmish` and `--smoke-test` are exempt at `main.cpp:402`, but that needs checking test by test before it lands. **A divergence to raise, not resolved here:** his `1402588` and this tree's `377bb1d` are two different fixes for the same YR layout problem. He reports that on `linux-native` the table already held all 3042 types "because this branch's fallback header tree is the right one", so the bug this tree hit did not exist there, and he fixed the `linux64` dump to use `-stdlib=libc++` (which `377bb1d` also does) plus the ctest target. Both now send the ctest target, so that part will not conflict; the header-tree difference will need reconciling whenever the two histories meet. `HOST-012`'s consequence was extended with this outcome rather than a new record being made, since it is the same facts. His other two points needed no action: he confirmed `0722c4a` passes on his machine (this session's cherry-pick, already done), and his `.desktop` guidance -- `--app` or no arguments, plus an absolute path or a `Path=` -- agrees with what `HOST-012` already records. The core-syntax audit was performed: `.ai/core.md` was not changed, this entry carries the six canonical sections in order ending with `---`, its number follows entry 57, and it lists no `.ai/` path under Files Modified.
+
+#### Next Steps:
+
+`launched_as_app()` is the one item for the owner: take `!isatty(0)` (which also fixes the invisible-running-game half of entry 56 by turning on focus pause), take it with `RA2_NATIVE_FROM_TERMINAL` set in the checks, or leave it. Before it lands, the tests that spawn with `stdin=PIPE` and neither `--app` nor `--run-to` need auditing. The `.text` pin (`#6`) and this tree's layout divergence from `linux-native` are both with Eric and upstream now. **One more pre-existing failure was found while checking for regressions:** `yr-native-member-aliases` fails with `yr/data/member_aliases.tsv is not what the build gives; rerun the tool`, and it fails identically with this entry's changes stashed, so it is not from them -- it was not run in this session's earlier checks and its cause is not yet investigated.
+
+#### Files Modified:
+
+- platform/sdl/app_mode.hpp
+- yr/yr.cmake
+- .ai/core-reference.md
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---

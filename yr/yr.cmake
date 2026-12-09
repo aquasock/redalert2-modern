@@ -380,9 +380,12 @@ set_tests_properties(yr-native-skirmish-long PROPERTIES SKIP_RETURN_CODE 77 TIME
 
 # ctest yr-native-original-layouts (lane Y10): every type in yr/data/original_save_types.txt has an i686
 # layout of gamemd.exe's size whose members all pair with the arm64 layout, and every vtable owner's name
-# could be mangled (tools/original_layouts.py --game yr --check).
+# could be mangled (tools/original_layouts.py --game yr --check). <target> makes the dump for THIS host's
+# target: without it the tool falls back to the arm64 Darwin triple, which clang rejects for linux, and the
+# check reported 0 types and 189 problems (lane L1, as wormeyman's linux-native 1402588 has it).
 add_test(NAME yr-native-original-layouts COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/original_layouts.py"
-         --game yr --build "${CMAKE_CURRENT_BINARY_DIR}" --out "${CMAKE_CURRENT_BINARY_DIR}/yr_original_layouts_check.cpp" --check)
+         --game yr --build "${CMAKE_CURRENT_BINARY_DIR}" --out "${CMAKE_CURRENT_BINARY_DIR}/yr_original_layouts_check.cpp"
+         ${ra2_original_layouts_target} --check)
 # ctest yr-native-member-aliases (lane Y15): yr/data/member_aliases.tsv (gamemd.exe globals inside a defined
 # object, bound to its members) is what this build's layouts and undefined globals give.
 add_test(NAME yr-native-member-aliases COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/yr/tools/yr_member_aliases.py"
