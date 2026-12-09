@@ -1457,3 +1457,33 @@ The display question is now written down and needs no code: raise it with Eric J
 - User Test: N/A
 
 ---
+
+## 50 COMMIT Unreleased 2026-12-09T09:57:05-07:00
+
+#### Coming From:
+
+Unreleased 1d66f2b
+
+#### Purpose:
+
+Repeat for Yuri's Revenge the Enhancements comparison entry 24 ran for Red Alert 2, so Picture scaling and HD vehicles have a measured verdict in both games rather than only in one.
+
+#### Outcome:
+
+Both YR rows are verified, using entry 24's own method so the numbers compare directly. **Picture scaling**, at a fixed 1224x768 window (picture at 1.28x), three runs of the YR main menu, one per mode, counted over the same 235,008-pixel sample (every 4th pixel of the frame) that entry 24 used: distinct colours were **sharp 9,851, nearest 435, smooth 13,415** against Red Alert 2's recorded **sharp 9,537, nearest 459, smooth 13,256**, and the share of pixels carrying a colour `nearest` never produces was **sharp 11.6%, smooth 15.5%** against RA2's 11.2% and 15.1% -- the same three distinct results in the same order, as expected of the same shell artwork at the same scale. Read by eye on a 3x crop of the menu's Internet/Network/Movies & Credits buttons, sharp keeps hard pixel edges with intact letterforms, nearest is blocky with rougher text, and smooth is soft and anti-aliased. **Two `sharp` runs initially differed in 68 of 768 rows**; the differing pixels lie in window x 957..1075, y 60..127, the menu's animated corner widget, and outside that rectangle the two runs are pixel-identical, so the comparison is a controlled one -- recomputed with the corner excluded over 231,408 pixels the counts are sharp 8,495, nearest 281, smooth 11,664, with 10.9% and 14.4% unique. **HD vehicles:** `yr-native-hd-vehicles` passes (110.79 s) with **2x showing 10,561 screen pixels in its last count of 20 (`renders 60,528 blits 71,536 mismatched 0`) and 3x showing 10,480 in its last count (`renders 12,708 blits 13,061 mismatched 0`)**, and two plain skirmish runs at 2x reported `mismatched 0` with `drops 0` and 12,541 and 15,828 pixels shown, so the Nx layer runs, its images agree with the 1x pixels they stand for and no picture falls back to 1x. The 2x work measured 5.25 to 11.2 ms a picture between runs, which is this machine's powersave governor rather than the port (entries 25 and 26). **One thing was not obtained and is recorded as such:** a pixel-identical before/after picture pair for HD. The skirmish chooses its start positions per run, so a first montage compared two different bases and was discarded; the step-server campaign route (fixed seed, `yr-native`, `advance N`) parks at frame 0 with no vehicles in view, and at 900 ticks the two runs' object IDs have already diverged, so they are no longer the same frame. A true pair needs a recorded replay replayed twice at different HD settings, which is new tooling and was not built here -- so the HD verdict rests on the counters alone, exactly as entry 24 judged Red Alert 2's HD vehicles. Nothing in the repository changed: the comparison was driven by two diagnostic scripts kept outside the tree (`/tmp/cmp/compare.py` and `/tmp/cmp/step_hd.py`), and the runs were left to end on their own with no process outstanding. The core-syntax audit was performed: `.ai/core.md` was not changed, this entry carries the six canonical sections in order ending with `---`, its number follows entry 49, and Files Modified records that this cycle changed no tracked file.
+
+#### Next Steps:
+
+Both Enhancements rows now have a measured verdict in both games, so nothing is outstanding on them; if a picture pair for HD vehicles is ever wanted, the work is a deterministic replay tool that records a YR skirmish once and replays it twice with the setting changed, which does not exist yet. Independently still open: the display-settings question entry 49 put in writing for Eric J (wormeyman) and upstream's author, the release decision entry 45 deferred (fork or upstream, which version, whether the Linux artifact rides a 0.1.4 tag; nothing tagged, published or staged), and the YR dialogs whose list boxes have only ever been driven by control id.
+
+#### Files Modified:
+
+None.
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---
