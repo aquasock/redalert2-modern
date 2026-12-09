@@ -1548,3 +1548,33 @@ Nothing follows from this record. Still open from entry 51: the mouse-thread cra
 - User Test: N/A
 
 ---
+
+## 53 COMMIT Unreleased 2026-12-09T12:54:37-07:00
+
+#### Coming From:
+
+Unreleased bbb9af4
+
+#### Purpose:
+
+Answer the owner's question whether this port could run on a Raspberry Pi 5, and record the answer so the analysis is not redone.
+
+#### Outcome:
+
+`.ai/core-reference.md` gained **`HOST-011`**, an `INFERRED` record of whether an aarch64 Linux build is feasible, with its index line and routing row. What the tree was inspected for, and what it showed: the game **already compiles and plays on arm64** -- the Mac and iPhone builds set `CMAKE_OSX_ARCHITECTURES arm64` -- and the port contains **no inline assembly and no SIMD intrinsics**; a search for `__asm__`, `asm(`, `_mm_`, SSE, MMX and NEON over `port/`, `ra2/glue/` and `yr/glue/` found none, and the files named `rb_asm_draw.cpp` and `yr_asm.cpp` are portable C++ rewrites of the original's assembly routines, not assembly. aarch64 Linux is LP64, the same data model as x86_64 Linux and arm64 macOS, which is what `TOOL-005` records as load-bearing, so the conversions and pointer widths the port already handles stay correct. **The obstacles are in the build tooling, not the game:** `tools/original_layouts.py` sets `TRIPLES['linux64']` to `-target x86_64-pc-linux-gnu` and that is what `--target linux` resolves to, and `yr/combined.cmake` passes the Darwin-only `-arch arm64`; the first is the generator that produces the save layouts, so it is load-bearing after the work of core-log entry 51. Two documented toolchain problems would **not** arise, because `TOOL-001` and `TOOL-009` are explicitly x86_64 problems, and `tools/link_closure.py` already lists `ld-linux-aarch64.so.1`. The record also states the risk is speed rather than correctness: HD vehicles is CPU-bound software blitting measured at 5.25 to 11.2 ms a picture on an i7-14700F, which a Pi 5's four Cortex-A76 cores may not meet at 2x and probably will not at 3x, while the base game needs only about 0.25 GB/s at 1920x1080 against the Pi 5's roughly 10 GB/s. **Nothing was built or measured:** there is no cross toolchain, no aarch64 sysroot under `/usr/aarch64-linux-gnu` and no `clang` on PATH on this machine, so the record is `INFERRED` from the build files and says so in its verification, with the performance expectation flagged as extrapolation rather than benchmark. The core-syntax audit was performed: `.ai/core.md` was not changed, this entry carries the six canonical sections in order ending with `---`, its number follows entry 52, and it lists no `.ai/` path under Files Modified.
+
+#### Next Steps:
+
+Nothing follows unless the owner pursues the hardware: the work would be an `aarch64-linux-gnu` triple in `tools/original_layouts.py`, the ELF path for the one-game link, and then a native build on a Pi. Still open and more urgent: the mouse-thread crash is undiagnosed and its candidate fix in `port/src/ddraw_dsound.cpp` is uncommitted and unproven, and ctest `yr-native-original-layouts` needs `${ra2_original_layouts_target}` in its command so it checks what the Linux build actually generates.
+
+#### Files Modified:
+
+None.
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---
