@@ -1206,3 +1206,34 @@ The Yuri's Revenge twin (`yr-native-lan-pair`) has not been run on Linux; `yr/te
 - User Test: N/A
 
 ---
+
+## 42 COMMIT Unreleased 2026-12-08T21:11:48-07:00
+
+#### Coming From:
+
+Unreleased 8cd8cfb
+
+#### Purpose:
+
+Bring the project's documents up to date after the two-client LAN check and the Yuri's Revenge work, and record the facts this session established that were not yet written down.
+
+#### Outcome:
+
+Three documents were audited against what has actually been verified, and only genuinely stale statements were changed. `README.md` said the LAN check and the played checks had not been exercised on Linux, which stopped being true when `ra2-main-lan-pair` passed (5,200 frames, zero per-frame CRC differences between two Linux copies on one machine); the Status table now says so and keeps the limit explicit, that LAN between *separate* machines is still untested. The `## Checks` section said the Linux target "has not yet been run through the played checks", corrected to name `ra2-main-lan-pair` as run and passing and the rest as not. The `## History` entry, which recorded only that Red Alert 2 reached the main menu on Linux, now records the Yuri's Revenge cycle on the same day with what it actually needed (the COFF label function, the LP64 header rewrites, the ELF initialiser section, the alias spelling) and the six functions `ra2-decomp` declares and never defines, which was written as "two" until the count was checked against `yr/glue/yr_twins.cpp` and corrected. `docs/PLAYING.md`'s Linux known-issue bullet said "LAN and the Enhancements page are untested"; LAN now works between two copies on one machine and the bullet says that with its scope, leaving the Enhancements page untested. `.ai/core-reference.md` gained two records for facts this session established by measurement and disassembly. `GAME-008` records that the shell always draws at 800x600 (`OptionsClass`'s `ShellWidth`/`ShellHeight` are constants and `Toggle_Display_Mode(false)` restores them, while the chosen resolution sizes only the mission) and that Yuri's Revenge's resolution picker has no Apply and no confirmation -- its combo handler writes `Options.ScreenWidth/Height` straight from the selected row, where Red Alert 2's rebuild calls `Mode_Prompt_Dialog` and `Test_Display_Mode_Dialog` first -- with the consequence that a port must not add an Apply button to YR to match RA2. `TOOL-012` records the two scaffolding traps that cost the LAN check hours: `--skirmish` does not start a game (it only makes `Select_Game` answer false once one has run, and the launcher the comments name, `tools/ra2_skirmish_wrap.py`, exists in neither tree), and a run with `--write-dir` reads the game's INI from the write folder rather than from `$HOME`, which is what made a 1024x768 script sit at 1920x1080. A cross-reference check of the reference was run afterwards: every record has an index line and no ids are duplicated, but **`GAME-005` and `HOST-008` remain dangling** -- they have fast-lookup and routing entries and no record behind them, a defect that predates this cycle (entry 37 noted it). They were deliberately **not** written: reconstructing either means re-verifying the whole flow it describes (the difficulty path through `Options.Difficulty`, `Session.Options.AIDifficulty`, `Scen->CDifficulty` and the per-opponent slots; the widescreen hysteresis loop), and writing them from the index summaries alone would put unverified claims in the file whose rule is to open the record before acting on it. That is left open and named rather than papered over. The core-syntax audit was performed: `.ai/core.md` was not changed, this entry carries the six canonical sections in order ending with `---`, its number follows entry 41, and it lists no `.ai/` path under Files Modified.
+
+#### Next Steps:
+
+`GAME-005` and `HOST-008` need their records restored by re-verifying their subjects, or their dangling index and routing rows removed -- a decision for the user, since removing them loses the measurements they hold. `yr/tests/yr_lan_pair.py` still carries the two scaffolding defects `TOOL-012` describes and has not been run on Linux, and the YR solo skirmish's menu coordinates would have to be measured separately from Red Alert 2's.
+
+#### Files Modified:
+
+- README.md
+- docs/PLAYING.md
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---

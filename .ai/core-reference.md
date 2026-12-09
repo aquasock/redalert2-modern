@@ -119,7 +119,9 @@ Topic IDs are the `record_id` prefix. An entry reserves a name; it does not clai
 | Why does YR trap on ProcessClickCoords (in-game clicks)? | TOOL | TOOL-010 |
 | Why does YR crash at an MCV deploy click on rip=0? | TOOL | TOOL-011 |
 | Why does YR not check `.text`, and why does a patched disc not match it? | GAME | GAME-006 |
+| Why is there no Apply button, and why do the menus stay 800x600 at any resolution? | GAME | GAME-008 |
 | Why does a YR Linux configure fail on `ra2_windows_coff_sources`? | OBJ | OBJ-005 |
+| Why does a `--skirmish` test run sit on the menu with no frames? | TOOL | TOOL-012 |
 | Why can `basic_string<unsigned short>` not be instantiated? | TOOL | TOOL-003 |
 | Why does a renamed `.init_array` no longer run at load? | OBJ | OBJ-002 |
 | Why do `__start_`/`__stop_` symbols not resolve for a section? | OBJ | OBJ-001 |
@@ -143,6 +145,7 @@ GAME-004: "Visual Details has two values, not three: position 0 = 0, any positio
 GAME-005: "no: the Options slider is the campaign's (Options.Difficulty, applied only when Session.Type == GAME_NORMAL); a skirmish takes Scen->Difficulty from Session.Options.AIDifficulty with CDifficulty = DIFF_COUNT-1-Difficulty, and each opponent's Easy/Normal/Hard from Session.Options.AISlots.Difficulties[] in the skirmish setup dialog; measured with Difficulty=2 and 0: identical (scenario 0, AI 2, house 1); where it applies the biases differ -- Easy armor 1.19 rof 0.79 build 0.79, Normal 1.00/1.00/1.00, Hard 0.79/1.19/1.00, team delay 2000/2500/3500"
 GAME-006: "Yuri's Revenge 1.001 is recognised by its section table plus .rdata/.data/.rsrc hashes, with no .text hash (the port never reads the code section); a retail 1.000 disc patched with the official YURI-1001-ENGLISH.exe reaches the accepted section layout and all three data hashes, and retail 1.000 and patched 1.001 share not one 4 KiB block of .text -- the patch is a full rebuild, so the accepted .text hash named a compilation no pressing carries"
 GAME-007: "Yuri's Revenge is an expansion: Init_Bootstrap_Mixfiles wants RA2.MIX beside RA2MD.MIX and Init_Secondary_Mixfiles' CONQMD/CONQUER/CAMEOMD/CAMEO resolve inside them, so a YR-only folder loads no art at all -- Load_Interface_Shapes gets nullptr for every SHP and Layout_Interface_Art dereferences it (a silent segfault), and with ra2.mix added but the rest missing, \"Failed to initialize. Please reinstall.\" (TXT_INITGAME_FAILED); both games go in one folder"
+GAME-008: "the shell (menus, dialogs) always draws at its own hardcoded 800x600 -- OptionsClass's ShellWidth/ShellHeight default to 800/600 and Toggle_Display_Mode(false) restores them -- while the resolution chosen in Options applies only in a mission (Toggle_Display_Mode(true) uses Options.ScreenWidth/Height); and Yuri's Revenge's Options dialog has no Apply and no confirm step: the combo box's CBN_SELCHANGE handler writes Options.ScreenWidth/Height straight from the selected row (0x55FDB0), unlike Red Alert 2's rebuild, whose handler calls Mode_Prompt_Dialog and Test_Display_Mode_Dialog first"
 DATA-001: "a start reads ra2.ini, language.mix, ra2.mix, maps01.mix, multi.mix, theme.mix, movies01.mix, wdt.mix and game.exe; BINKW32.DLL is needed only for movie video"
 DATA-002: "a save is an OLE compound file (d0cf11e0a1b11ae1), the original's format; Linux<->Windows (real and Wine), Linux<->macOS and Windows<->macOS all pass for RA2, macOS<->Linux for YR; round trips and a mid-combat save too; ~23,200 records over 58 types per RA2 load"
 VIDEO-001: "Bink 1: the port's decoder needs fixed tables read from the installed BINKW32.DLL (bink_video.cpp); without it frames decode black and the movie still paces correctly"
@@ -176,6 +179,7 @@ TOOL-008: "glibc's sys/cdefs.h picks its extern-inline form from __GNUC_STDC_INL
 TOOL-009: "yr/tools/yr_sdk.py has two rewrite tables, POST and POST_LP64; POST_LP64 (corecrt.h mbstate_t behind !defined(__linux__), and winnt.h _rotl64/_rotr64 to RA2_ULONG_PH because clang declares its own MSVC intrinsics on an x86_64 target taking a 64-bit long) is applied only when --lp64-host is passed, and yr/yr.cmake passed it on neither the Apple nor the Windows branch -- so the Linux build generated headers with the mingw mbstate_t and the __int64 _rotl64, and clashing declarations followed; the x86_64 Windows build sidesteps the same clash with -isystem over the toolchain headers and the __INTRINSIC_DEFINED__*64 guards in yr/sdk/yr_prelude.h"
 TOOL-010: "yr/tools/yr_aliases.py on Linux must set PREFIX='_' (ELF objects read in the Mach-O spelling, as the Windows build reads COFF) because its by-functions.csv-name pass is guarded on sym.startswith('__Z'); reading ELF names bare (_Z...) skips that pass entirely and silently drops 21 aliases, and one of them was DisplayClass::ProcessClickCoords -> ScrollClass::Resolve_Point (same address 0x00692300), whose absence put a link-closure trap on every in-game click; the output file must still be written bare because this tree's link_closure.py reads ELF names bare, so a trap count of 148 (wormeyman's linux-native number) is the parity check"
 TOOL-011: "clang strict-return became the default, so a function declared int that falls off its end (VC6 left eax alone; TechnoClass::VoiceDeploy, VoiceEnter, VoiceHarvest, VoiceCapture) makes every path after its call unreachable and the game jumps to null -- the Mac is safe because -fno-strict-return is the Apple default and mingw needed it explicitly (lane P19), but the CMakeLists flag sat inside if(WIN32) and so never applied to Linux, where an MCV deploy click crashed at rip=0 with a valid object and a non-null vtable slot"
+TOOL-012: "--skirmish=<map> does not start a game: it only makes the Select_Game seam answer false once a game has run, so the run ends after one; the launcher the code comments name (tools/ra2_skirmish_wrap.py) exists in neither this tree nor upstream, so a run relying on it reaches the menu and stops with 'frames run 0, furthest milestone: menu'; a follow-up run with --write-dir also reads the installation's RA2.INI, not the one under HOME (1920x1080 there made a 1024x768 script sit on the menu)"
 LIC-001: "the rebuild tree is GPL-3.0-or-later with Electronic Arts' section 7 terms; this project's own code is GPL-3.0-or-later; no game file may be redistributed"
 ```
 
@@ -572,6 +576,38 @@ Records are grouped in the order of the topic catalog, and numbered within each 
     - "tools/coff_asm_labels.py: the per-file label rewrite"
     - "OBJ-001, OBJ-003: the ELF link rules the same build depends on"
   verification: "Measured 2026-12-08: a YR + Linux configure failed with `ra2_windows_coff_sources is not defined`; with the 24-line function added it printed `yr_coff: 9 of 435 units with COFF labels` and `Configuring done`, and the build then linked (core-log entry 31). The same configure was re-run from scratch after the later changes (core-log entry 32) and still succeeded."
+
+- record_id: GAME-008
+  kind: GAME
+  topic_id: GAME
+  title: "The shell always draws at 800x600 and YR's resolution picker commits with no Apply or confirmation"
+  status: VERIFIED
+  verified_date: 2026-12-08
+  statement: "Two separate behaviours, both the original's. (a) **The menus are always 800x600.** `OptionsClass`'s constructor sets `ShellWidth(800)` and `ShellHeight(600)` as constants (options.cpp:131-132), and `Toggle_Display_Mode(bool ingame)` (scenario.cpp:578) switches between two modes on that flag: `ingame` uses `Options.ScreenWidth/Height`, anything else restores `Options.ShellWidth/Height`. So the resolution chosen in Options sizes the battlefield only; the shell that draws the menus and dialogs keeps its own mode regardless. (b) **YR has no Apply button and no confirmation step.** The Options dialog's handler for the resolution combo box (`0x6ED`, `CBN_SELCHANGE`) reads `ComboBox_GetCurSel` then `ComboBox_GetItemData` and writes `Options.ScreenWidth/ScreenHeight` directly (disassembled from gamemd.exe at `0x0055FDB0`); there is no call to `Test_Display_Mode_Dialog` or `Mode_Prompt_Dialog` anywhere in it. The Red Alert 2 rebuild's equivalent handler differs: it calls `Mode_Prompt_Dialog()` and then `Test_Display_Mode_Dialog(width, height)`, which shows a keep-this-mode dialog on a timer and reverts on rejection. The two games therefore behave differently at the same control."
+  consequence: "A player changing resolution sees no menu resizing and no confirmation, because neither exists: the choice takes effect on the next mission start. Two consequences for this port: `AllowHiResModes=yes` in RA2MD.INI's `[Video]` is what lifts the list above 640/800/1024 (otherwise `EnumDisplayModes` is capped at 1024x768), and the shell's fixed 800x600 is why a large window shows a small, centred menu at interface scale 1x, which is what the Enhancements page's interface size is for. Do not add an Apply button or a confirmation to YR to match RA2: YR's own binary does not have one."
+  sources:
+    - "vendor/ra2-decomp/src/options.cpp:125-135: the OptionsClass defaults (ScreenWidth(-1), ShellWidth(800), ShellHeight(600))"
+    - "vendor/ra2-decomp/src/scenario.cpp:578-592: Toggle_Display_Mode and its ingame flag"
+    - "vendor/ra2-decomp/src/mainopt.cpp:294-311: the 0x6ED CBN_SELCHANGE handler, and 355-360 EnumDisplayModes' 1024x768 cap"
+    - "vendor/ra2-decomp/data/functions.csv: 0x0055FDB0 (the YR options dialog proc, 1744 bytes), disassembled"
+    - "vendor/ra2-rebuild/src/mainopt.cpp:320-345: Red Alert 2's handler, with Mode_Prompt_Dialog and Test_Display_Mode_Dialog"
+  verification: "Verified 2026-12-08 against both the source and the binary: `OptionsClass`'s initialiser list read directly; `Toggle_Display_Mode`'s two branches read directly; the YR dialog proc disassembled from gamemd.exe and grepped for the two confirmation symbols, which appear zero times in the 0x6ED branch, while RA2's rebuild source calls both. Confirmed behaviourally in play: with 1024x768 chosen, the menus keep their 800x600 layout and the mission runs at the chosen mode."
+
+- record_id: TOOL-012
+  kind: TOOL
+  topic_id: TOOL
+  title: "--skirmish ends a run, it does not start a game; and a --write-dir run reads the installation's INI"
+  status: VERIFIED
+  verified_date: 2026-12-08
+  statement: "Two ways this project's own test scaffolding misleads. (a) **`--skirmish=<map>` does not launch a game.** The only seam it reaches is `RB_Skirmish_Played()` (glue/mainloop_native.inc), and `fixups.json` uses it to make `Select_Game` answer false once a game has run, so a `--skirmish` run *ends* after one game rather than starting it. The launcher the comments name, `tools/ra2_skirmish_wrap.py`, exists in neither this tree nor upstream (`git cat-file` fails on both). A run that relies on `--skirmish` alone therefore reaches the menu and stops: `frames run 0`, `furthest milestone: menu`. Any test that needs a skirmish must click Single Player, Skirmish and Start Game through the menus. (b) **A run with `--write-dir` reads the game's INI from the write folder, not from `$HOME`.** Writing an `RA2.INI` under `~/.local/share/RA2Native/Game/` has no effect on such a run: the game falls back to the installation's own `RA2.INI`, so a player's 1920x1080 there makes the run 1920x1080 while a scripted test's clicks are 1024x768 pixels, and the run sits on the menu."
+  consequence: "Measured effect of (b): two runs differing only in where the INI sat produced `map view 856x736` (1024x768) against `map view 1752x1048` (1920x1080). Both were fixed in `tests/lan_pair.py` (core-log entries 40): the Solo instance's INI is written into its `--write-dir`, and `skirmish_script()` clicks the menus. Any future test that starts a skirmish needs both treatments; the same two defects are still present in `yr/tests/yr_lan_pair.py`, which has not been run on Linux."
+  sources:
+    - "ra2/glue/mainloop_native.inc: RB_Skirmish_Played and its comment"
+    - "ra2/fixups.json: the Select_Game row that calls RB_Skirmish_Played"
+    - "platform/sdl/main.cpp:354-380: the --skirmish argument and its comment claiming Main_Game starts one"
+    - "port/src/run_progress.cpp:347-352: ra2port_set_skirmish (frames only, no map start)"
+    - "tests/lan_pair.py: the two fixes"
+  verification: "Measured 2026-12-08: `--skirmish=#5 --skirmish-frames=700` with the menu-clicking script removed gave `run-to: target frames; stopped: time limit (25 s); furthest milestone: menu` and `frames run 0`; with the three menu clicks it reached `map view 856x736` and produced `harness-view` lines moving on both axes, and the full lan-pair check then passed (5,200 frames, 0 CRC differences)."
 
 - record_id: OBJ-001
   kind: OBJ

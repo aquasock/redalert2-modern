@@ -26,7 +26,7 @@ compatibility promise for any particular machine.
 | macOS (Apple silicon) | The reference platform. Built and played through the campaign, skirmish, saves and the combined RA2 + Yuri's Revenge app; every check in `Checks` below is written and run against it. |
 | iPhone/iPad | Built and played on a device and in the Simulator, both games in one app. |
 | Windows (x86_64) | Built and played on Windows 10/11; its automated checks also run under Wine on a Mac. |
-| Linux (x86_64) | **New and less proven.** Built with clang, libc++ and lld, and played: Red Alert 2's intro movie, a skirmish, its in-game menus, audio on PipeWire, and a 1920x1080 widescreen mode all work, and a skirmish save written on Linux loads back on Linux. **Yuri's Revenge** builds and runs as its own binary (`yr-native`): the main menu, the Options and Movies screens, the campaign picker, the first Allied campaign mission played through to its end and saved, and a skirmish through an MCV deploy and unit orders all work. YR saves are OLE compound files and write correctly on Linux; they have not been opened on the Mac or Windows builds. Not yet exercised on Linux: LAN, and the played checks below. Saves have **not** been exchanged with the Mac or Windows builds in either direction, so whether a Linux save opens elsewhere is unverified. |
+| Linux (x86_64) | **New and less proven.** Built with clang, libc++ and lld, and played: Red Alert 2's intro movie, a skirmish, its in-game menus, audio on PipeWire, and a 1920x1080 widescreen mode all work, and a skirmish save written on Linux loads back on Linux. **Yuri's Revenge** builds and runs as its own binary (`yr-native`): the main menu, the Options and Movies screens, the campaign picker, the first Allied campaign mission played through to its end and saved, and a skirmish through an MCV deploy and unit orders all work. YR saves are OLE compound files and write correctly on Linux; they have not been opened on the Mac or Windows builds. Two Linux copies have also played a LAN game against each other on one machine (`ra2-main-lan-pair`: 5,200 frames with zero per-frame CRC differences). Not yet exercised on Linux: LAN between separate machines, and the rest of the played checks below. Saves have **not** been exchanged with the Mac or Windows builds in either direction, so whether a Linux save opens elsewhere is unverified. |
 
 The Linux target is a native ELF build: no Wine and no emulation. Wine is only mentioned elsewhere in this file as
 the way the Windows build's checks are run from a Mac.
@@ -209,8 +209,8 @@ cmake -S . -B build/mac -DRB_DATA_DIR=<your game folder> && ctest --test-dir bui
 ```
 
 The same commands work against `build/linux`, which registers the same tests for the Linux binary except the
-`ra2-wine` rows. The Linux target has not yet been run through the played checks, so treat a failure there as a
-finding to record rather than a regression: see `.ai/core-log.md`.
+`ra2-wine` rows. Of the played checks, `ra2-main-lan-pair` has been run there and passes; the rest have not, so treat
+a failure in one of those as a finding to record rather than a regression: see `.ai/core-log.md`.
 
 The played checks (labels `ra2-quick`, `ra2-main`, `ra2-campaign`, `ra2-campaign-won`, `ra2-resaves`, `ra2-chain`; `ra2-ios` with
 `-DRB_IOS_UDID=<simulator>`) run the game through its real menus with scripted input and skip (77) without your
@@ -236,8 +236,10 @@ port; the src-based port (the old port) matters here only for history and for th
 (`RB_IDENTITY_SRC`). `docs/ra2-port-notes.md` is that branch's record, kept as written under a short preface.
 
 The Linux target was added on 2026-12-08 (`platform/linux`, `port/src/os_linux.cpp`, and ELF branches in the link
-tools), and first reached the main menu with the original 1.006 `game.exe` the same day. `.ai/core-log.md` records
-that cycle.
+tools), and first reached the main menu with the original 1.006 `game.exe` the same day. Yuri's Revenge followed on
+the same day: it needed its own Linux branches in `yr/` (the COFF label function, the LP64 header rewrites, the ELF
+initialiser section, the alias spelling) and, in this port, six functions `ra2-decomp` declares and never defines
+(`yr/glue/yr_twins.cpp`, each body read out of `gamemd.exe` or the RA2 twin). `.ai/core-log.md` records both cycles.
 
 ## Updating the rebuild
 

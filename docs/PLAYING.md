@@ -204,9 +204,10 @@ directories can simply be merged; hard links are enough.
 - **Linux** has been played through the intro movie and a skirmish, with sound, and at 1920x1080. Yuri's Revenge has
   been played there through its main menu, an MCV deploy, unit orders, and its first Allied campaign mission through
   to completion, with a save made at the end. Saves, Red Alert 2's and Yuri's Revenge's alike, are written on Linux in
-  the original's OLE compound-file format and load back on Linux. Saves have not been exchanged with the Mac or
-  Windows versions in either direction, so a save made here has not been shown to open there, and LAN and the
-  Enhancements page are untested.
+  the original's OLE compound-file format and load back on Linux. LAN games work between two copies on one Linux
+  machine (checked: 5,200 frames with no per-frame difference); between separate machines they are untested, as they
+  are on the Mac. Saves have not been exchanged with the Mac or Windows versions in either direction, so a save made
+  here has not been shown to open there, and the Enhancements page is untested.
   Widescreen needs `RA2_NATIVE_WIDESCREEN=1`
   in the environment, and Alt+Return toggles fullscreen even though the on-screen hint still names the Mac keys. Its
   startup movie pauses while its window lacks input focus, so a run started from a script or over a remote session
