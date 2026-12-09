@@ -1299,3 +1299,33 @@ Three things would each improve the artifact and none is packaging alone. The gl
 - User Test: N/A
 
 ---
+
+## 45 COMMIT Unreleased 2026-12-08T21:52:58-07:00
+
+#### Coming From:
+
+Unreleased 7ad1f84
+
+#### Purpose:
+
+Close the session and hand the working state to the next agent, recording what is verified, what is deliberately unstarted, and where the loose ends are.
+
+#### Outcome:
+
+The session's work is committed and pushed: `aquasock/main` is at `7ad1f84`, clean, 56 commits ahead of `origin/main` (`meastes`, whose newest tag is `v0.1.3-preview`). **What is verified on Linux:** Red Alert 2 builds and runs at 1920x1080 with sound, a skirmish, in-game menus and a save that loads back; Yuri's Revenge builds and runs as its own binary through its main menu, Options, the campaign picker, its first Allied campaign mission played through to completion by the user, a skirmish through an MCV deploy and unit orders, and a save written in the original's OLE compound format; two instances play a LAN game in lockstep (`ra2-main-lan-pair`, 5,200 frames, zero per-frame CRC differences); `packaging/make_release_linux.sh` produces `dist/RA2-linux-x64.tar.gz`, whose two binaries both reach a main menu from a clean extract with no game data inside. **What is deliberately not done, and was the user's decision tonight:** no release was cut, no tag pushed and no asset staged for GitHub -- the four tags (`v0.1.0-preview` to `v0.1.3-preview`) exist on both `meastes` and the fork, but the fork has **no GitHub Releases** at all (a release is a separate object from a tag; pushing a tag does not create one) and none of the four upstream releases carries a Linux asset. The owner asked to take the release question up the next day, so **the tarball is built and untested as a published artifact but nothing has been published, tagged or staged**. **Loose ends a fresh agent should know, in the order they are likely to matter.** (a) A local branch `linux-native-aquasock` (tip `4cc95f5`, 2026-12-08 08:09) holds **35 commits not in `main`**, unpushed, from the earlier linux-spike lineage that preceded the two commits cherry-picked into `main`; its content looks superseded by this session's `yr/` and `platform/linux` work, but that was **not** verified and it is the only copy, so it must not be deleted without a diff first. It also carries `docs/linux-port-notes.md`, which `main` lacks and `wormeyman/linux-native` has. (b) Two stashes remain (`stash@{0}` stutter instrumentation and adaptive vsync, `stash@{1}` perturbing diagnostics), superseded and never dropped. (c) `packaging/make_release.sh` still does not build or package Linux; the Linux artifact is the separate `make_release_linux.sh`, and `dist/` is gitignored, so publishing is still a hand step for the owner. (d) `yr/tests/yr_lan_pair.py` is byte-identical to wormeyman's copy and still has the two defects `TOOL-012` describes -- no menu clicks to start its skirmish reference and no firewall pre-check -- so it cannot pass on Linux as it stands. (e) `build.sh` still has no Linux target for Yuri's Revenge, so both `README.md` and `docs/PLAYING.md` document a hand-rolled cmake invocation for it. (f) `yr/combined/one_game.cpp` has no Linux branch (it uses `copyfile.h` and `mach-o/dyld.h`), so Linux ships two binaries rather than one program. (g) The binaries need **glibc 2.43**, not the 2.42 the AppImage discussion assumed: Red Alert 2 needs 2.42 for `pthread_gettid_np`, Yuri's Revenge 2.43 for `sqrtf`, because the units' `-frounding-math` keeps it out of line and glibc 2.43 added a versioned symbol. The packaging script enforces both that floor and that the tarball's README states it. (h) `docs/PLAYING.md` and the README carry the YR data-folder requirement; the Enhancements page remains the one Linux area never exercised. Communication with wormeyman is live on upstream PR #4: he accepted `94678ad`, asked for issue #5, and his last note predates our YR work, so a reply correcting his stale "580 errors" reading and raising his still-pinned YR `.text` hash is drafted in `/home/vash/ra2-evidence/pr4-comment-yr-linux.md` and was to be posted by the user. The core-syntax audit was performed: `.ai/core.md` was not changed, this entry carries the six canonical sections in order ending with `---`, its number follows entry 44, the log holds 45 entries against the 100-entry limit, and it lists no `.ai/` path under Files Modified.
+
+#### Next Steps:
+
+The release decision is the owner's and was deferred to 2026-12-09: whether to cut a release on the fork or upstream, which version number, and whether the Linux artifact rides with a 0.1.4 tag. When that is decided, the work is to stage `dist/RA2-linux-x64.tar.gz` beside the other three assets and add it to `packaging/make_release.sh`'s or a release note's inventory. Independently worth doing, in rough value order: carrying wormeyman's two LAN additions into `yr/tests/yr_lan_pair.py` and running the YR twin; a `build.sh linux-one` target so the YR recipe in the docs becomes one command; the `sqrtf`/`pthread_gettid_np` work that would drop the glibc floor and make an AppImage honest; and a diff of `linux-native-aquasock` against `main` to decide whether it can go.
+
+#### Files Modified:
+
+None.
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---
