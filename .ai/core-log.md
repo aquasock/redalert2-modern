@@ -1146,3 +1146,33 @@ Play on into the second mission, which the saves suggest was already started (`A
 - User Test: PASS
 
 ---
+
+## 40 COMMIT Unreleased 2026-12-08T20:58:06-07:00
+
+#### Coming From:
+
+Unreleased f15534a
+
+#### Purpose:
+
+Run the Linux two-client LAN check (`ra2-main-lan-pair`) and repair the two harness defects that stopped it running.
+
+#### Outcome:
+
+**The check now passes on Linux.** `tests/lan_pair.py` was run against `build/linux/ra2-native` with the installed Red Alert 2 and reported `5200 frames with both CRCs (Alpha 5200, Bravo 5211), 0 differ`, `Bravo opened the Sound dialog 2 times`, network edge scroll within 1.5x of the single-player baseline, and `lan-pair: passed` with exit 0. So two Linux instances connect over UDP through the real menus, play 5,200 frames in lockstep with **zero** per-frame CRC disagreement across 6,111 compared samples, and the network-game Sound menu opens twice without a fault. Two harness defects had to be fixed first, both in `tests/lan_pair.py` and both mine to own. First, the Solo instance runs with `--write-dir` while its `RA2.INI` was written only to the HOME app path, so the game fell back to the installation's `RA2.INI`; this machine's says 1920x1080 from earlier play, which made the skirmish run at 1920x1080 while the script's clicks are 1024x768 pixels, so it sat on the menu and the edge-scroll baseline never produced a rate. Measured directly, two runs differing only in the INI's location: `map view 856x736` with it in the write folder against `map view 1752x1048` without. The same INI is now written where that instance reads it. Second, `skirmish_script()` assumed `--skirmish` starts a game; it does not. `--skirmish` only makes `Select_Game` answer false once a game has run, so the run ends after it, and the launcher the code comments name (`tools/ra2_skirmish_wrap.py`) exists in neither this tree nor upstream. The recorded symptom was `frames run 0`, `furthest milestone: menu`. The script now clicks Single Player, Skirmish and Start Game through the menus at 1024x768, the coordinates measured from this machine's own menu dumps and cross-checked against the host script's `834,388` for Network in the same column, and this was verified to produce `harness-view` lines on both axes before the full run. A first full run at 3,000 frames failed one assertion (`the Sound dialog opened 1 times`, wanted 2) for a reason that was mine: the second Sound round starts at frame 2400 and needs about 23 seconds of wall clock, more than 3,000 frames provide; at 5,200 it passed. The ctest's own default is 18,000. Recorded as a limitation rather than fixed: neither `RA2_LAN_PAIR_PORT` nor the broadcast pre-check that wormeyman described on PR #4 is present here (he added them after this branch point), so on a host whose firewall drops looped-back UDP broadcasts this check would still stall in the lobby for its full timeout instead of skipping; this machine was probed directly and the broadcast does loop back, so it is not affected. The core-syntax audit was performed: `.ai/core.md` was not changed, this entry carries the six canonical sections in order ending with `---`, its number follows entry 39, and it lists no `.ai/` path under Files Modified.
+
+#### Next Steps:
+
+Adopt wormeyman's two LAN additions from PR #4 -- `RA2_LAN_PAIR_PORT` and the `local_broadcast_arrives` pre-check that skips with the firewall named -- so the check cannot hang on a host behind ufw or firewalld; without them the failure looks like a game fault rather than a firewall. The Yuri's Revenge twin (`yr-native-lan-pair`) has still not been run on Linux, and the rest of the RA2 and YR suites have not been run against the Linux build either; this was the first.
+
+#### Files Modified:
+
+- tests/lan_pair.py
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---
