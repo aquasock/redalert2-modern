@@ -50,17 +50,8 @@ std::string executable_path()
     return std::string(path, (size_t)n);
 }
 
-// A desktop launch, not a terminal one (lane L1, as wormeyman's linux-native has it): an app
-// started from a .desktop entry, a menu or a file manager has no terminal on standard input,
-// while one typed at a shell has. So a desktop launch is the app: first-run setup asks for the
-// game folder, the settings and the log file are the app's, and -- through main.cpp's
-// pause_on_focus_loss = app -- the game pauses when the window loses the focus instead of
-// running on unseen behind a frozen picture. RA2_NATIVE_FROM_TERMINAL=1 forces the terminal
-// path for a launch that wants it whatever its input is; the checks need it deterministically,
-// because a harness starting the game down a pipe has no tty either. A test run is exempt
-// anyway (--run-to, --skirmish and --smoke-test are never app mode), so this only decides what
-// a player's ordinary start does.
-bool launched_as_app() { return !isatty(0) && getenv("RA2_NATIVE_FROM_TERMINAL") == nullptr; }
+// A terminal-started program: never an app bundle (the Mac's test for ".app/Contents/MacOS/").
+bool launched_as_app() { return false; }
 
 std::string settings_dir() { return xdg_dir("XDG_DATA_HOME", "/.local/share") + "/RA2Native"; }
 std::string game_write_dir() { return settings_dir() + "/Game"; }
