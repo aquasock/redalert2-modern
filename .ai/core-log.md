@@ -1176,3 +1176,33 @@ Adopt wormeyman's two LAN additions from PR #4 -- `RA2_LAN_PAIR_PORT` and the `l
 - User Test: N/A
 
 ---
+
+## 41 COMMIT Unreleased 2026-12-08T21:07:05-07:00
+
+#### Coming From:
+
+Unreleased 6d29028
+
+#### Purpose:
+
+Adopt wormeyman's two LAN-pair firewall additions (`ce90086`) so the check skips with a named cause instead of hanging when a host firewall drops looped-back broadcasts.
+
+#### Outcome:
+
+Both pieces of his commit `ce90086` are now in `tests/lan_pair.py`, applied by hand rather than cherry-picked because the same file had since received two fixes of ours and his diff no longer applied: `IPX_PORT` honours `RA2_LAN_PAIR_PORT` so a machine can pin the pair to a UDP range its firewall opens, and `local_broadcast_arrives(port)` sends one broadcast to that port before the run and, when it does not come back to this machine, the check exits **77** -- ctest's skip code -- printing that a firewall is the likely cause and naming the `ufw` rule to add. His authorship and reasoning are in the file's comments. Verified in three ways rather than by reading the diff: the probe returns true on a random port in the check's 27000-60000 range and on a port pinned through `RA2_LAN_PAIR_PORT`, and false for a port it cannot bind; a run with `RA2_LAN_PAIR_PORT=80` (unbindable as a user) printed the skip message and exited **77**; and a full run at 5,200 frames with the probe in place still passed unchanged (`5200 frames with both CRCs (Alpha 5200, Bravo 5211), 0 differ`, the Sound dialog twice, edge scroll within 1.5x, `lan-pair: passed`), so the addition does not disturb a machine where broadcasts do arrive. Our copy of the file now differs from his `linux-native` one only by our two earlier fixes -- the menu clicks that start the Solo skirmish and the INI written into the write folder -- which was checked with a diff against his version. His probe binds `0.0.0.0` where an earlier ad-hoc probe of mine bound the empty address; both were tested on this machine and behave identically, so his spelling was kept. The core-syntax audit was performed: `.ai/core.md` was not changed, this entry carries the six canonical sections in order ending with `---`, its number follows entry 40, and it lists no `.ai/` path under Files Modified.
+
+#### Next Steps:
+
+The Yuri's Revenge twin (`yr-native-lan-pair`) has not been run on Linux; `yr/tests/yr_lan_pair.py` is byte-identical to his branch's copy, so it will hit whatever this one hit -- no menu clicks to start its skirmish reference and no firewall pre-check -- and should get the same two treatments before it is run. The rest of the RA2 and YR suites have still not been run against the Linux build.
+
+#### Files Modified:
+
+- tests/lan_pair.py
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---
