@@ -963,3 +963,26 @@ Play it. The combined layout is the requirement and is not yet documented for pl
 - yr/tools/yr_data.py
 - yr/yr.cmake
 - .ai/core-reference.md
+
+## 33 COMMIT Unreleased 2026-12-08T19:25:00-07:00
+
+#### Coming From:
+
+Unreleased d9c3500
+
+#### Purpose:
+
+Fix the crash on opening Yuri's Revenge's Options screen.
+
+#### Outcome:
+
+**Options opens and renders** (`/tmp/yropt2/d.png.2.bmp`: Display Options, Game Options, UI Options, Audio Options, Music 4 / Sound 7 / Voice 7, the Keyboard/Network/Enhancements column), with no trap and no fault. The crash was `OwnerDraw::WideToCharString` reached from `ownrdraw.cpp` when the dialog draws its text -- declared in ra2-decomp in a local `namespace OwnerDraw` in three files (ownrdraw.cpp, sendfile.cpp, wstring.cpp) and never defined, so the link closure's trap fired. Written from the YR binary at `0x00735090` (42 bytes) rather than from a twin, so it is exact including its quirk: `count` is an **initial** guard, not a limit -- a positive count is decremented but never tested again, `-1` means unbounded, and the loop ends only on the source's terminating NUL. Non-ASCII wchars lose their high byte (the game's code pages are single-byte), as in the original. Callers all ignore the return value, which the binary leaves undefined in eax; ours returns `dest` rather than inventing behaviour. Added to `yr/glue/yr_twins.cpp`. **Sound:** the earlier report of no audio was the assistant's own doing -- the launch command carried `-noaudio` -- and with it dropped the menu music plays. **Method note:** two verification attempts were killed by the assistant's own `timeout` wrapper and looked to the user like game crashes; the game launches for play are now detached (`setsid`, `PPID 1`, own session, no timeout wrapper) so nothing of the assistant's can reap them. The Options click was found by screenshot (the first attempt landed on Movies & Credits -- an 800x600 window, not the 1024x768 the harness assumed) and then confirmed.
+
+#### Next Steps:
+
+Play it. `PsyDom::PrintMessage` and `ChronoScreenEffect::Start`/`Update`, `PsyDom::Start`/`Update`/`Fire` remain unrecovered and will trap when a psychic dominator fires or a time warp runs; each should be read out of `gamemd.exe` the same way. `docs/PLAYING.md` still does not say that YR needs Red Alert 2's data in the same folder.
+
+#### Files Modified:
+
+- yr/glue/yr_twins.cpp
+- .ai/core-reference.md

@@ -114,6 +114,7 @@ Topic IDs are the `record_id` prefix. An entry reserves a name; it does not clai
 | Why does the YR Linux build fail on `__extern_always_inline`? | TOOL | TOOL-008 |
 | Why is the YR Linux build missing `mbstate_t`/`_rotl64` rewrites? | TOOL | TOOL-009 |
 | Why does YR say "Failed to initialize. Please reinstall."? | GAME | GAME-007 |
+| Why does the YR Options screen (or any dialog text) trap? | WIN32 | WIN32-003 |
 | Why is a patched YR gamemd.exe refused for its `.text`? | GAME | GAME-006 |
 | Why can `basic_string<unsigned short>` not be instantiated? | TOOL | TOOL-003 |
 | Why does a renamed `.init_array` no longer run at load? | OBJ | OBJ-002 |
@@ -143,6 +144,7 @@ VIDEO-001: "Bink 1: the port's decoder needs fixed tables read from the installe
 VIDEO-002: "Play_Movie stretches only on the .vqa branch; every RA2 movie is .bik through BinkHandle, which has no StretchRect, so Options.StretchMovies is a no-op on every platform and enlarging a movie must be an enhancement, done at composite time (not inside bink_video_copy_565, which corrupts the next screen)"
 WIN32-001: "WM_MOUSEMOVE must carry MK_LBUTTON (0x0001) while the button is held: OwnerDraw::Trackbar_Proc falls through from its move case into its LBUTTONUP case when bit 0 is clear, clearing dragging and releasing capture, so a host posting wParam 0 breaks drags but not clicks; the proc sends WM_HSCROLL with SB_THUMBTRACK (5), which is all the Options dialog acts on"
 WIN32-002: "the port never posts WM_LBUTTONDBLCLK (0x0203): press_button sends 0x0201 on every press, so LBN_DBLCLK is never raised; the game loads a save on a list double click (loaddlg.cpp sets State 0x40F, treated like OK) and the lobby and mission lists behave the same, so those need a select-then-press instead; the map is unaffected because keyboard.cpp fakes a real double click into two clicks anyway"
+WIN32-003: "OwnerDraw::WideToCharString (YR 0x00735090) is declared in a local namespace OwnerDraw in ownrdraw.cpp, sendfile.cpp and wstring.cpp and never defined, so the link closure supplies a trap and any dialog that draws text dies on it -- Options was the first; the binary loops copying each UTF-16 word's low byte until the source NUL, and count is an initial guard rather than a limit (decremented, never re-tested; -1 unbounded)"
 HOST-001: "BinkHandle::Draw_Frame calls BinkPause when !GameInFocus, so a headless or unfocused window stalls the startup movie forever; every test sets RA2_NATIVE_IGNORE_FOCUS=1"
 HOST-002: "settings live at support_dir()/settings (or RA2_NATIVE_SETTINGS), one enh_<row>=value line per Enhancements row plus fullscreen; app_settings.load / ra2_enhancements_store / atexit(save_app_settings) sat inside if(app_mode), and launched_as_app() is false on Linux, so nothing was stored or saved; fullscreen records the live window state at exit, not the toggle"
 HOST-003: "the game draws its own cursor: each pointer movement redraws it and unlocks the primary, which asks the host for another present, and present_deferred runs on every event pump; with vsync each present waits a vblank, so presents outrun the display and take the frame's slot from the game -- measured 60 presents/s at 14.7 game frames/s while the mouse moved, 60.7 frames with it still; present_now now presents at most once a display refresh, keeping the request pending rather than dropping it"
@@ -485,6 +487,20 @@ Records are grouped in the order of the topic catalog, and numbered within each 
     - "vendor/ra2-decomp/src/conquer.cpp: Main_Game's TXT_INITGAME_FAILED path"
     - "Setup/Setup.ini on the YR disc: [ParentProduct] Name = Red Alert 2"
   verification: "Measured 2026-12-08. YR-only folder: SIGSEGV in Layout_Interface_Art+139, rax=0, all five art globals null, `Load_Interface_Shapes` confirmed entered with `LoadWholeFileEx` returning for `MNSCRNL.SHP` onwards. Full cabinet extraction: 114 files, only RA2MD/ and Update.ico differ from the disc-extracted tree. YR-only folder plus ra2.mix: SIGSEGV replaced by the TXT_INITGAME_FAILED message. Combined folder: menu renders, zero unrecovered traps over a 50 s run."
+
+- record_id: WIN32-003
+  kind: WIN32
+  topic_id: WIN32
+  title: "OwnerDraw::WideToCharString is another declare-never-define; its count is a guard, not a limit"
+  status: VERIFIED
+  verified_date: 2026-12-08
+  statement: "`OwnerDraw::WideToCharString(char *dest, wchar_t const *src, int count)` (YR 0x00735090, 42 bytes) is declared in a local `namespace OwnerDraw` in `ownrdraw.cpp`, `sendfile.cpp` and `wstring.cpp` and **never defined** anywhere in ra2-decomp, so the link closure supplies a trap and every dialog that draws text hits it -- the Options screen was the first. The binary loops copying each UTF-16 word's **low byte** only (the game's code pages are single-byte) until the source's terminating NUL. `count` is an **initial guard, not a limit**: it is tested once before the loop and decremented inside it but never re-tested, so a positive count does not bound the copy, and `-1` means unbounded. The binary leaves `eax` undefined and every caller ignores the return."
+  consequence: "Implemented exactly (quirk included) in `yr/glue/yr_twins.cpp`; ours returns `dest` rather than inventing a value nothing reads. Do not \"fix\" the count handling to bound the copy -- that would diverge from the original. Same family as NukeFlash::IsFadingIn and ChronoScreenEffect::Active (core-log entries 32, 33): ra2-decomp declares, the closure traps, and the body has to be read out of gamemd.exe."
+  sources:
+    - "vendor/ra2-decomp/data/functions.csv: 0x00735090, 42 bytes, OwnerDraw::WideToCharString"
+    - "vendor/ra2-decomp/src/ownrdraw.cpp, sendfile.cpp, wstring.cpp: the local namespace declarations"
+    - "gamemd.exe 0x00735090: the 42 bytes, disassembled"
+  verification: "Measured 2026-12-08: the Options click previously ended in `ra2-native: unrecovered OwnerDraw::WideToCharString(char*, unsigned short const*, int) reached`; after the fix the same scripted click (t6000 click 719 405 on an 800x600 window) renders the full Options dialog with no trap and no fault. Note the return type: ra2-decomp calls the parameter `wchar_t` but the closure reported `unsigned short` -- the units are built `-fshort-wchar`, so they are the same 16-bit type."
 
 - record_id: OBJ-001
   kind: OBJ

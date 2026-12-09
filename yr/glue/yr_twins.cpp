@@ -37,3 +37,31 @@ bool ChronoScreenEffect::Active(void) { return DAT_00A9FAB0 != 0; }
 // not the RA2 twin. Declared in lightstorm.h (included above) and called from cell.cpp, unit.cpp,
 // lightcon.cpp and infantry.cpp; ra2-decomp never defines it.
 bool PsyDom::Active(void) { return PsyDom::Status != 0; }
+
+// OwnerDraw::WideToCharString (YR 0x00735090, 42 bytes): a UTF-16 string to a narrow one, one char
+// per wchar, low byte only (the game's code pages are single-byte). Disassembled from gamemd.exe:
+//   cmp word [edx],0 / je term
+//   mov esi,[esp+8] / test esi,esi / je term        <- `count == 0` writes nothing but the NUL
+//   loop: mov al,[edx]; add edx,2; mov [ecx],al; inc ecx;
+//         cmp esi,-1 / je +1 / dec esi
+//         cmp word [edx],0 / jne loop
+//   term: mov byte [ecx],0
+// So `count` is an initial guard, not a limit: a positive count is decremented but never tested
+// again, and -1 means "unbounded". Copied exactly, quirk included. The binary leaves eax alone;
+// no caller reads the return (ownrdraw.cpp, sendfile.cpp, wstring.cpp, conquer.cpp, mainloop.cpp),
+// so returning dest satisfies the declared type without inventing behaviour.
+namespace OwnerDraw {
+char * __fastcall WideToCharString(char *dest, wchar_t const *src, int count);
+}
+char * __fastcall OwnerDraw::WideToCharString(char *dest, wchar_t const *src, int count)
+{
+    char *out = dest;
+    if (*src != 0 && count != 0) {
+        do {
+            *dest++ = (char)*src++;
+            if (count != -1) --count;
+        } while (*src != 0);
+    }
+    *dest = 0;
+    return out;
+}
