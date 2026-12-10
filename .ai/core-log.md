@@ -1947,3 +1947,33 @@ None.
 - User Test: N/A
 
 ---
+
+## 66 COMMIT Unreleased 2026-12-10T12:39:40-07:00
+
+#### Coming From:
+
+Unreleased 5bc7937
+
+#### Purpose:
+
+Resolve the Soviet campaign's failure at the first mission transition, which the owner met in play and which turned out to be a missing disc rather than a port defect.
+
+#### Outcome:
+
+**The cause was the game data, not the code: the Soviet disc was never ripped, and the Soviet campaign lives on it.** The owner played the Red Alert 2 Soviet campaign in an instrumented session and won mission 1, at which point the chain hit `scenario.cpp:921` with `Read_Scenario_INI` returning false, raised `TXT_UNABLE_READ_SCENARIO`, dropped to the main menu and stopped advancing (`game=` frozen at 16033, presents down to 0.1 a second, no dialog). A first hypothesis was tested and wrongly dismissed: `maps02.mix`, listed in `GAME-002` as a file the Soviet disc carries, was absent from the installation, and an A/B of `--load-save` runs with it present and absent both passed, so the file was called irrelevant and left in place. That test was invalid -- a save carries its own scenario state and never calls `Read_Scenario_INI`, so it cannot exercise the path that fails -- and the dismissal is withdrawn here. Checking the discs settled it: every root mix the installation holds matches the Allied disc byte for byte (`maps01.mix` 3,823,604, `movies01.mix` 357,481,664, `multi.mix` 18,666,588, `theme.mix` 76,862,662, `wdt.mix` 6,181,704), and the only files unique to the Soviet disc are `maps02.mix` (3,170,324) and `movies02.mix` (304,170,688), neither of which had ever been extracted; the folder was assembled from the Allied disc's `Game1.CAB` and root mixes alone. Scanning the map bodies inside the two archives shows the split, with `maps01.mix` carrying the Allied briefings A03, A09 and A12 alongside the Soviet first mission, and `maps02.mix` carrying the Soviet briefings S03 and S05 to S08 and S10 to S12. Verified on the path that actually fails, using the `ra2_routes.py --route chain` route, which had never been run on Linux and which starts a new campaign through the menus and force-wins each mission in turn: without `maps02.mix` it reports `force-end: win at frame 100 in SOV01T.MAP` and then stalls on dialogs with only mission 1 won, and with the file present it wins `SOV01T SOV02T SOV03U SOV04S SOV05U SOV06T SOV07S SOV08U SOV09U SOV10T SOV11S SOV12S` in order, returns to the main menu and exits 0; the Allied half of the same route passes too, `ALL01T` through `ALL12S` in order and exit 0, so both campaigns have now been chained end to end on Linux for the first time. Both files were extracted from the owner's own `RA2/Soviet Disk.iso` and installed (`maps02.mix` SHA-256 `8ff61284f726a67760563c7a278c9034ff44baa5ca86a6790eddeb273301b11f`, `movies02.mix` SHA-256 `e0e13c34b1b8299b9198317a...`), leaving the folder complete against both discs. `docs/PLAYING.md` gained an "Assembling the folder by hand from the two discs" subsection under section 2, listing what each disc contributes and stating the failure without `maps02.mix` and its cause, because the document had no from-ISO assembly list at all and assumed a Windows installer; the `movies02.mix` half of that paragraph is the disc's own pairing rather than a tested claim, since every MIX header in the installation is Blowfish-encrypted and the film names could not be resolved without playing a Soviet cinematic. Two things are recorded rather than acted on. No code changed in this cycle, so nothing here is a port fix. And Eric J's reply to the freeze lead narrows it: his crashing session logged three `zoom: in-play dialogs at` lines with three matching `end` lines, so a balanced dialog lifecycle does not by itself precede trouble, and the unmatched `at` in this tree's freeze logs is more likely the moment of the freeze than its cause, which is consistent with entries 60 and 61 where the ESC menu was audible but never drawn; he has no picture freeze on his machine yet. The core-syntax audit was performed: `.ai/core.md` was not changed, this entry carries the six canonical sections in order ending with `---`, its number follows entry 65, and it lists no `.ai/` path under Files Modified.
+
+#### Next Steps:
+
+The owner should play past a Soviet mission win on the completed folder to confirm the transition by hand, since the chain check wins missions by force-end and the owner's own path is what failed. The still-picture freeze is unchanged and unclaimed by this entry: the audio soak entry 64 proposes is still the variable never varied, and the in-play dialog lead is now weaker rather than stronger after Eric's balanced logs, so it should be treated as a timestamp for a freeze and not an explanation of one. Worth having on record for the next data question: `GAME-002` already carried the fact that the Soviet disc holds `maps02.mix`, so the information existed and was not applied when the folder was assembled; the new `docs/PLAYING.md` subsection is what closes that gap for a player.
+
+#### Files Modified:
+
+- docs/PLAYING.md
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: NOT RUN
+
+---

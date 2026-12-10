@@ -51,6 +51,33 @@ official 1.006 patch. To do that:
 Patches or "no-CD" executables made by third parties may change the data RA2 reads. RA2 then refuses the file, and
 the message gives the reason. Use the official patch.
 
+### Assembling the folder by hand from the two discs
+
+If you copy the files off the discs yourself instead of running Westwood's installer, **both discs contribute** and
+the install is incomplete without them. A Red Alert 2 retail set is two discs, Allied and Soviet, and the second
+one is not optional enrichment: it carries part of the campaigns and part of the movies.
+
+From the Allied disc:
+
+- `INSTALL/game.exe` (patch it as above), `INSTALL/BINKW32.DLL`
+- `ra2.mix` and `language.mix`, extracted from `INSTALL/Game1.CAB` (an MSZip cabinet)
+- `maps01.mix`, `movies01.mix`, `multi.mix`, `theme.mix`, `wdt.mix` at the disc root
+
+From the Soviet disc:
+
+- `maps02.mix` and `movies02.mix` at the disc root
+
+Both mixes are needed. `multi.mix`, `theme.mix` and `wdt.mix` appear on both discs with the same contents, so either
+copy does. Names are read without regard to case, so the disc's lower-case names and the installer's upper-case
+ones both work.
+
+**What goes wrong without `maps02.mix`:** the first mission of each campaign plays normally and can be won, and then
+the game reports it cannot read the next scenario and returns to the main menu, where the campaign cannot be resumed.
+Nothing in that message names the cause. The Soviet missions from the second onward are in `maps02.mix`; `maps01.mix`
+carries the Allied campaign and the first Soviet mission. Confirmed on Linux with the twelve-mission chain check,
+which passes with the file present and stops after mission one without it. `movies02.mix` is the Soviet disc's other
+half and holds films of its own; take it with `maps02.mix` so the campaigns' cinematics have video.
+
 ## 3. Mac and Windows: choose the game folder
 
 On Linux the folder is given on the command line instead; see section 7.
