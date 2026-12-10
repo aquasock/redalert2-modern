@@ -2197,24 +2197,41 @@ void present_now(const void *pixels, int width, int height, int pitch)
     if (getenv("RA2_NATIVE_PRESENT_TRACE")) {
         static std::chrono::steady_clock::time_point last{};
         static uint64_t last_hash = 0;
-        static unsigned called = 0, changed = 0;
+        static unsigned called = 0, changed = 0, textured = 0;
+        static int last_frame = -1;
         auto now = std::chrono::steady_clock::now();
+        // A hash of the WHOLE picture, not a prefix: 32 rows spread evenly through it, each sampled
+        // 512 bytes apart. (A first version hashed the first 64 KiB, which at 2560 pitch is 25 of
+        // 720 rows -- 3.5% of the picture -- so it could not see a change below row 25 and reported
+        // long "changed=0" stretches that meant nothing.)
         uint64_t h = 1469598103934665603ull;
         if (pixels && width > 0 && height > 0 && pitch > 0) {
-            size_t n = (size_t)pitch * (size_t)height, cap = n < 65536 ? n : 65536;
             const unsigned char *p = (const unsigned char *)pixels;
-            for (size_t i = 0; i < cap; ++i) h = (h ^ p[i]) * 1099511628211ull;
+            int rows = height < 32 ? height : 32;
+            int step = pitch < 512 ? pitch : 512;
+            for (int r = 0; r < rows; ++r) {
+                const unsigned char *row = p + (size_t)((long long)r * (height - 1) / (rows > 1 ? rows - 1 : 1)) * pitch;
+                for (int c = 0; c < step; ++c) h = (h ^ row[c]) * 1099511628211ull;
+            }
         } else {
             h = 0;
+            ++textured;      // a re-present of the existing texture (pixels == null): no new content
         }
         ++called;
-        if (h != last_hash) { ++changed; last_hash = h; }
+        if (h != last_hash && h != 0) { ++changed; last_hash = h; }
         if (now - last >= std::chrono::seconds(1)) {
-            fprintf(stderr, "present-trace: called=%u changed=%u hash=%016llx %dx%d pitch=%d in_background=%d held=%d\n",
-                    called, changed, (unsigned long long)h, width, height, pitch, in_background ? 1 : 0,
-                    (ra2port_presents_held && ra2port_presents_held()) ? 1 : 0);
+            // frames: the game's own Main_Loop count, so a stopped game and a stopped host can be
+            // told apart. game=N frames means the simulation advanced N frames in this second.
+            int f = ra2port_last_frame();
+            int frames = last_frame >= 0 ? f - last_frame : 0;
+            last_frame = f;
+            fprintf(stderr,
+                    "present-trace: called=%u changed=%u texture=%u game=%d frames=%d hash=%016llx %dx%d pitch=%d "
+                    "in_background=%d held=%d\n",
+                    called, changed, textured, f, frames, (unsigned long long)h, width, height, pitch,
+                    in_background ? 1 : 0, (ra2port_presents_held && ra2port_presents_held()) ? 1 : 0);
             fflush(stderr);
-            last = now; called = 0; changed = 0;
+            last = now; called = 0; changed = 0; textured = 0;
         }
     }
     if (in_background || !renderer) return;     // iOS: no drawing in the background
