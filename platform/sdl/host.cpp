@@ -2211,18 +2211,28 @@ void present_now(const void *pixels, int width, int height, int pitch)
         static unsigned called = 0, changed = 0, textured = 0;
         static int last_frame = -1;
         auto now = std::chrono::steady_clock::now();
-        // A hash of the WHOLE picture, not a prefix: 32 rows spread evenly through it, each sampled
-        // 512 bytes apart. (A first version hashed the first 64 KiB, which at 2560 pitch is 25 of
-        // 720 rows -- 3.5% of the picture -- so it could not see a change below row 25 and reported
-        // long "changed=0" stretches that meant nothing.)
+        // A hash of the WHOLE picture, not a prefix or one column band. (The first version hashed
+        // the first 64 KiB, which at 2560 pitch is 25 of 720 rows -- 3.5% of the picture -- and the
+        // second sampled 32 rows across the height but still only the first 512 bytes of each, so on
+        // a 1280-wide picture it never saw the sidebar, the minimap or the command bar on the RIGHT.
+        // That matters: on 2026-12-09 a run reported changed=0 for 200 s while the minimap was in
+        // fact animating, so the reading said "frozen" about a picture that was partly live. Now 32
+        // rows x 32 columns spread across the full width and height.)
         uint64_t h = 1469598103934665603ull;
         if (pixels && width > 0 && height > 0 && pitch > 0) {
             const unsigned char *p = (const unsigned char *)pixels;
             int rows = height < 32 ? height : 32;
-            int step = pitch < 512 ? pitch : 512;
+            int cols = 32;
+            int span = width * 2;                  // 16 bpp: two bytes a pixel
+            if (span > pitch) span = pitch;
             for (int r = 0; r < rows; ++r) {
                 const unsigned char *row = p + (size_t)((long long)r * (height - 1) / (rows > 1 ? rows - 1 : 1)) * pitch;
-                for (int c = 0; c < step; ++c) h = (h ^ row[c]) * 1099511628211ull;
+                for (int k = 0; k < cols; ++k) {
+                    int c = (int)((long long)k * (span - 2) / (cols - 1));
+                    if (c < 0) c = 0;
+                    h = (h ^ row[c]) * 1099511628211ull;
+                    h = (h ^ row[c + 1]) * 1099511628211ull;
+                }
             }
         } else {
             h = 0;
