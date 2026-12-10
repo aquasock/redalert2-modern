@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 #include <atomic>
+#include <chrono>
 
 #include "ra2port/win32_port.hpp"
 #include "host_os.hpp"
@@ -2189,6 +2190,33 @@ void hd_update(const void *pixels, int width, int height, int pitch)
 bool presents_frozen = false;   // the combined app's swap (lane Y5): the last frame stays
 void present_now(const void *pixels, int width, int height, int pitch)
 {
+    // Diagnostic (RA2_NATIVE_PRESENT_TRACE=1, at most once a second): is a present being ASKED for,
+    // and is its content different from the last one? The two answers separate a host that stopped
+    // presenting from a game that keeps presenting the same frame, which look identical on screen.
+    // Cheap: an FNV-1a over the rows' first 64 KiB, only when the variable is set.
+    if (getenv("RA2_NATIVE_PRESENT_TRACE")) {
+        static std::chrono::steady_clock::time_point last{};
+        static uint64_t last_hash = 0;
+        static unsigned called = 0, changed = 0;
+        auto now = std::chrono::steady_clock::now();
+        uint64_t h = 1469598103934665603ull;
+        if (pixels && width > 0 && height > 0 && pitch > 0) {
+            size_t n = (size_t)pitch * (size_t)height, cap = n < 65536 ? n : 65536;
+            const unsigned char *p = (const unsigned char *)pixels;
+            for (size_t i = 0; i < cap; ++i) h = (h ^ p[i]) * 1099511628211ull;
+        } else {
+            h = 0;
+        }
+        ++called;
+        if (h != last_hash) { ++changed; last_hash = h; }
+        if (now - last >= std::chrono::seconds(1)) {
+            fprintf(stderr, "present-trace: called=%u changed=%u hash=%016llx %dx%d pitch=%d in_background=%d held=%d\n",
+                    called, changed, (unsigned long long)h, width, height, pitch, in_background ? 1 : 0,
+                    (ra2port_presents_held && ra2port_presents_held()) ? 1 : 0);
+            fflush(stderr);
+            last = now; called = 0; changed = 0;
+        }
+    }
     if (in_background || !renderer) return;     // iOS: no drawing in the background
     if (presents_frozen) return;
     // One present a display refresh at most (Scout1249, the user's judder: "it only stutters
