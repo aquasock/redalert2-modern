@@ -2007,3 +2007,33 @@ None.
 - User Test: N/A
 
 ---
+
+## 68 COMMIT Unreleased 2026-12-10T14:31:30-07:00
+
+#### Coming From:
+
+Unreleased 782cea9
+
+#### Purpose:
+
+Record the owner's hands-on confirmation that the Soviet campaign now carries past its first mission on the completed installation, which is the one step the forced-win chain could not stand in for.
+
+#### Outcome:
+
+**The owner played the Soviet campaign on the folder assembled in entry 66, continued past the mission that had previously failed, made a save and exited, and reports it passing.** This closes the hand-played gap entry 66 and entry 67 both left open, where the transition had only been proven by a chain check that force-wins each mission rather than finishing one through its own triggers. The run was an ordinary instrumented session, `build/linux-one/ra2yr-native --game=ra2 --data-dir /home/vash/Games/.yrcombined` under `setsid` with standard input from `/dev/null`, with audio playing on PipeWire at 44100 Hz stereo rather than the `-noaudio` the automated routes use, and with the present trace, the frame-rate log, the present count and the crash trace all on. Read from the session's own log at `/home/vash/ra2-evidence/ra2-play-20261210-141906/game.log` rather than taken from the report alone: the game ran 14,755 Main_Loop frames, the last three frame-rate samples read 31.2, 31.2 and 5.9 frames a second with the final slow one spanning the 18.58 seconds from the last play sample to the exit, and the exit path is the clean one, `host: released for the next engine (window kept)` then `one-game: Red Alert 2 ended (0)`, so nothing faulted and nothing was reaped. The save is real and in the original's format: `SAVE04D5.SAV`, 1,139,200 bytes, written at 14:29 beside an updated `SOV02T.sav`, both beginning `d0 cf 11 e0 a1 b1 1a e1`, the OLE compound-file signature `DATA-002` records. **The freeze did not occur in this session, and the instrument was armed for it.** Of the 623 present-trace samples the run produced, none showed the state the defect is defined by: no sample had the game's frame counter advancing while the picture stood still (`changed=0` with `frames>0`), and no sample had the host asked for a present and answering nothing (`called=0`) while a game ran. That is a negative result for one session of played Red Alert 2 with sound, not a refutation of the defect: every freeze the owner has caught so far has been in Yuri's Revenge and most of them long into a session, and this run is the first time Red Alert 2 has been played past a mission transition with the trace armed. It does add to the pattern entries 63 and 64 began, that no YR freeze has ever been reported in Red Alert 2. Nothing in this cycle changed a repository file. The core-syntax audit was performed: `.ai/core.md` was not changed, this entry carries the six canonical sections in order ending with `---`, its number follows entry 67, and it lists no `.ai/` path under Files Modified.
+
+#### Next Steps:
+
+The Soviet campaign is playable and saves on the completed installation, so nothing more is owed here. The still-picture freeze remains the open defect and this session narrows rather than closes it: the untested variable is still audio, and the run that would settle it is entry 64's soak in the game the owner has actually seen freeze, Yuri's Revenge, windowed, with sound, for long enough to pass the point where it has happened before. If that soaks clean, the remaining suspect is the windowing layer below SDL's X11 backend and the next instrument is a bare second display. Also still open and unchanged: the mouse-thread crash (`GAME-009`), whose fix P109 is in the tree and unproven, with Eric J now able to print the fault address on a recurrence; the phantom-alias sweep for the decompiler bug class the minimap exposed; and the three items entry 67 lists as ours to send upstream, P103, P104 and the minimap fix.
+
+#### Files Modified:
+
+None.
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: PASS
+
+---
