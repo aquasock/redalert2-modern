@@ -1917,3 +1917,33 @@ Record a night of measurement on the still-picture freeze that eliminated four c
 - User Test: FAIL
 
 ---
+
+## 65 COMMIT Unreleased 2026-12-10T11:33:10-07:00
+
+#### Coming From:
+
+Unreleased f6ee243
+
+#### Purpose:
+
+Withdraw the "missing YR cursor" defect that entries 63 and 64 list as open, on the owner's report that the game's own cursor works and that the desktop cursor was seen at a freeze.
+
+#### Outcome:
+
+**The cursor is not broken, and the earlier reading of the symptom was wrong.** The owner reports that in Yuri's Revenge the pointer works in play and on the minimap and has for as long as they can recall, and that the Ubuntu desktop cursor was seen at the moment the picture froze -- which is where the "missing YR cursor" came from. Entry 63 listed it as one of two new defects and entry 64 carried it into its Next Steps as open, with a hypothesis that `WWMouseClass::Capture_Mouse` never ran, so that `DAT_00887640` was not bound to the mouse YR's `WinMain` creates, and `yr/glue/wwmous_native.inc` as the place to look. That hypothesis was never tested, and the symptom it was written for does not occur in normal play, so it is withdrawn rather than left standing as work for a future agent. The port's own code reads the same way rather than against it: the host hides the system cursor through `SDL_HideCursor` whenever the game holds the mouse (`set_relative_cursor` in `platform/sdl/host.cpp:2492`, wired into the `ra2port::Host` struct at 3167), so a visible desktop pointer is a state the game has to leave the captured state to reach, not the default a failed capture would produce; the game also draws its own cursor into the picture, which is what `HOST-003` rests on. What the sighting does contribute is a second, independent tell for the freeze itself, and it is an inference rather than a measurement: when the picture stops, the game's own cursor stops being redrawn into the frame, so the pointer the player is left looking at is the desktop's, which is how the owner came to notice it and which dates the observation to a freeze rather than to a session of play. Nothing about the freeze's trace work changes. The core-syntax audit was performed: `.ai/core.md` was not changed, this entry carries the six canonical sections in order ending with `---`, its number follows entry 64, and it lists no `.ai/` path under Files Modified. One stamping note is recorded rather than repaired: this entry's timestamp is the machine's real clock, and entries 63 and 64 are stamped later in the same day than the commits that carry them, which is an error in settled history and is left as written.
+
+#### Next Steps:
+
+Nothing follows for the cursor, and no one should spend time on `DAT_00887640` or `yr/glue/wwmous_native.inc` on its account. The still-picture freeze stays open and unchanged by this entry: the audio soak entry 64 proposes is still the variable never varied, and the lead a played session can test in minutes is the in-play dialog lifecycle -- `Yr_Dialog_Screen` (`yr/glue/yr_map_zoom.cpp`) rewrites the screen size and calls `Relayout_Interface_Art`, which frees and rebuilds the interface art on every in-play dialog open and close, and the freeze logs carry an `in-play dialogs at` with no matching `end`. The minimap was fixed in entry 63 and confirmed in play; the AST-based sweep for the phantom-alias decompiler bug class the minimap exposed is still unstarted.
+
+#### Files Modified:
+
+None.
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---
