@@ -53,6 +53,16 @@ endif()
 # ra2-asan (ra2/ra2.cmake): campaign replays that must win at their recorded ticks with no report; with RA2_NATIVE_YR=ON
 # also yr-asan (yr/yr.cmake, lane P44): the YR mission soaks with no report, and every yr- test logs its reports.
 option(RA2_NATIVE_ASAN "Build with AddressSanitizer (a test build; adds the ra2-asan checks)" OFF)
+# A software-render build (2026-12-09, the owner's freeze: the picture stops while the game runs on, on an
+# NVIDIA GLX stack). Forces SDL's software renderer, so nothing goes through GLX at all: the picture is
+# composed and blitted on the CPU and copied to the window. Configure a separate folder for it, e.g.
+# build/linux-soft, with -DRA2_NATIVE_SOFTWARE_RENDER=ON; the player sees a slower picture and the same game.
+# It is a diagnostic build, not a release one: no picture scaling on the GPU, so smooth scaling and the HD
+# vehicles overlay cost CPU per frame.
+option(RA2_NATIVE_SOFTWARE_RENDER "Draw with SDL's software renderer (no GLX/GPU; a diagnostic build)" OFF)
+if(RA2_NATIVE_SOFTWARE_RENDER)
+  add_compile_definitions(RA2_NATIVE_SOFTWARE_RENDER=1)
+endif()
 if(RA2_NATIVE_ASAN)
   add_compile_options(-g -fsanitize=address -fsanitize-recover=address -fno-sanitize-address-use-after-scope
                       -fno-omit-frame-pointer)

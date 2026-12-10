@@ -1855,3 +1855,35 @@ Hand this work to a fresh agent at the end of a long session, with the open defe
 - User Test: FAIL
 
 ---
+
+## 63 COMMIT Unreleased 2026-12-10T23:10:00-07:00
+
+#### Coming From:
+
+Unreleased c9dc10b
+
+#### Purpose:
+
+Fix the YR minimap, which took no click at all, and record the still-picture freeze honestly as open with the GPU stack eliminated and a leak named as the owner's next test.
+
+#### Outcome:
+
+**The minimap is fixed, and the root cause was a decompilation artefact.** `RadarClass::One_Time` (gamemd.exe `0x00652CF0`) writes the radar's clickable rectangle through a raw pointer alias: `mov 0x11f4(%esi),%eax; mov %eax,0xb04a20`, then `0xb04a24`, `0xb04a28` and `movl $0xdf,0xb04a30`. `RadarClass::RadarButton` is at `0x00B04A10`; its `X` is at `+0x0C`, `Y`/`Width`/`Height` at `+0x10`/`+0x14`/`+0x18`, and `Flags` at `+0x20` (read from the header's member order), so those four stores **are** the gadget's geometry and flags. The decompiler read that memory as two unrelated globals -- a `Rect DAT_00B04A20` and an `int DAT_00B04A30` -- neither of which anything reads, so in the port the stores landed on dead storage and the gadget kept its constructor's zeros. `GadgetClass::Extract_Gadget_At` builds `Rect(X, Y, Width, Height)` and tests `Is_Point_Within`; a zero-area rectangle holds no point, so no press, release or hover on the radar ever reached `RTacticalClass::Action`: no click to recentre, no right-click order, no hover. The fix is one `yr/fixups.json` row restoring the original's four stores to the gadget itself, with `X` left to `Reposition_Sidebar`, which already sets it with the widescreen sidebar offset (`Yr_Sidebar_X`) -- setting it in `One_Time` too would drop that offset. **The owner confirmed it in play: "the minimap seems to be working now."** Red Alert 2 was never affected because its rebuild tree sets the fields by name (`src/radar.cpp` `One_Time`), which is why the earlier note that the same click works in RA2 was an accurate observation and not a mystery. **The still-picture freeze is NOT fixed and stays open.** What this session established by measurement: with the window focused the game's loop advances at 31.2 frames/s while the window's pixels are byte-identical over three seconds, captured twice on the correct window at its exact geometry (938x1046 at 977,29, and 1920x1080 fullscreen) -- so the game simulates and the picture is stale, which matches the owner's "I heard my units get attacked". Three causes are now **eliminated**, each by a test rather than an argument: (1) **the GPU stack** -- a software-render build (`-DRA2_NATIVE_SOFTWARE_RENDER=ON`, SDL's `software` renderer confirmed in the log) freezes identically, which removes GLX, the NVIDIA driver, vsync and the swap chain from the picture; (2) **the present path failing** -- `SDL_CreateTexture`, `SDL_UpdateTexture` and `SDL_RenderPresent` were all made to check and log their results, and a real freeze produced **zero** `present:` lines, so none of them is reporting failure; (3) **the focus desynchronisation** -- a guard that tells the game it is active again when the window is focused and the game disagrees never fired during the owner's freezes, because the window really was unfocused at those moments (`focused=0`). **A hole in this session's own evidence is recorded rather than hidden:** an earlier headless run was called proof that the freeze needs a real window, but it ran 60 s (~3,700 frames) while the owner's freeze needs ~20 minutes (~37,000 frames at 31.2 a second), so it proved nothing about the freeze at all and the claim was withdrawn. **The owner's new hypothesis, and the plan for it:** a leak, because it recurs after about the same amount of play every time; a fixed-interval failure is what a slowly exhausted resource looks like, and RSS was flat only because the process was parked while unfocused when it was sampled. The owner has a test for it. **Two other corrections this session made to its own work.** Diagnostics were added to the present path, to the host's frame hook and to the port's activation state, and all of them were **reverted** before this commit except a one-line startup log naming the renderer, so the tree carries the minimap fix and the software-render option and no probes. And a mid-session error is recorded: a frame-dump comparison reported "3,110 identical frames" that were in fact zero-byte files after the run filled `/tmp` with 7.4 GB of every-present dumps; the files were deleted and the check re-run properly with sampling. The core-syntax audit was performed: `.ai/core.md` was not changed, this entry carries the six canonical sections in order ending with `---`, its number follows entry 62, and it lists no `.ai/` path under Files Modified.
+
+#### Next Steps:
+
+**One: the leak test, which is the owner's and is next.** Sample `VmRSS` and `VmSize` from `/proc/<pid>/status` across a full played session rather than while the window is unfocused, and watch for a monotonic climb that reaches a limit near the ~20-minute mark; a leak that ends in a failed allocation would show as a silent stop of drawing while the loop continues. **Two: if no leak is found,** the remaining suspects are the windowing layer below SDL's X11 backend and the compositor (`xfwm4` is running; `_NET_WM_CM_S0` is not detected on the root, so compositing is off), and the next test is a bare `Xephyr`/second display so the freeze can be reproduced without touching the desktop. **Three: the missing YR cursor** remains open with its hypothesis unchanged (`WWMouseClass::Capture_Mouse` calls `::ShowCursor(FALSE)` and `Draw_Mouse` requires `Is_Captured()`, so a visible desktop cursor means capture never ran; check whether `DAT_00887640` is bound to the mouse YR's `WinMain` creates, `yr/glue/wwmous_native.inc`). **Four: an AST-based sweep for the phantom-alias class of decompilation bug** -- globals that the decompiled code writes but never reads are the signature found in the minimap, and a lexical scan was too loose to trust (it flagged 500+ adjacent globals and counted each definition as a read), so it needs a real parser before any list can be believed. **Five: the packaging `.desktop`** still reads `Exec=ra2yr-native --data-dir %f` and does nothing from a menu (HOST-012). **Owner decisions still open:** the release (entry 45), and whether to delete `/home/vash/Games/.yrcombined/corrupt-saves-quarantine/`.
+
+#### Files Modified:
+
+- yr/fixups.json
+- platform/sdl/host.cpp
+- CMakeLists.txt
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: FAIL
+
+---

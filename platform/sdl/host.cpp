@@ -870,8 +870,19 @@ void *create_window(const char *title, int width, int height)
         // A window the app made already (iOS: the import's; ra2_sdl_host_use_window) is the game's.
         if (window) SDL_SetWindowTitle(window, title);
         else window = SDL_CreateWindow(title, width, height, SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_RESIZABLE);
+#ifdef RA2_NATIVE_SOFTWARE_RENDER
+        // A software-render build (-DRA2_NATIVE_SOFTWARE_RENDER=ON): SDL's own renderer, asked for by
+        // name, so no GLX and no GPU are in the path at all. The picture is composed on the CPU and
+        // copied to the window; slower to scale, and it stands outside the whole driver stack the
+        // owner's freeze happens in.
+        SDL_SetHint(SDL_HINT_RENDER_DRIVER, "software");
+#endif
         renderer = window ? SDL_CreateRenderer(window, nullptr) : nullptr;
-        if (renderer) ra2_enhancements_start();     // the saved enhancement settings (off by default)
+        if (renderer) {
+            fprintf(stderr, "host: renderer \"%s\"\n", SDL_GetRendererName(renderer) ? SDL_GetRendererName(renderer) : "?");
+            fflush(stderr);
+            ra2_enhancements_start();     // the saved enhancement settings (off by default)
+        }
         if (window) {
             SDL_SetWindowMinimumSize(window, 320, 240);
 #if defined(__linux__)
