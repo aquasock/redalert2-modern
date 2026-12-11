@@ -189,6 +189,12 @@ extern bool DAT_00A9FA94;
 // at its full rate with nothing drawn and nothing presented -- which is the owner's still picture.
 // This says which of the five values closed the gate. `presents` is the host's own count, so a run
 // where the gate is open and presents are still zero points below the gate instead.
+// The primary's lock state (lane P111): between frames nothing should hold it, so a 1 here on every
+// line means its LockCount was lost to the main-thread/mouse-thread race and nothing presents again.
+class Surface;
+extern Surface * VisibleSurface;
+static int yr_primary_locked();
+
 static void yr_loop_log(int frame)
 {
     static int on = -1;
@@ -201,11 +207,12 @@ static void yr_loop_log(int frame)
     double secs = last_ms ? (now - last_ms) / 1000.0 : 0.0;
     fprintf(stderr,
             "loop: frame=%d fps=%.1f Session.Play=%d Session.Type=%d SpecialDialog=%d GameInFocus=%d "
-            "Scen=%p HoldCount=%d IsGamePaused=%d blit_flag=%d render_gate=%s\n",
+            "Scen=%p HoldCount=%d IsGamePaused=%d blit_flag=%d render_gate=%s primary_locked=%d\n",
             frame, secs > 0 ? (frame - last_frame) / secs : 0.0, (int)Session.Play, (int)Session.Type,
             (int)SpecialDialog, (int)GameInFocus, (void *)Scen, Scen ? (int)Scen->HoldCount : -1,
             Scen ? (int)Scen->IsGamePaused : -1, (int)DAT_00A9FA94,
-            (!Session.Play && SpecialDialog == 0 && GameInFocus) || (Scen && Scen->HoldCount) ? "open" : "CLOSED");
+            (!Session.Play && SpecialDialog == 0 && GameInFocus) || (Scen && Scen->HoldCount) ? "open" : "CLOSED",
+            yr_primary_locked());
     last_ms = now;
     last_frame = frame;
 }
@@ -267,3 +274,7 @@ extern "C" int ra2_native_hide_game_cursor(void)
     if (!MouseCursor->Is_Hidden()) MouseCursor->Hide_Mouse();
     return 1;
 }
+
+// Lane P111: see yr_loop_log. Surface::Is_Locked is XSurface's LockCount != 0.
+#include "surface.h"
+static int yr_primary_locked() { return VisibleSurface && VisibleSurface->Is_Locked() ? 1 : 0; }

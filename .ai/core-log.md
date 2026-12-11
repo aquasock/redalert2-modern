@@ -2227,3 +2227,36 @@ Hand the still-picture freeze to a fresh agent with the branch narrowed by measu
 - User Test: FAIL
 
 ---
+
+## 75 COMMIT Unreleased 2026-12-11T16:05:56-07:00
+
+#### Coming From:
+
+Unreleased 122aca4
+
+#### Purpose:
+
+Record the root cause of the still-picture freeze that entries 56 to 74 could not find, the fix that removes it, and the reproduction that shows both, after another agent's handoff named the mechanism.
+
+#### Outcome:
+
+**The freeze is a data race on the primary surface's `LockCount`, and it is the same bug Red Alert 2 fixed as lane C23.** `XSurface::Lock` is `LockCount++` and `XSurface::Unlock` is `LockCount--` over a bare `mutable int` (`vendor/ra2-decomp/include/xsurface.h:49-51`), with no atomic and no mutex. Two threads move it on the primary: the main thread through `GScreenClass::Blit_Display` -> `Update_Visible_Surface` -> `VisibleSurface->Blit_From`, and the game's mouse thread through `Low_Show_Mouse`/`Low_Hide_Mouse`, whose `Save_Background` and `Restore_Background` blit from and to the same `Surface`. The mouse thread holds the mouse mutex and the main thread's blit never takes it, so nothing serialises them. `DSurface::Unlock` calls `SurfacePtr->Unlock` -- the port's only present on this path -- only when the count reaches zero, so one lost decrement leaves the count at 1 for good and every frame after it is copied into the primary and never shown, while the game plays on. That is the freeze, and it explains what entries 56 to 74 could not: the loop at its full 31.2 frames/s, `GameInFocus=1`, `SpecialDialog=0`, the render gate open, the surface alive with its buffer, no lock refused, and `present_now` never called. It also explains why no unattended soak reproduced it and why the gdb session did not: the race needs the mouse thread busy, which needs a moving pointer, and gdb changes the thread timing. **Reproduced and fixed on this machine, by A/B on one binary.** With `RA2_NATIVE_TEST_NO_SURFACE_LOCK=1`, a scripted edge-scrolling run of 150 s with the cursor-jitter hook gave sixteen consecutive `primary_locked=1` samples and a 671-frame gap between presents; with the lock on, 300 s and then 520 s gave `primary_locked` all 0 and a largest gap of 32 frames, which is the trace's own interval and therefore no gap at all. The fix is `yr/fixups.json` lane P111, three rows that declare a `Surface_Lock_Guard` and take it at the top of `DSurface::Lock` and `DSurface::Unlock`, with `ra2port_surface_lock`/`ra2port_surface_unlock` holding one recursive mutex in `port/src/ddraw_dsound.cpp` because the game's units cannot include the C++ library's headers; it is recursive because `Restore_Surface` re-enters `surface->Lock()`. Two supporting changes are test scaffolding and inert without their environment variables: `RA2_NATIVE_TEST_NO_SURFACE_LOCK` makes the lock a no-op so the race can be shown on the same binary, and `ra2_native_test_mouse_delay` in `yr/glue/wwmous_native.inc` gives YR the cursor stress that was a weak no-op there. Diagnostics were trimmed back to what a later agent needs: the `RA2_NATIVE_LOOP_LOG` line gains `primary_locked=`, and the earlier `RA2_NATIVE_BLIT_LOG`, `RA2_NATIVE_SURFACE_LOG` and `RA2_NATIVE_LOOP_LOG` instrumentation from entry 74 is kept as it was. Regressions: `yr-native-skirmish-smoke` (75.42 s) and `yr-native-save` (88.12 s) pass. Three tests fail -- `yr-native-skirmish-score`, `yr-native-map-zoom` and `yr-native-interface-size` -- and they fail identically with the lock disabled, so they are pre-existing and not from this change; they are not recorded as known failures anywhere and need their own cycle. `yr-native-controls` remains the known failure of entries 54 and 67. Not run: the long campaign-won and LAN tests. Two corrections to the record are made alongside this entry: `GAME-013`'s attribution is revised, because the silent `Blit_From` refusal it named is a real path but is not this freeze, and `GAME-014` records the race itself with the `primary_locked=` recogniser. The core-syntax audit was performed: `.ai/core.md` is unchanged, this entry carries the six canonical sections in order ending with `---`, its number follows entry 74 and the log holds 75 entries against the 100-entry limit, and no settled history was rewritten.
+
+#### Next Steps:
+
+**The owner should play normally on this build**, and if a freeze ever recurs, launch with `RA2_NATIVE_LOOP_LOG=1` and read `primary_locked=` at the freeze: 1 on consecutive lines means the race is still reachable, all 0 means a different cause and `GAME-013`'s silent returns become the place to look again. Then the three newly noticed failing tests need their own cycle, since they are unattributed and predate this change, and the long campaign and LAN suites have not been run against this build. Still open and unchanged: PRs #6 and #8, the two audio defects, the quarantined saves the swizzle fix does not explain, and the release decision. Worth doing while this is fresh: a ctest that wraps the lock-on stress as the YR equivalent of RA2's `cursor_stress.py`, so the race cannot come back unnoticed, and an upstream report, since `meastes`'s YR tree carries the same unguarded count.
+
+#### Files Modified:
+
+- port/src/ddraw_dsound.cpp
+- yr/fixups.json
+- yr/glue/wwmous_native.inc
+- yr/glue/yr_app_hooks.cpp
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: NOT RUN
+
+---

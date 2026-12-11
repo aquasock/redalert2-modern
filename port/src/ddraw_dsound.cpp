@@ -50,6 +50,18 @@ int play_mode_width = 0, play_mode_height = 0;   // the host's in-game size (ra2
 // The player's mode behind a render-scaled screen size (ra2/glue/zoom_native.inc). Weak: a build
 // without Zoom gestures has no scaled sizes, and identity is right there.
 extern "C" __attribute__((weak)) void RB_Nominal_Size(int *w, int *h) { (void)w; (void)h; }
+
+// Lane P111: the lock the game's DSurface::Lock and DSurface::Unlock take (yr/fixups.json), so the main
+// thread and the mouse thread cannot lose an update to a surface's LockCount. A lost decrement left the
+// primary's count at 1 for good, the count never reached the zero that calls Surface::Unlock, and the
+// software blit path never presented again: the still picture over a live game. The game's units are
+// compiled without the C++ library's headers, so the mutex lives here.
+static std::recursive_mutex &surface_lock_mutex() { static std::recursive_mutex *m = new std::recursive_mutex; return *m; }
+// RA2_NATIVE_TEST_NO_SURFACE_LOCK=1 (test scaffolding): the lock is skipped, as before lane P111, so the
+// cursor stress can show the race on the same binary that fixes it.
+static const bool surface_lock_off = getenv("RA2_NATIVE_TEST_NO_SURFACE_LOCK") != nullptr;
+extern "C" void ra2port_surface_lock(void) { if (!surface_lock_off) surface_lock_mutex().lock(); }
+extern "C" void ra2port_surface_unlock(void) { if (!surface_lock_off) surface_lock_mutex().unlock(); }
 int host_modes[16][2];                            // the host's own mode list (ra2port_set_display_modes)
 int host_mode_count = 0;
 
