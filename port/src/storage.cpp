@@ -38,6 +38,7 @@ using namespace ra2port;
 
 extern "C" int ra2port_original_save_mode;   // port/src/original_save.cpp
 extern "C" int ra2port_original_write_mode;  // the same, writing (lane C17)
+extern "C" void ra2port_original_load_begins(void);   // original_save.cpp: a load's ids start afresh (lane P103)
 // The version of the port save being read (1 or 2; 0 when none): MouseClass::Load reads
 // 0x4F3C bytes of a version 1 save, its whole native object from version 2 (port/fixups.json).
 extern "C" int ra2port_port_save_version = 0;
@@ -781,6 +782,9 @@ struct Storage : IUnknownPort {
         auto it = data.streams.find(to_w(name));
         if (it == data.streams.end()) { *out = nullptr; return STG_E_FILENOTFOUND; }
         if (mode & 3) dirty = true;
+        // An original save's game read (Load_Game opens CONTENTS; the save list reads only the summary): the ids of
+        // the game it replaces are forgotten (lane P103, original_save.cpp).
+        if (original && it->first == ascii_w("CONTENTS")) ra2port_original_load_begins();
         *out = new Stream(it->second);
         return S_OK;
     }

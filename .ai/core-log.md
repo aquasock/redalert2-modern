@@ -2067,3 +2067,38 @@ None.
 - User Test: NOT RUN
 
 ---
+
+## 70 COMMIT Unreleased 2026-12-10T22:14:10-07:00
+
+#### Coming From:
+
+Unreleased 8561179
+
+#### Purpose:
+
+Take upstream's save-pointer-id fix from v0.1.4, which this tree branched off before it existed, and verify it on Linux.
+
+#### Outcome:
+
+**Upstream's `872c773` is in, with one file resolved by hand and everything else auto-merged.** The fix is a save-loading correctness change: the address-to-swizzle-id table lived for the whole process, so a save gave each address a fresh id, a later load in the same run noted the loaded save's ids (from the same 0x10000000 range) for the new objects while the old addresses kept theirs, and a new object that took an old address was written with an id another object also had; loading such a save gave pointers objects of the wrong class and the game died (`LayerClass::Sort` through a `TeamClass` vtable on the owner's iPhone checkpoint). Now the ids are forgotten when an original save's CONTENTS is opened for reading (`port/src/storage.cpp` calls `ra2port_original_load_begins`), an id announced by two objects is counted and its pointers left NULL by `ra2port_original_swizzle_pointer` in both games' `Process_Tables` rows, and `Load_Game` fails on such a save so the load dialog shows its own "Error loading game" instead of the game faulting. Four of the six files differ from upstream's pre-image in this tree (`original_save.cpp`, `storage.cpp`, `yr/fixups.json`, `mainloop_native.inc`), and five of those six auto-merged; `yr/fixups.json` conflicted as a whole file because this tree indents it with two spaces where upstream uses one, so it was resolved by hand: the two Y10 rows were edited in place and the two new `saveload.cpp` rows inserted, with our formatting kept and the diff coming out as 18 insertions against 2 deletions rather than a reformat. **Verified by building both games and running the routes the fix exists for.** `build/linux` and `build/linux-one` both configure and build clean (`ra2_aliases: 32 function aliases`, `yr_data: 1591 globals with 528 loaded from gamemd.exe`, `3042 types and 24086 ops with 0 problems`), and the changed rows are in the generated units: `ra2port_original_swizzle_pointer` and `ra2port_original_load_refused` each appear in `build/linux/gen/units/swizzle.cpp` and `saveload.cpp` and in their `gen-yr` twins. `ra2/tests/ra2_routes.py --route reload` passes: a save, a load of it and a second save in one process, with the second save loading with no id announced twice -- the condition upstream says failed before the fix -- and the constructed ambiguous save (`RA2_NATIVE_TEST_DUPLICATE_ID`) refused rather than crashing, the log carrying `load: refused: 1 ids announced by two objects` and the load dialog reporting `resume: could not load RBOLD.SAV`. Regressions on the save paths pass: `--route save` (12,256 frames) and `yr/tests/yr_save_roundtrip.py` ("saved at frame 500, loaded, saved after the load, loaded again; the installed game's ALL01UMD.sav loaded and played"). **One gap found upstream and not fixed:** its commit message and `docs/regressions.md` both name `ctest ra2-native-reload`, but no `add_test` for that name exists anywhere in `origin/main`; the route is reachable only through `ra2/tests/ra2_routes.py --route reload`, which is how it was run here. **One thing not established:** that this is what Eric J's `SIGFPE` in `SwizzleManagerClass::Reset` was. The mechanism is the same region and the commit is plausibly the answer, but his stack has not been reproduced here and the SIGFPE he saw is this port's own deliberate `raise(SIGFPE)` in `ra2port_swizzle_done`, not the game faulting, so the two are not yet the same fact. This branch is `take-save-id-fix`, one commit on `8561179`, not yet merged to `main`. The core-syntax audit was performed: `.ai/core.md` was not changed, this entry carries the six canonical sections in order ending with `---`, its number follows entry 69, and it lists no `.ai/` path under Files Modified.
+
+#### Next Steps:
+
+**Merge this branch to `main` and push**, then run the wider save family (`resave`, `combatsave`, and `yr-native-save-dialog`) against it, since only `reload`, `save` and the YR round trip were run here. **Ask Eric J for the stack and the save** he offered: if his SIGFPE is followed by `load: refused: N ids announced by two objects` then this fix already answers it, and if it is preceded by `swizzle: N unmatched fields` it is a different fault and wants its own look. **The independent gap:** upstream documents a `ra2-native-reload` ctest that does not exist in their tree, so either they register it elsewhere or the documentation is ahead of the build; worth raising rather than quietly adding, since the naming is theirs. **Still open from entry 69, unchanged:** the freeze itself (the gdb state-variable capture is written and has not fired), the movie correlation as the next cheap test, the two audio defects (Options volumes not reaching the mixer, and `--run-to`'s dummy driver), our open PRs #6 and #8, and the release decision.
+
+#### Files Modified:
+
+- port/src/original_save.cpp
+- port/src/storage.cpp
+- ra2/fixups.json
+- ra2/glue/mainloop_native.inc
+- ra2/tests/ra2_routes.py
+- yr/fixups.json
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: NOT RUN
+
+---

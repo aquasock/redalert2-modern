@@ -37,6 +37,16 @@ Modelled on yr/tests/yr_skirmish_smoke.py and tests/exit_route.py.
   resave    the original route's save loaded, a harness save at loop frame 300 (written in the original's
             format), then a new process loads that save and plays on (main's original_save_write.py, one save).
             Checks as save.
+  reload    (lane P103, the owner's iPhone save that crashed on load) the save route's save, then a second process
+            starts a skirmish, saves at loop frame 200 (RBMID.SAV), loads the first save at frame 300 as the in-game
+            menu's Load does (RA2_NATIVE_LOAD_AT) and saves again at frame 600 (RBAFTER.SAV); a third process loads
+            RBAFTER.SAV and plays on. Before the fix the ids of the first game's objects outlived the load, so objects
+            of the loaded game shared ids in RBAFTER.SAV and its pointers were ambiguous (a layer's object loaded as a
+            TeamClass: the fault in LayerClass::Sort). Checks as save, and no load reports an id announced by two
+            objects (original_save.cpp). Then a skirmish saved with one id given to two objects
+            (RA2_NATIVE_TEST_DUPLICATE_ID=1, what the old ids left in the owner's saves) as RBOLD.SAV, and a process
+            loading it must refuse it ("load: refused", Load_Game failing as for an unreadable file; before, the
+            pointers went to objects of other classes and the game crashed) with no fault until its time limit.
 
   combat    (lane P5) the skirmish start with harness orders (COMBAT_ORDERS, glue/harness_native.inc): power
             plants, Prism towers and a selected Gap Generator for the player, a Prism tank sent at an enemy
@@ -182,6 +192,7 @@ ROUTES = {
     'save': ('', 60, 'never', '-noaudio -CD.'),
     'original': ('', 75, 'never', '-noaudio -CD.'),
     'resave': ('', 75, 'never', '-noaudio -CD.'),
+    'reload': ('', 60, 'never', '-noaudio -CD.'),
     'combat': (START, 60, 'never', '-noaudio -CD.'),
     'combatsave': ('', 60, 'never', '-noaudio -CD.'),
     'campaign': ('', 110, 'never', '-noaudio -CD.'),
@@ -269,7 +280,7 @@ def main():
     env['RA2_NATIVE_ENHANCEMENTS'] = 'zoomgestures=off'
     common = [a.binary, '--data-dir', a.data_dir, '--write-dir=' + write, '--game-args=' + game_args]
     bad = []
-    if a.route in ('save', 'resave', 'combatsave'):
+    if a.route in ('save', 'resave', 'combatsave', 'reload'):
         if a.route == 'resave' and not os.path.isfile(os.path.join(a.data_dir, a.save)):
             print('resave: skipped: no %s in --data-dir' % a.save)
             return SKIP
@@ -278,7 +289,7 @@ def main():
             f.write(START if a.route != 'resave' else '')
         first = ['--input-script=' + make] if a.route != 'resave' else ['--load-save=' + a.save]
         # combatsave: the combat route's orders, saved at frame 260: the Prism tank's attack under way (the Rhino dies at about 350)
-        at = {'save': '600', 'resave': '300', 'combatsave': '260'}[a.route]
+        at = {'save': '600', 'resave': '300', 'combatsave': '260', 'reload': '300'}[a.route]
         make_env = dict(env, RA2_NATIVE_SAVE_AT=at + ',' + SAVE_FILE)
         if a.route == 'combatsave':
             make_env['RA2_NATIVE_ORDERS'] = COMBAT_ORDERS
@@ -294,7 +305,42 @@ def main():
             if f.read(8) != COMPOUND:
                 print('%s: FAIL: %s is not in the original\'s format (no compound file header)' % (a.route, SAVE_FILE))
                 return 1
-        cmd = common + ['--run-to=' + run_to, '--run-seconds=%d' % seconds, '--load-save=' + SAVE_FILE]
+        load_file = SAVE_FILE
+        if a.route == 'reload':
+            # A save, a load of the first process's save and a save after it, in one process.
+            mid_env = dict(env, RA2_NATIVE_SAVE_AT='200,RBMID.SAV;600,RBAFTER.SAV', RA2_NATIVE_LOAD_AT='300,' + SAVE_FILE)
+            out, code = run(common + ['--run-to=never', '--run-seconds=50', '--input-script=' + make], mid_env, 50,
+                            os.path.join(work, 'mid.log'))
+            if 'harness-load: frame 300: loaded ' + SAVE_FILE not in out:
+                print('reload: FAIL: %s was not loaded in the game (%s)' % (SAVE_FILE, os.path.join(work, 'mid.log')))
+                return 1
+            if not os.path.isfile(os.path.join(write, 'RBAFTER.SAV')) or 'frame 600: saved RBAFTER.SAV' not in out:
+                print('reload: FAIL: the save after the load was not made (%s)' % os.path.join(work, 'mid.log'))
+                return 1
+            if 'announced by two objects' in out:
+                bad.append('the in-game load found an id announced by two objects (mid.log)')
+            # A save with one id given to two objects (RA2_NATIVE_TEST_DUPLICATE_ID, what the old ids could leave):
+            # RBOLD.SAV, whose load is refused (Load_Game fails: the load dialog's "Error loading game") with no fault.
+            old_env = dict(env, RA2_NATIVE_TEST_DUPLICATE_ID='1', RA2_NATIVE_SAVE_AT='300,RBOLD.SAV')
+            out, code = run(common + ['--run-to=never', '--run-seconds=30', '--input-script=' + make], old_env, 30,
+                            os.path.join(work, 'old.log'))
+            if not os.path.isfile(os.path.join(write, 'RBOLD.SAV')) or 'frame 300: saved RBOLD.SAV' not in out:
+                print('reload: FAIL: the save with a shared id was not made (%s)' % os.path.join(work, 'old.log'))
+                return 1
+            out, code = run(common + ['--run-to=never', '--run-seconds=30', '--load-save=RBOLD.SAV'], dict(env), 30,
+                            os.path.join(work, 'refused.log'))
+            # The load dialog's failure is the expected outcome here (resume: could not load RBOLD.SAV).
+            hits = [l for l in out.splitlines() if BAD.search(l) and not l.startswith(('input-script', 'resume: could not load'))]
+            if hits:
+                bad.append('loading RBOLD.SAV (ambiguous ids): fault or trap: %s' % hits[0][:160])
+            if 'resume: could not load RBOLD.SAV' not in out:
+                bad.append('the load dialog did not report RBOLD.SAV as not loaded (refused.log)')
+            if not re.search(r'^load: refused: [1-9]\d* ids announced by two objects', out, re.M):
+                bad.append('RBOLD.SAV (an id given to two objects) was not refused (refused.log)')
+            if 'time limit' not in out:
+                bad.append('the run that refused RBOLD.SAV stopped early (refused.log)')
+            load_file = 'RBAFTER.SAV'
+        cmd = common + ['--run-to=' + run_to, '--run-seconds=%d' % seconds, '--load-save=' + load_file]
         env.update(RA2_NATIVE_STG_LOG='1')
     elif a.route == 'campaign':
         if a.save not in CAMPAIGN:
@@ -350,6 +396,12 @@ def main():
     shown = ''.join(l for l in lines if 'dialogs shown:' in l)
     if a.route in ('save', 'resave', 'combatsave') and 'resume: loaded ' + SAVE_FILE not in out:
         bad.append('the save was not loaded')
+    if a.route == 'reload':
+        if 'resume: loaded RBAFTER.SAV' not in out:
+            bad.append('RBAFTER.SAV was not loaded')
+        dup = [l for l in lines if 'announced by two objects' in l]
+        if dup:
+            bad.append('%d ids announced by two objects in RBAFTER.SAV: %s' % (len(dup), dup[0][:160]))
     if a.route == 'campaign':
         if 'resume: loaded ' + a.save not in out:
             bad.append('%s was not loaded' % a.save)
@@ -393,7 +445,7 @@ def main():
             for n in ('Enable Failure', 'Enable Failure b', 'Enable Failure 2'):
                 if n in names:
                     bad.append('%s fired (another failure than the escape)' % n)
-    if a.route in ('save', 'resave', 'combatsave', 'original', 'campaign', 'allied1', 'allied1idle'):
+    if a.route in ('save', 'resave', 'combatsave', 'reload', 'original', 'campaign', 'allied1', 'allied1idle'):
         if not any('original save (compound file)' in l for l in lines):
             bad.append('the save was not opened as an original (compound file)')
     if a.route == 'original':
@@ -449,7 +501,7 @@ def main():
             seen = [int(x) for x in re.findall(r'^harness-watch s(\d+)', out, re.M)]
             if not seen or min(seen) >= int(m.group(1)):
                 bad.append('the missile\'s target was not damaged (strengths %s)' % seen[:6])
-    if a.route in ('skirmish', 'soak', 'audio', 'save', 'resave', 'combatsave', 'original', 'combat', 'campaign', 'production',
+    if a.route in ('skirmish', 'soak', 'audio', 'save', 'resave', 'combatsave', 'reload', 'original', 'combat', 'campaign', 'production',
                    'allied1', 'allied1idle', 'forcewin', 'forcelose', 'tankdamage'):
         if 'time limit' not in stop:
             bad.append('the run stopped early: %s' % (stop or 'no stop line'))
@@ -457,7 +509,7 @@ def main():
             bad.append('the game loop was not reached')
         # A loaded game runs at its save's game speed (Sync_Delay waits; about 20 frames a second seen),
         # not the skirmish slider's default 0 the frame floor paces at 62.
-        floor = {'forcewin': 300, 'forcelose': 300, 'soak': 6000, 'save': 900, 'resave': 900, 'combatsave': 900, 'original': 900, 'campaign': 2400, 'allied1': 3000, 'allied1idle': 3000}.get(a.route, int(3000 * seconds / 75))
+        floor = {'forcewin': 300, 'forcelose': 300, 'soak': 6000, 'save': 900, 'resave': 900, 'combatsave': 900, 'reload': 900, 'original': 900, 'campaign': 2400, 'allied1': 3000, 'allied1idle': 3000}.get(a.route, int(3000 * seconds / 75))
         if frames < floor:
             bad.append('%d frames run (at least %d expected)' % (frames, floor))
     if a.route in ('forcewin', 'forcelose'):
