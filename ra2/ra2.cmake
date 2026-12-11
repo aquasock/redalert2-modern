@@ -281,7 +281,7 @@ enable_testing()
 add_test(NAME ra2-native-original-layouts COMMAND "${RB_PYTHON3}" -B "${RB_DIR}/tools/ra2_original_layouts.py" --gen "${RB_GEN}"
          --out "${CMAKE_CURRENT_BINARY_DIR}/rb_original_layouts_check.cpp" --check)
 set_tests_properties(ra2-native-original-layouts PROPERTIES LABELS ra2-quick TIMEOUT 600)
-foreach(rb_route skirmish soak exit audio save resave original combat combatsave production tankdamage)
+foreach(rb_route skirmish soak exit audio save resave reload original combat combatsave production tankdamage)
   set(rb_test ra2-native-${rb_route})
   if(rb_route STREQUAL "exit")
     set(rb_test ra2-native-exit-route)
@@ -300,6 +300,12 @@ add_test(NAME ra2-native-resolution COMMAND "${RB_PYTHON3}" -B "${RB_ROOT}/tests
          --binary $<TARGET_FILE:ra2-native> --data-dir "${RB_DATA_DIR}" --game-exe "${RB_GAME_EXE}"
          --work "${CMAKE_CURRENT_BINARY_DIR}/tests/resolution")
 set_tests_properties(ra2-native-resolution PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 600 LABELS ra2-quick)
+# Lane P103 (GitHub issue #5): the shell's Options page with Trackpad and wheel zoom on (render scale 2) against the same
+# page with it off: 16:9, a 4:3 mode in a wide window, the Mac's widescreen, Menu fill's Scale to fit.
+add_test(NAME ra2-native-menu-zoom COMMAND "${RB_PYTHON3}" -B "${RB_ROOT}/tests/menu_zoom.py"
+         --binary $<TARGET_FILE:ra2-native> --data-dir "${RB_DATA_DIR}" --game-exe "${RB_GAME_EXE}"
+         --work "${CMAKE_CURRENT_BINARY_DIR}/tests/menu-zoom")
+set_tests_properties(ra2-native-menu-zoom PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 600 LABELS ra2-quick)
 # Lane P100 (user report 2026-12-03): the in-game menu at 1366x768 and 1920x1080 (its dialogs in a 1024x768 box, centred)
 # and the loading screen with Menu fill's Scale to fit (scaled as the menus are); 1024x768 keeps the original's layout.
 add_test(NAME ra2-native-pause-screen COMMAND "${RB_PYTHON3}" -B "${RB_ROOT}/tests/pause_screen.py" --game ra2

@@ -1491,3 +1491,45 @@ rest of the game's art is fixed-size 2D sprites.)
   twice as large, which was scaled again: the menus changed mode at every idle step, for ever. The check and the host's
   noted lines now use the mode's own size. ctest ra2-main-widescreen's new zoom run. The rows' help now says 0.5x to 3x
   and Map zoom's says "Below 1x: the zoom row".
+
+## Lane P103 (2026-12-10): the owner's iPhone save that crashed on load; GitHub issue #5; interface size 1.25x
+
+- **The crash (iPhone Duo, 0.1.3; the same on the Mac).** The owner's CHECKPT.SAV (Operation: Last Chance, written by the
+  iOS app's periodic checkpoint) crashed at the first frame after loading: EXC_BAD_ACCESS in LayerClass::Sort, a call
+  through the vtable of an object that was a TeamClass (the fault address "typeinfo for TeamClass"). Two crash logs from
+  0.1.1 that morning show the same, one in play 54 s after the checkpoint was written. Cause (port/src/original_save.cpp):
+  a save writes each pointer as a 4-byte id, the id an object had in the save it was loaded from, else a fresh one
+  (0x10000000 up); the address -> id table lived for the whole process. A save gave fresh ids to the game's addresses; a
+  later load in the same run noted the loaded save's ids, from the same range, for the new objects while the old
+  addresses kept theirs; a new object at an old address was then written with an id another object also had. Loading
+  such a save resolved pointers to objects of other classes (a layer's object pointer to a TeamClass). On the iPhone the
+  checkpoint every few minutes makes "a save, then a load" the normal case. Every RA2 save the owner made on 2026-12-10
+  (ALL03U, SAVE0DF5, ALL04U, SAVE6B99, CHECKPT; 95 to 111 ids each) and SAVE41D8 (2026-11-23, Last Chance; 17) has such
+  ids; each crashes the 0.1.3 Mac build too. The older ones (SAVE3DC7, Hail to the Chief, 2026-11-22, and before) load.
+- **Fix.** A load forgets the ids of the game it replaces (ra2port_original_load_begins, when an original save's CONTENTS
+  is opened for reading, storage.cpp), so every address in a save has its own id again. A load that finds an id
+  announced by two objects leaves each pointer saved with it NULL (ra2port_original_swizzle_pointer in
+  SwizzleManagerClass::Process_Tables) and Load_Game then fails (ra2port_original_load_refused; fixups in both games'
+  swizzle.cpp and saveload.cpp): the load dialog shows the game's "Error loading game" instead of the game crashing. The
+  pointers of a refused save cannot be told apart (two objects of one class among them), so it is not repaired.
+- **Check.** ctest ra2-native-reload (ra2-quick): a skirmish saved (RBROUTE.SAV); a second run saves at frame 200, loads
+  RBROUTE.SAV at frame 300 as the in-game menu's Load does (RA2_NATIVE_LOAD_AT, glue/mainloop_native.inc; the harness save
+  takes several ';'-separated saves now) and saves at 600 (RBAFTER.SAV); a third loads RBAFTER.SAV and plays on with no id
+  announced twice (on the code before the fix: "swizzle id 0x10002550 announced by two objects: BuildingClass ... and
+  TerrainClass"); then a save with one id given to two objects (RA2_NATIVE_TEST_DUPLICATE_ID) must be refused with no
+  fault.
+- **GitHub issue #5 (menus at render scale 2, Linux 1280x720).** Not reproduced on the Mac at 0.1.3: the Options page with
+  Trackpad and wheel zoom on is the page with it off, pixel for pixel in its bounds, at 1280x720 in a 1280x720 window, at
+  1024x768 in a 1280x720 window, with the Mac's widescreen, with Menu fill's Scale to fit, and after Set Game Resolution
+  800x600 -> 1280x720 (lit at x 240..1039, the 800x600 menu centred at the picture's scale; the report's right edge is
+  1039 too). Yuri's Revenge runs its menus in their own 800x600 shell mode without a render scale. The design stays:
+  the shell runs at the render scale (lane P102 sets it in the menus, so a game starts without a mode change in play),
+  centres its 800x600 menu on the scaled screen, and the host shows the screen's centre at the window's scale. Running
+  the shell at scale 1 and changing the mode at each game's first frame (as Yuri's Revenge does with its shell mode)
+  would also remove the host's menu branch, but needs Change_Display_Mode in play, which the original never does in Red
+  Alert 2 (its Toggle_Display_Mode is off): not taken without a reproduction. ctest ra2-native-menu-zoom (ra2-quick,
+  tests/menu_zoom.py) pins the four layouts.
+- **Interface size 1.25x on the iPhone (the bottom bar's icons not loading).** Not reproduced: Red Alert 2 and Yuri's
+  Revenge loaded from the owner's saves with Trackpad and wheel zoom on and Game interface size 1.25x and 1.5x, at
+  1024x720 (the Duo's inner screen, 951x669) and 872x600 (678x466), on the Mac and in the iPhone Duo Simulator: the
+  command bar's buttons and the sidebar's cameos are drawn at every size. Needs a screenshot and which game.
