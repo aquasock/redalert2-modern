@@ -2132,3 +2132,33 @@ None.
 - User Test: N/A
 
 ---
+
+## 72 COMMIT Unreleased 2026-12-11T12:23:13-07:00
+
+#### Coming From:
+
+Unreleased e725135
+
+#### Purpose:
+
+Fix the YR save load that fails with SIGFPE on a 64-bit build, which wormeyman reported as meastes/redalert2-modern#10 while this session was resuming.
+
+#### Outcome:
+
+The YR tree swizzled a 4-byte member as a pointer, and the fix is the twin of a row Red Alert 2 has carried since 2026-12-08. `ObjectClass::Load` swizzles five fields and the fourth is `AbstractClass::unknown_18`, which `vendor/ra2-decomp/include/abstract.h:52` declares `int` with `LONG RefCount` immediately after it. Disassembling `gamemd.exe` at `0x005F5E80` shows the original lea's `+0x18` as a pointer, the fourth of `Next` `+0x30`, `Tag` `+0x34`, `AttachedBomb` `+0x38` and `Parachute` `+0x88`, so the slot is pointer-sized in the original and the decompiler typed it `int`; natively the member sits at `+0x28` with `RefCount` at `+0x2C`, the `0x10` being the second vtable pointer each of the four base interfaces needs. Lane Y10 had keyed `SwizzleManagerClass::Swizzle` on `intptr_t`, so the swizzle read 8 bytes and took `unknown_18` and `RefCount` as one id: with the field 0 and `RefCount` 2 that id is `0x200000000`, no object announced it, and `SwizzleManagerClass::Reset` raised SIGFPE. `ra2/fixups.json` already had lane P4 for exactly this, with the same `0x200000000 ... +0x28` signature in its `why`; YR had no row for `src/object.cpp` at all. The row added is `if (unknown_18 != 0) Swizzle_Pointer((void **)&unknown_18);`, which is behaviour-identical to the original because its `Swizzle` returns `S_OK` without adding a request when the pointer is null, and no code stores a non-zero value there. Retyping the member as a pointer was rejected: it resizes `AbstractClass` on every 64-bit target and shifts every derived field the generated i686-against-native field maps are built against, which is a layout migration rather than a fixup. Verified before and after on the owner's `SAVE5410.SAV`, which had been sitting in `corrupt-saves-quarantine` as a corrupt save and never was: before, `swizzle: unmatched id 0x200000000 field ... | field in ... (+0x28)` eight times, `swizzle: 8 unmatched fields`, `stopped: signal 8 at pthread_kill+284`; after, `resume: loaded SAVE5410.SAV`, 2,096 frames at 31.2 frames/s, no swizzle line. ctest `yr-native-save` passes all four stages in 88.39 s, and `tools/check_tree.py` reports clean over 2,917 files with 2,549 vendored files matching their PIN. Two limits are recorded rather than smoothed: wormeyman's own save was not run here and his log showed one unmatched field where this one showed eight, so the mechanism is verified and the count is not a property of the defect; and a non-zero `unknown_18` would still be read across `RefCount`, which lane P4 accepted for RA2 on the same reasoning. `.ai/core-reference.md` gained `GAME-012` with its index line and routing row; the reference was then checked by script and holds 52 records, 52 index lines and 51 routing rows with no dangling, duplicate or unindexed id, and `.ai/core.md` was not changed. The core-syntax audit was performed: `.ai/core.md` is unchanged, this entry carries the six canonical sections in order ending with `---`, its number follows entry 71 and the log holds 72 entries against the 100-entry limit, and no settled history was rewritten. The reply on #10 was posted after the owner authorized the cycle: https://github.com/meastes/redalert2-modern/issues/10#issuecomment-7632032730, reporting the fix, the disassembly and the correction that this was a missing YR twin of RA2's lane P4.
+
+#### Next Steps:
+
+The quarantined saves deserve a re-read on the fixed build: `SAVE5410.SAV` was the one confirmed to be the swizzle defect, and a serial headless pass over the folder was started and stopped before it reached a verdict on the rest, so which of the remaining saves are this bug and which are genuinely unreadable is still unknown. Upstream's `42ed549` and `41f22b0` are still untaken, so `yr-native-pause-screen` keeps its known 89.3% failure and the tree still lacks `ra2-native-menu-zoom`; the still-picture freeze, our PRs #6 and #8, the two audio defects and the release decision are unchanged from entry 71.
+
+#### Files Modified:
+
+- yr/fixups.json
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: NOT RUN
+
+---
