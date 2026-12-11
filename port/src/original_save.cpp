@@ -383,6 +383,21 @@ uint32_t pointer_id(uint64_t value)
     while (used.count(next)) next += 8;
     uint32_t id = next;
     next += 8;
+    // RA2_NATIVE_TEST_DUPLICATE_ID=1 (ctest ra2-native-reload, lane P103): the second game object given a fresh id (a
+    // pointer to an object with a vtable of the game's, which announces its id when loaded) gets the first's, as a save
+    // written before lane P103 after a save and a load could hold, to check that its load is refused.
+    static const bool duplicate_test = getenv("RA2_NATIVE_TEST_DUPLICATE_ID") != nullptr;
+    static uint32_t first_object = 0;
+    static bool duplicated = false;
+    if (duplicate_test && !duplicated && !(value & 7) && !dynamic_name(*(void const *const *)(uintptr_t)value).empty()) {
+        if (!first_object) {
+            first_object = id;
+        } else {
+            duplicated = true;
+            id = first_object;
+            olog("test: id %#x given to a second object (RA2_NATIVE_TEST_DUPLICATE_ID)", (unsigned)id);
+        }
+    }
     ids[(uintptr_t)value] = id;
     used.insert(id);
     return id;
@@ -473,12 +488,79 @@ int32_t write_narrowed(ra2port_stream_write_fn stream_write, void *stream, void 
 }
 }  // namespace
 
+// The ids of the load in progress (lane P103): the object that announced each id.
+namespace {
+std::map<uint32_t, void *> &load_ids()
+{
+    static std::map<uint32_t, void *> ids;
+    return ids;
+}
+int load_duplicates = 0;
+std::set<uint32_t> &load_duplicate_ids()
+{
+    static std::set<uint32_t> ids;
+    return ids;
+}
+}
+
+// A load begins (storage.cpp: an original save's CONTENTS opened for reading). The ids noted so far stand for the
+// objects of the game being replaced, so they are forgotten (lane P103, the owner's iPhone save that crashed on load).
+// Before, the address -> id table lived for the whole process. A save gives each address a fresh id (0x10000000 up); a
+// load later in the same run noted the loaded save's ids, which come from the same range, for the new objects, while
+// the old addresses kept theirs; when a new object took an old address it was written with an id another object also
+// had. Loading such a save gave pointers objects of the wrong class (the iPhone's checkpoint, saved every few minutes,
+// then a load: a layer's object pointer given a TeamClass, LayerClass::Sort called through its vtable, EXC_BAD_ACCESS at
+// typeinfo for TeamClass). Forgotten here, every address in a save has its own id again.
+extern "C" void ra2port_original_load_begins(void)
+{
+    std::lock_guard<std::mutex> g(id_lock);
+    pointer_ids().clear();
+    used_ids().clear();
+    load_ids().clear();
+    load_duplicate_ids().clear();
+    load_duplicates = 0;
+}
+
+// Load_Game after its swizzle (ra2/fixups.json, yr/fixups.json): whether the load found ids announced by two objects (a
+// save written by a build before lane P103 after a save and a load, or two loads, in one run). Its pointers cannot all be
+// resolved, so the load fails as one whose file cannot be read: the load dialog says "Error loading game".
+extern "C" int ra2port_original_load_refused(void)
+{
+    std::lock_guard<std::mutex> g(id_lock);
+    if (!load_duplicates) return 0;
+    fprintf(stderr, "load: refused: %d ids announced by two objects (a save written by a build before lane P103 after a "
+                    "save and a load in one run); its pointers cannot be told apart\n", load_duplicates);
+    return 1;
+}
+
+// SwizzleManagerClass::Process_Tables (the fixups): the object a pointer saved with this id is given; NULL for an id two
+// objects announced, so no pointer is left to an object of another class.
+extern "C" void *ra2port_original_swizzle_pointer(intptr_t id, void *pointer)
+{
+    if (!load_duplicates) return pointer;
+    std::lock_guard<std::mutex> g(id_lock);
+    return load_duplicate_ids().count((uint32_t)id) ? nullptr : pointer;
+}
+
 // The id an object had in the original save being read (SwizzleManagerClass::Here_I_Am,
 // port/fixups.json): written again for it, so a save written after loading one keeps them.
 extern "C" void ra2port_original_note_id(intptr_t id, void *pointer)
 {
     if (!ra2port_original_save_mode || !pointer || id <= 0 || (uint64_t)id > 0xFFFFFFFFu) return;
     std::lock_guard<std::mutex> g(id_lock);
+    auto seen = load_ids().find((uint32_t)id);
+    if (seen != load_ids().end() && seen->second != pointer) {
+        load_duplicate_ids().insert((uint32_t)id);
+        // One id for two objects: the pointers saved with it cannot tell them apart. The second keeps no id of its own
+        // (a fresh one when saved), so a save written after this load is not ambiguous again.
+        if (++load_duplicates <= 20) {
+            olog("load: swizzle id %#x announced by two objects: %s at %p and %s at %p", (unsigned)id,
+                 dynamic_name(*(void *const *)seen->second).c_str(), seen->second, dynamic_name(*(void *const *)pointer).c_str(),
+                 pointer);
+        }
+        return;
+    }
+    load_ids()[(uint32_t)id] = pointer;
     pointer_ids()[(uintptr_t)pointer] = (uint32_t)id;
     used_ids().insert((uint32_t)id);
 }

@@ -44,29 +44,65 @@ static void RB_Frame_Floor(void)
 // Harness save (lane P3, main's native/link/harness_save.cpp Native_Harness_Save; test scaffolding, not
 // original behaviour): RA2_NATIVE_SAVE_AT=<frame>[,<file>] saves the game at that loop frame as the
 // options menu's Save ends in (Save_Game), under <file> (default SAVE0001.SAV) in the write folder;
+// several saves separated by ';' (lane P103: "200,A.SAV;400,B.SAV").
 // RA2_NATIVE_SAVE_LEAVE=1 then aborts the game (PlayerAborts) as the options menu's Abort does.
+// RA2_NATIVE_LOAD_AT=<frame>,<file> (lane P103) loads <file> at that loop frame as the in-game menu's Load does
+// (LoadOptionsClass::Load_File: the scenario out of play, Session.Leave_Game, Load_Game): a save and a load in one run.
 bool Save_Game(const char * file_name, wchar_t const * descr, bool bargraph);
+bool Load_Game(const char * file_name);
 extern bool PlayerAborts;
 
 static void RB_Harness_Save(int frame)
 {
-	static int at = -2;
-	static char file[64] = "SAVE0001.SAV";
-	if (at == -2) {
-		at = -1;
+	static int count = -1;
+	static int at[8];
+	static char file[8][64];
+	static int load_at = -1;
+	static char load_file[64];
+	if (count < 0) {
+		count = 0;
 		if (char const * env = getenv("RA2_NATIVE_SAVE_AT")) {
-			at = atoi(env);
-			if (char const * comma = strchr(env, ',')) snprintf(file, sizeof(file), "%s", comma + 1);
+			for (char const * p = env; *p && count < 8;) {
+				char item[96];
+				size_t n = strcspn(p, ";");
+				snprintf(item, sizeof(item), "%.*s", (int)(n < sizeof(item) ? n : sizeof(item) - 1), p);
+				at[count] = atoi(item);
+				char const * comma = strchr(item, ',');
+				snprintf(file[count], sizeof(file[count]), "%s", comma ? comma + 1 : "SAVE0001.SAV");
+				++count;
+				p += n;
+				if (*p == ';') ++p;
+			}
+		}
+		if (char const * env = getenv("RA2_NATIVE_LOAD_AT")) {
+			char const * comma = strchr(env, ',');
+			if (comma) {
+				load_at = atoi(env);
+				snprintf(load_file, sizeof(load_file), "%s", comma + 1);
+			}
 		}
 	}
-	if (at < 0 || frame != at) return;
-	bool saved = Save_Game(file, L"Native harness save", false);
-	char detail[128];
-	snprintf(detail, sizeof(detail), "frame %d: %s %s", frame, saved ? "saved" : "save failed", file);
-	ra2port_progress("harness-save", detail);
-	char const * leave = getenv("RA2_NATIVE_SAVE_LEAVE");
-	if (saved && leave && *leave == '1') {
-		PlayerAborts = true;
+	for (int i = 0; i < count; ++i) {
+		if (frame != at[i]) continue;
+		bool saved = Save_Game(file[i], L"Native harness save", false);
+		char detail[128];
+		snprintf(detail, sizeof(detail), "frame %d: %s %s", frame, saved ? "saved" : "save failed", file[i]);
+		ra2port_progress("harness-save", detail);
+		fprintf(stderr, "harness-save: %s\n", detail);   // each one (the milestone is reported once)
+		char const * leave = getenv("RA2_NATIVE_SAVE_LEAVE");
+		if (saved && leave && *leave == '1') {
+			PlayerAborts = true;
+		}
+	}
+	if (frame == load_at) {
+		ScenarioActive = false;
+		TacticalActive = false;
+		Session.Leave_Game();
+		bool loaded = Load_Game(load_file);
+		char detail[128];
+		snprintf(detail, sizeof(detail), "frame %d: %s %s", frame, loaded ? "loaded" : "load failed", load_file);
+		ra2port_progress("harness-load", detail);
+		fprintf(stderr, "harness-load: %s\n", detail);
 	}
 }
 

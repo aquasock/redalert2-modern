@@ -2949,3 +2949,10 @@ play their voice under the mouse (the shared window layer sends WM_NCHITTEST; ct
 campaign's game speed is fixed at Fast as in gamemd.exe (Main_Loop and the Game Controls' hidden slider, DAT_00A8EDDC,
 the original's `-SPEEDCONTROL`); zooming out below 1x is the zoom row's (taken at each game's start in Yuri's Revenge,
 so YR had neither of Red Alert 2's two zoom faults).
+
+## Lane P103 (2026-12-10): save ids
+
+Shared with Red Alert 2 (docs/ra2-port-notes.md, lane P103): a load forgets the save ids of the game it replaces, so a
+save written after a save and a load in one run no longer gives one id to two objects (port/src/original_save.cpp); a save
+that has such ids is refused at load (the swizzle leaves those pointers NULL and Load_Game fails, yr/fixups.json
+swizzle.cpp and saveload.cpp rows) instead of crashing. The owner's YR saves (SAVE697D, Allied 01) load.
