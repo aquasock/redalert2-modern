@@ -968,7 +968,21 @@ void present_deferred()
     // USER32 holds presents while the game redraws its menu after a focus change (until
     // the dialogs have repainted).
     if (ra2port_presents_held && ra2port_presents_held()) return;
-    if (!deferred_pending.exchange(false)) return;
+    if (!deferred_pending.exchange(false)) {
+        // Diagnostic: the present never drained. With RA2_NATIVE_BLIT_LOG this separates "the blit never
+        // reached the host" from "it was queued and nothing ever pumped it", which look identical on
+        // screen and want different fixes.
+        if (getenv("RA2_NATIVE_BLIT_LOG")) {
+            static Uint64 last = 0;
+            Uint64 now_ms = SDL_GetTicks();
+            if (now_ms - last >= 1000) {
+                last = now_ms;
+                fprintf(stderr, "blit: present_deferred with nothing pending (no blit since the last pump)\n");
+                fflush(stderr);
+            }
+        }
+        return;
+    }
     // A start-up load presents without pumping events (Yuri's Revenge's loading screen after its
     // intro): the touch controls follow the picture shown (lane Y14).
     show_controls();
@@ -1988,6 +2002,20 @@ void pump_events()
 // screens and other loops that draw without pumping).
 void present(const void *pixels, int width, int height, int pitch, int bits)
 {
+    // Diagnostic (RA2_NATIVE_BLIT_LOG=1, at most once a second): did the game's blit reach the host at
+    // all, and did the host take it? present() has three silent early returns, and the freeze is a
+    // stretch where present_now is never called while the game loop runs at full rate -- so either the
+    // blit never arrives, or it arrives and is dropped here. This says which, and why.
+    if (getenv("RA2_NATIVE_BLIT_LOG")) {
+        static Uint64 last = 0;
+        Uint64 now_ms = SDL_GetTicks();
+        if (now_ms - last >= 1000) {
+            last = now_ms;
+            const char *why = !renderer ? "no renderer" : bits != 16 ? "not 16 bpp" : !deferred_lock ? "no deferred lock" : "queued";
+            fprintf(stderr, "blit: present(%p %dx%d pitch=%d bits=%d) -> %s\n", pixels, width, height, pitch, bits, why);
+            fflush(stderr);
+        }
+    }
     if (!renderer || bits != 16) return;
     if (!deferred_lock) return;
     SDL_LockMutex(deferred_lock);

@@ -45,6 +45,7 @@ const DWORD DDSCAPS_PRIMARYSURFACE = 0x200, DDSD_PIXELFORMAT = 0x1000, DDSD_PITC
             DDBLT_COLORFILL = 0x400, DDBLT_KEYSRC = 0x8000, DDBLTFAST_SRCCOLORKEY = 1;
 
 int display_width = 800, display_height = 600, display_bits = 16;
+int surface_serial = 0;   // RA2_NATIVE_SURFACE_LOG: names each Surface across its life
 int play_mode_width = 0, play_mode_height = 0;   // the host's in-game size (ra2port_set_play_mode)
 // The player's mode behind a render-scaled screen size (ra2/glue/zoom_native.inc). Weak: a build
 // without Zoom gestures has no scaled sizes, and identity is right there.
@@ -150,7 +151,19 @@ struct Surface {
     virtual HRESULT PageLock(DWORD) { return DD_OK; }
     virtual HRESULT PageUnlock(DWORD) { return DD_OK; }
     virtual HRESULT SetSurfaceDesc(DDSURFACEDESC *, DWORD) { return E_NOTIMPL; }
-    virtual ~Surface() {}
+    virtual ~Surface()
+    {
+        // Diagnostic (RA2_NATIVE_SURFACE_LOG=1): surfaces live and die by serial number, so a present
+        // or a lock that arrives after a surface was freed can be named instead of inferred. The
+        // still picture is a stretch with no present at all, then presents (or a crash) against a
+        // surface whose pitch is 0 and whose pixels are empty, which no CreateSurface can produce --
+        // so what has to be caught is the free, not the symptom.
+        if (serial && getenv("RA2_NATIVE_SURFACE_LOG"))
+            fprintf(stderr, "surface: #%d destroyed %dx%d pitch=%d primary=%d\n", serial, (int)width, (int)height,
+                    (int)pitch, primary ? 1 : 0);
+    }
+
+    int serial = 0;   // RA2_NATIVE_SURFACE_LOG: names a surface across its life
 
     ULONG refs = 1;
     LONG width = 0, height = 0, pitch = 0, bytes = 2;
@@ -272,6 +285,12 @@ struct Surface {
     }
     void present()
     {
+        // Diagnostic: a present from a surface that cannot hold a picture is either a freed surface
+        // still being presented or one built with no buffer. Both are bugs; the normal case is silent,
+        // which is why this one stayed invisible for six entries.
+        if (pitch <= 0 || pixels.empty())
+            fprintf(stderr, "present: surface #%d has no buffer: %dx%d pitch=%d bytes=%d empty=%d\n", serial,
+                    (int)width, (int)height, (int)pitch, (int)bytes, pixels.empty() ? 1 : 0);
         if (host() && host()->present) host()->present(pixels.data(), (int)width, (int)height, (int)pitch, (int)bytes * 8);
         dump_presented();
         if (primary && bytes == 2) ra2port::toggle_watch(pixels.data(), (int)width, (int)height, (int)pitch);   // tests (user32.cpp)
@@ -300,6 +319,10 @@ struct DirectDraw {
         s->bytes = display_bits / 8;
         s->pitch = ((s->width * s->bytes) + 3) & ~3;
         s->pixels.assign((size_t)s->pitch * (size_t)s->height, 0);
+        s->serial = ++surface_serial;
+        if (getenv("RA2_NATIVE_SURFACE_LOG"))
+            fprintf(stderr, "surface: #%d created %dx%d pitch=%d primary=%d\n", s->serial, (int)s->width,
+                    (int)s->height, (int)s->pitch, s->primary ? 1 : 0);
         {
             char detail[96];
             snprintf(detail, sizeof detail, "%dx%d %d bpp caps 0x%x", (int)s->width, (int)s->height, (int)display_bits, (unsigned)s->caps);

@@ -29,6 +29,7 @@
 #include "mouse.h"
 #include "shapebtn.h"
 #include "session.h"
+#include "scenario.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -172,6 +173,43 @@ static void yr_native_harness_save(int frame)
 void yr_native_harness_frame(int frame);
 extern "C" void yr_step_server_frame(int frame);   // glue/yr_stepserver.cpp (lane P50)
 
+// YR's own render gate flags. DAT_00A9FA94 is set true in only one place -- the chrono (time-warp)
+// screen effect (ion.cpp): `DAT_00A9FA94 = true; Map.Render(); DAT_00A9FA94 = false;` -- and
+// GScreenClass::Blit_Display skips the blit to the visible surface entirely while it is set:
+// `if (!DAT_00A9FA94) { Update_Visible_Surface(...); DAT_00A9FA94 = false; }`. Anything that leaves
+// that region without running the reset therefore freezes the picture permanently while the game
+// loop carries on at full rate, which is the owner's report exactly.
+extern bool DAT_00A9FA94;
+
+// Diagnostic (RA2_NATIVE_LOOP_LOG=1): once a second, the exact values Main_Loop's two render gates
+// read, so a still picture can be attributed instead of argued about. Main_Loop draws in only two
+// places (vendor/ra2-decomp/src/mainloop.cpp): the `Scen->HoldCount` branch, and
+// `if (!Session.Play) { if (SpecialDialog == 0 && GameInFocus) { ... Map.Render(); } }`. If neither
+// branch is taken the frame still completes and Sync_Delay still paces it, so the game keeps running
+// at its full rate with nothing drawn and nothing presented -- which is the owner's still picture.
+// This says which of the five values closed the gate. `presents` is the host's own count, so a run
+// where the gate is open and presents are still zero points below the gate instead.
+static void yr_loop_log(int frame)
+{
+    static int on = -1;
+    static unsigned last_ms = 0;
+    static int last_frame = 0;
+    if (on < 0) on = getenv("RA2_NATIVE_LOOP_LOG") ? 1 : 0;
+    if (!on) return;
+    unsigned now = timeGetTime();
+    if (last_ms && now - last_ms < 1000) return;
+    double secs = last_ms ? (now - last_ms) / 1000.0 : 0.0;
+    fprintf(stderr,
+            "loop: frame=%d fps=%.1f Session.Play=%d Session.Type=%d SpecialDialog=%d GameInFocus=%d "
+            "Scen=%p HoldCount=%d IsGamePaused=%d blit_flag=%d render_gate=%s\n",
+            frame, secs > 0 ? (frame - last_frame) / secs : 0.0, (int)Session.Play, (int)Session.Type,
+            (int)SpecialDialog, (int)GameInFocus, (void *)Scen, Scen ? (int)Scen->HoldCount : -1,
+            Scen ? (int)Scen->IsGamePaused : -1, (int)DAT_00A9FA94,
+            (!Session.Play && SpecialDialog == 0 && GameInFocus) || (Scen && Scen->HoldCount) ? "open" : "CLOSED");
+    last_ms = now;
+    last_frame = frame;
+}
+
 void Yr_Map_Zoom_Frame();   // glue/yr_map_zoom.cpp: a zoom gesture's step (lane N18)
 void Yr_Map_Zoom_End();     // glue/yr_map_zoom.cpp: play is over (lane N21)
 bool yr_native_main_loop(void)
@@ -186,6 +224,7 @@ bool yr_native_main_loop(void)
     // wait: the zoomed map small in the screen's top left corner (the user's Duo report, 2026-11-20).
     if (over) Yr_Map_Zoom_End();
     else Yr_Map_Zoom_Frame();
+    yr_loop_log(frames);
     ra2port_frame(++frames);
     yr_native_harness_save(frames);
     yr_native_harness_frame(frames);   // yr_harness.cpp: RA2_NATIVE_ORDERS, RA2_NATIVE_FORCE_END (lane Y12)

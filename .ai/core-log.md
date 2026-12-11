@@ -2194,3 +2194,36 @@ The upstream delta is now two commits instead of six, and both carry authorship 
 - User Test: NOT RUN
 
 ---
+
+## 74 COMMIT Unreleased 2026-12-11T14:27:56-07:00
+
+#### Coming From:
+
+Unreleased 52cb588
+
+#### Purpose:
+
+Hand the still-picture freeze to a fresh agent with the branch narrowed by measurement to three silent returns, the instruments that name them already compiled in, and this session's three wrong answers stated so they are not repeated.
+
+#### Outcome:
+
+**The freeze is not fixed, and this entry is a handoff.** Four played sessions on the owner's machine, each captured, moved the question from "the picture stops" to "where the picture is dropped". What the freezes establish by measurement: the game simulates at 31.2 frames/s throughout and is not hung (main thread asleep in `Sync_Delay`'s frame limiter, `wait_until`); `GameInFocus=1`, `SpecialDialog=0`, `Scen->HoldCount=0`, `Session.Play=0` and the blit gate `DAT_00A9FA94=0` for the whole freeze; `present_now` is never called (no `present-trace` line for 1,722 game frames, and the trace prints before every early return in that function); the game's blit never reaches the host at all (`blit: present(...) -> queued` stops and only `present_deferred with nothing pending` remains); and the primary surface is alive throughout (`surface: #15 created 1280x720 pitch=2560 primary=1`, never destroyed) with no lock refused and no empty buffer. So the picture is produced and dropped between `Map.Render()` and `present()`. `GAME-013` records the chain and the exact set of silent returns in it: `Main_Loop`'s two render gates, `GScreenClass::Blit_Display`'s `if (!DAT_00A9FA94)`, `Update_Visible_Surface`'s silent return when `GetClientRect` or `ClientToScreen` fails, and `DSurface::Blit_From`'s refusal of any blit whose four rectangles are not all `Width > 0 && Height > 0` -- and `TRect(void)` initialises nothing, so a default-constructed rectangle is garbage and is refused. One such refusal was captured live, once, at start-up (`dest 16777215,16777215 -16777215x-16777215`, an uninitialised Rect as the menu laid out); a one-off is normal and the same line repeating once a second is the defect. **The instruments that answer it are in this commit and compiled in both binaries**: `RA2_NATIVE_BLIT_LOG=1` prints `blit: GScreenClass::Render entered`, `blit: present(...) -> queued` and `blit: Blit_From refused: dclip ... sclip ... dest ... src ...`; `RA2_NATIVE_LOOP_LOG` prints all of `Main_Loop`'s gate values including `blit_flag`; `RA2_NATIVE_SURFACE_LOG=1` prints every Surface created and destroyed by serial. A smoke run with them off confirms they are silent and that drawing works (753 presents a second at the menu, 27 blits queued), so they do not disturb a normal run. **Three wrong answers from this session, recorded so they are not re-derived.** One: the focus gate and a hidden dialog were named as the cause in earlier entries and are dead -- both were measured nominal at every freeze. Two: running the game under gdb is not a usable capture harness; the session under gdb did not freeze at all, and the two captures that worked came from a `LD_PRELOAD` catcher plus a log watcher outside the process. Three, and the worst: `pitch=0 texture=1` in the present trace was read as a destroyed surface and reported to the owner as a finding; it is the host's normal re-present of an existing texture (`present_now(nullptr, tex_w, tex_h, 0)`, `platform/sdl/host.cpp:2478` and `:2487`), and the diagnostic written to catch it fired zero times, which is what disproved it. Also dead: the movie correlation entry 71 proposed, because the installation has `[Intro] Play=no` and the freezes happened with the films skipped. The core-syntax audit was performed: `.ai/core.md` is unchanged, this entry carries the six canonical sections in order ending with `---`, its number follows entry 73 and the log holds 74 entries against the 100-entry limit, and no settled history was rewritten.
+
+#### Next Steps:
+
+**One: take one more freeze with the diagnostics already built.** Launch `build/linux-one/yr-native` with `RA2_NATIVE_BLIT_LOG=1 RA2_NATIVE_LOOP_LOG=1 RA2_NATIVE_SURFACE_LOG=1 RA2_NATIVE_PRESENT_TRACE=1 RA2_NATIVE_FPS_LOG=1` and `LD_PRELOAD=/tmp/ra2-freeze4/cap.so`, windowed with `fullscreen=0`; `/tmp/ra2-freeze4/launch-freeze4.sh` does all of that and `/tmp/ra2-freeze3/launch-freeze3.sh` is the gdb variant to avoid. The reading at the freeze decides it: `Render entered` but no `-> queued` means the blit is refused or short-circuited and the printed rectangles name which; `Render entered` absent means the fault is above the render, in a `Main_Loop` gate, and the `loop:` line settles which; `present(...) -> queued` still appearing means the host drops it and the fix is in `platform/sdl/host.cpp`. **Two: treat the uninitialised Rect as the leading suspect** -- `TRect(void) {}` leaves it garbage, `Is_Valid` is `Width > 0 && Height > 0`, and a negative extent persists rather than flickering, which matches a permanent freeze better than anything else measured. The scripts in `/tmp` are disposable; the four diagnostics and the reason for each are in this commit and in `GAME-013`. **Three: the rest of the tree's open work is unchanged** -- PRs #6 and #8, the two audio defects (the Options volumes never reaching the mixer, and `--run-to` forcing SDL's dummy driver), the quarantined saves the swizzle fix does not explain, and the release decision. **Owner decisions still open:** the release, and whether to delete `/home/vash/Games/.yrcombined/corrupt-saves-quarantine/`.
+
+#### Files Modified:
+
+- platform/sdl/host.cpp
+- port/src/ddraw_dsound.cpp
+- yr/glue/yr_app_hooks.cpp
+- yr/fixups.json
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: FAIL
+
+---
