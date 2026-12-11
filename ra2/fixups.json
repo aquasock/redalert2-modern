@@ -876,7 +876,7 @@
   {
    "file": "src/swizzle.cpp",
    "old": "SwizzleManagerClass Swizzler;",
-   "new": "extern \"C\" void ra2port_swizzle_unmatched(intptr_t id, void *field, void const *swizzled, int count);   // native diagnostics\nextern \"C\" void ra2port_swizzle_done(void);\nextern \"C\" void ra2port_swizzle_note(void *field, void *caller);\n\nSwizzleManagerClass Swizzler;",
+   "new": "extern \"C\" void ra2port_swizzle_unmatched(intptr_t id, void *field, void const *swizzled, int count);   // native diagnostics\nextern \"C\" void ra2port_swizzle_done(void);\nextern \"C\" void *ra2port_original_swizzle_pointer(intptr_t id, void *pointer);   // native: port/src/original_save.cpp (lane P103)\nextern \"C\" void ra2port_swizzle_note(void *field, void *caller);\n\nSwizzleManagerClass Swizzler;",
    "why": "Lane P3 (saves; YR row Y10, the same text in the rebuild): lane Y10: declares the port's swizzle diagnostics (port/src/run_progress.cpp) the bounded walk calls."
   },
   {
@@ -900,8 +900,8 @@
   {
    "file": "src/swizzle.cpp",
    "old": "\t\t\tLONG req_id = request_entry->ID;\n\t\t\tLONG ptr_id = pointer_entry->ID;\n\n\t\t\tif (req_id == ptr_id) {\n\t\t\t\tLONG *ptr = (LONG *)request_entry->Pointer;\n\t\t\t\t*ptr = (LONG)pointer_entry->Pointer;\n\n\t\t\t\trequest_entry++;\n\t\t\t\trequest_count--;\n\t\t\t\tcontinue;\n\n\t\t\t}\n\n\t\t\twhile (req_id > ptr_id) {\n\t\t\t\tpointer_entry++;\n\t\t\t\tpointer_count--;\n\t\t\t\tptr_id = pointer_entry->ID;\n\t\t\t}\n\n\t\t\tptr_id = pointer_entry->ID;\n\n\t\t\tif (req_id != ptr_id) {\n\t\t\t\tvolatile int div_zero = 0;\n\t\t\t\tdiv_zero = 1 / div_zero;\n\t\t\t}",
-   "new": "\t\t\tintptr_t req_id = request_entry->ID;\n\t\t\tintptr_t ptr_id = pointer_entry->ID;\n\n\t\t\tif (req_id == ptr_id) {\n\t\t\t\tvoid **ptr = (void **)request_entry->Pointer;\n\t\t\t\t*ptr = pointer_entry->Pointer;\n\n\t\t\t\trequest_entry++;\n\t\t\t\trequest_count--;\n\t\t\t\tcontinue;\n\t\t\t}\n\n\t\t\t// native: a bounded walk (the original's runs to its deliberate 1 / 0, which arm64 does not trap)\n\t\t\twhile (pointer_count > 1 && req_id > ptr_id) {\n\t\t\t\tpointer_entry++;\n\t\t\t\tpointer_count--;\n\t\t\t\tptr_id = pointer_entry->ID;\n\t\t\t}\n\n\t\t\tptr_id = pointer_entry->ID;\n\n\t\t\tif (req_id != ptr_id) {\n\t\t\t\tra2port_swizzle_unmatched(req_id, request_entry->Pointer, &PointerTable[0], PointerTable.Count());\n\t\t\t\t*(void **)request_entry->Pointer = NULL;\n\t\t\t\trequest_entry++;\n\t\t\t\trequest_count--;\n\t\t\t}",
-   "why": "Lane P4 (original saves): YR row Y10 as it stands: the matched pointer stored whole and the walk bounded; an unmatched request is reported (ra2port_swizzle_unmatched) and nulled, the original's deliberate 1 / 0 then raised by ra2port_swizzle_done (arm64 integer division does not trap: the walk ran off the table and spun on ALL01T.sav). Lane P3's row stored the pointer whole only."
+   "new": "\t\t\tintptr_t req_id = request_entry->ID;\n\t\t\tintptr_t ptr_id = pointer_entry->ID;\n\n\t\t\tif (req_id == ptr_id) {\n\t\t\t\tvoid **ptr = (void **)request_entry->Pointer;\n\t\t\t\t*ptr = ra2port_original_swizzle_pointer(req_id, pointer_entry->Pointer);   // native (lane P103): NULL for an id two objects announced\n\n\t\t\t\trequest_entry++;\n\t\t\t\trequest_count--;\n\t\t\t\tcontinue;\n\t\t\t}\n\n\t\t\t// native: a bounded walk (the original's runs to its deliberate 1 / 0, which arm64 does not trap)\n\t\t\twhile (pointer_count > 1 && req_id > ptr_id) {\n\t\t\t\tpointer_entry++;\n\t\t\t\tpointer_count--;\n\t\t\t\tptr_id = pointer_entry->ID;\n\t\t\t}\n\n\t\t\tptr_id = pointer_entry->ID;\n\n\t\t\tif (req_id != ptr_id) {\n\t\t\t\tra2port_swizzle_unmatched(req_id, request_entry->Pointer, &PointerTable[0], PointerTable.Count());\n\t\t\t\t*(void **)request_entry->Pointer = NULL;\n\t\t\t\trequest_entry++;\n\t\t\t\trequest_count--;\n\t\t\t}",
+   "why": "Lane P4 (original saves): YR row Y10 as it stands: the matched pointer stored whole and the walk bounded; an unmatched request is reported (ra2port_swizzle_unmatched) and nulled, the original's deliberate 1 / 0 then raised by ra2port_swizzle_done (arm64 integer division does not trap: the walk ran off the table and spun on ALL01T.sav). Lane P3's row stored the pointer whole only. Lane P103 (the owner's iPhone save that crashed on load): an id that two objects announced (a save written before lane P103 after two loads, or a save and a load, in one run: port/src/original_save.cpp ra2port_original_load_begins) cannot tell which object a pointer saved with it meant; each such pointer is left NULL (ra2port_original_swizzle_pointer) rather than given an object of another class (the crash: a layer's object pointer given a TeamClass), and Load_Game then fails (the next row)."
   },
   {
    "file": "src/abstract.cpp",
@@ -1398,6 +1398,17 @@
    "old": "\t\tRect sidebar(0, 0, SidebarWidth, VisibleRect.Height);\n",
    "new": "\t\tRect sidebar(0, 0, SidebarWidth, RB_Sidebar_Height(VisibleRect.Height));   /* native (C3) */\n",
    "why": "Lane P8 (the feature audit): Game interface size (main's lane C3/C7 rows; glue/zoom_native.inc RB_Sidebar_Height): the sidebar surface's height after a load (Get_All)."
+  },
+  {
+   "file": "src/saveload.cpp",
+   "after_includes": "extern \"C\" int ra2port_original_load_refused(void);   /* native: port/src/original_save.cpp (lane P103) */",
+   "why": "Lane P103: declares the port's check the Load_Game row below calls."
+  },
+  {
+   "file": "src/saveload.cpp",
+   "old": "\tlink->Unlink_Stream(NULL);\n\n\tSwizzler.Reset();\n",
+   "new": "\tlink->Unlink_Stream(NULL);\n\n\tSwizzler.Reset();\n\tif (ra2port_original_load_refused()) {\n\t\treturn(false);\n\t}\n",
+   "why": "Lane P103: a load that found ids announced by two objects (the row above) fails as a load that cannot open its file does, so the load dialog shows the game's own \"Error loading game\" message (TXT_ERROR_LOADING_GAME) instead of the game crashing at its first frame (LayerClass::Sort, EXC_BAD_ACCESS at typeinfo for TeamClass, the owner's CHECKPT.SAV of Operation: Last Chance). The pointers are already resolved (the ambiguous ones NULL), so what was read is cleared by the next load or new game as ever."
   },
   {
    "file": "src/startup.cpp",
