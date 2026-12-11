@@ -2162,3 +2162,35 @@ The quarantined saves deserve a re-read on the fixed build: `SAVE5410.SAV` was t
 - User Test: NOT RUN
 
 ---
+
+## 73 COMMIT Unreleased 2026-12-11T12:41:53-07:00
+
+#### Coming From:
+
+Unreleased 68b765a
+
+#### Purpose:
+
+Take upstream's two test-only commits, `42ed549` and `41f22b0`, so the pause-screen check stops reporting a known false failure and the render-scale menu layout gains the regression guard issue #5 was filed for.
+
+#### Outcome:
+
+Both commits are in with their authorship preserved and upstream's documentation left out, because this fork's `docs/` replaces it and the two notes files conflicted. `42ed549` (lane P104) changes `tests/pause_screen.py` so a tile counts as lit above one RGB565 step rather than above 24 per channel, and raises the backdrop's required share from 0.9 to 0.98: the Allied backdrop's lower rays are RGB565 blue steps 2 and 3, which the old limit called black, which is why the check reported 89.3% on this machine and 87% on wormeyman's while the pictures showed the menu whole. `41f22b0` (lane P103) adds `tests/menu_zoom.py` and registers `ra2-native-menu-zoom`, which pins the Options page at render scale 2 against the same page with Trackpad and wheel zoom off across four layouts, and registers the `reload` route that upstream's commit message and `docs/regressions.md` had named since `872c773` without an `add_test` anywhere. Verified by running all three against the installed game. `ra2-native-menu-zoom` reports the same lit bounds with the zoom row on and off in every layout -- 16x9 and wide at `(240, 60, 1039, 659)`, 4x3 at `(265, 79, 1014, 640)`, Menu fill's Scale to fit at `(160, 0, 1119, 719)` -- and ends `OK: 4 layouts`; the 16x9 bounds are the ones `HOST-009` records, so the withdrawn record now has a guard. `pause_screen.py` passes for both games, each backdrop lit in 99.9% of its tiles, where the RA2 run had been failing at 89.3%. The `reload` route passes with `1627 frames`, which is the route entry 70 verified by hand now reachable as a ctest. Two things about the environment, not the commits, cost time and are worth recording: `build/linux` was configured with an empty `RB_DATA_DIR`, so ctest registers the new tests but skips them (77) unless `--data-dir` and `--game-exe` are given; and the played routes need the installation's own INI at 1024x768, so `reload` failed first with `the harness save was not made` and `furthest milestone: menu` until `ra2/tools/ra2_test_data.py` made a test-data folder, which is `TOOL-007` again. This is the first cycle where the tree carries `ra2-native-menu-zoom` at all. No reference record was added: these are test-side changes with no new external fact, and `HOST-009` already holds the bounds the new check asserts. The core-syntax audit was performed: `.ai/core.md` is unchanged, this entry carries the six canonical sections in order ending with `---`, its number follows entry 72 and the log holds 73 entries against the 100-entry limit, and no settled history was rewritten.
+
+#### Next Steps:
+
+The upstream delta is now two commits instead of six, and both carry authorship upstream would recognise, so a future merge with `meastes` should be quieter. Nothing else about these tests is outstanding. Unchanged and still open: the still-picture freeze, our PRs #6 and #8, the two audio defects (the Options volumes not reaching the mixer, and `--run-to`'s dummy audio driver), the quarantined saves the swizzle fix did not account for, and the release decision.
+
+#### Files Modified:
+
+- ra2/ra2.cmake
+- tests/menu_zoom.py
+- tests/pause_screen.py
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: NOT RUN
+
+---
