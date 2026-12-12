@@ -2290,3 +2290,33 @@ The owner keeps playing on this build and reports whether a freeze ever recurs; 
 - User Test: NOT RUN
 
 ---
+
+## 77 COMMIT Unreleased 2026-12-11T17:09:57-07:00
+
+#### Coming From:
+
+Unreleased ff35734
+
+#### Purpose:
+
+Record wormeyman's confirmation of his own save case for the swizzle fix of entry 72, and his independent kill of the movie lead that entry 71 had left open.
+
+#### Outcome:
+
+Two pieces of external evidence arrived after the reply on meastes/redalert2-modern#10 was posted (aquasock, 2026-12-11T19:23Z), and both are recorded rather than left in the issue thread. **His own save case is confirmed by him.** Entry 72's reply said explicitly that it claimed the mechanism and not his exact file, because his save had not been run here and his log showed one unmatched field where the owner's showed eight. At 2026-12-11T21:56Z he reported testing our row on a copy of his own `SAVE3287` (Soviet 01) in a 0.1.3 build that also carries `872c773`: without the row, one unmatched field, id `0x200000000` at `+0x28`, then signal 8 before the first frame; with the row, `resume: loaded SAVE3287.SAV`, 2,500 frames at about 31.3 frames/s, no `swizzle:` line. That closes the gap the reply had named and settles the count difference as a difference in how many bullets each save had alive, not a discrepancy. **He also killed the movie lead from the other side.** Entry 71 proposed that the freeze correlated with playing the intro movies, because every automated route skipped them; entry 74 recorded that the owner's installation has `[Intro] Play=no` and that the freezes happened with the films skipped. He now reports that the intro movies played in every session he has run and that none of those sessions froze, which is the same conclusion reached from the opposite direction. The lead is dead and should not be re-opened. `GAME-012` carries both: its verification now rests on two independent save files each with a before-and-after on two people's builds, and its sources gain the comment. No code changed and nothing was posted to the issue in this cycle. The core-syntax audit was performed: `.ai/core.md` is unchanged, this entry carries the six canonical sections in order ending with `---`, its number follows entry 76 and the log holds 77 entries against the 100-entry limit, `.ai/core-reference.md` still holds 54 records with 54 index lines and no dangling id, and no settled history was rewritten.
+
+#### Next Steps:
+
+Nothing follows from the swizzle fix, which is now confirmed on two files and can be considered closed. **The open item that matters is lane P111**, the `LockCount` race of entry 75: wormeyman has not been told about it, and upstream's YR tree still lacks the guard, so it wants either a report on #10 or a PR — a decision for the owner, since posting is external publication. Also unchanged: the owner's play test of P111 is withheld pending more play (entry 76), the three unattributed failing tests (`yr-native-skirmish-score`, `yr-native-map-zoom`, `yr-native-interface-size`), PRs #6 and #8, the two audio defects, the long campaign and LAN suites not yet run against this build, and the release decision.
+
+#### Files Modified:
+
+- None.
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---
