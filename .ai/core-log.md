@@ -2260,3 +2260,33 @@ Record the root cause of the still-picture freeze that entries 56 to 74 could no
 - User Test: NOT RUN
 
 ---
+
+## 76 COMMIT Unreleased 2026-12-11T17:06:44-07:00
+
+#### Coming From:
+
+Unreleased cce72d5
+
+#### Purpose:
+
+Record the owner's first played session on the lane P111 fix and state that the owner has explicitly not accepted it as fixed, so no later reader takes the commit as a confirmation.
+
+#### Outcome:
+
+The fix from entry 75 stays in the tree, and this cycle adds no code. The owner launched `build/linux-one/yr-native` normally, with no environment variables and no instrumentation, fullscreen per their own settings file, and played for **33 minutes 20 seconds**: launched 2026-12-11 16:29:23 -0700 and quit at 17:02:43, established from the session journal's record of the launch command and from the files the game writes on exit (`RA2MD.INI` at 17:02:41 and the settings file rewritten at 17:02:43, which only happens on the clean quit path). The last save in the same span is `SAVE6369.SAV`, written at 17:02:29. **No freeze occurred, and the game exited normally rather than crashing.** The owner then said plainly that they do not want it called fixed until they have tested it far more, so this entry is deliberately not a confirmation: a single 33-minute session against a fault that used to strike within one is encouraging and is not proof, and the record is written that way on the owner's instruction. Two things about the evidence are worth keeping. The owner's previous freezes all stopped presenting with the pointer pinned at the top edge, and the mechanism explains why: `WWMouseClass::Update_Mouse_Position` redraws the software cursor on the primary only when the pointer's position actually changes, so a still pointer produces no collision and a moving one does, which is why every unattended soak in entries 64 to 74 was a false negative. And a first attempt to reproduce the race by hand on the guard-off build with scripted pointer movement did **not** trigger it in three minutes, while the owner's real play did repeatedly, which is recorded so a future agent does not treat a scripted run that stays clean as evidence against the diagnosis. `GAME-014` gains the played session in its verification and says the acceptance is withheld. The core-syntax audit was performed: `.ai/core.md` is unchanged, this entry carries the six canonical sections in order ending with `---`, its number follows entry 75 and the log holds 76 entries against the 100-entry limit, and no settled history was rewritten -- entry 75 is left as committed, and its `User Test: NOT RUN` stands unamended.
+
+#### Next Steps:
+
+The owner keeps playing on this build and reports whether a freeze ever recurs; if one does, the first question is whether it is the same fault, which `RA2_NATIVE_LOOP_LOG=1` answers by printing `primary_locked=` -- ones on consecutive lines mean the race is still reachable and the guard is wrong or incomplete, all zeros mean a different cause and `GAME-013`'s silent returns are the place to look again. Two things would shorten that: a ctest wrapping the lock-on stress as YR's equivalent of RA2's `cursor_stress.py`, so the race cannot come back unnoticed, and a note to `meastes`, whose YR tree carries the same unguarded count. Also still open and unchanged: the three unattributed failing tests (`yr-native-skirmish-score`, `yr-native-map-zoom`, `yr-native-interface-size`), PRs #6 and #8, the two audio defects, the quarantined saves the swizzle fix does not explain, the long campaign and LAN suites not yet run against this build, and the release decision.
+
+#### Files Modified:
+
+- None.
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: NOT RUN
+
+---
