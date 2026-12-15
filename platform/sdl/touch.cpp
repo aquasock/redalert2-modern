@@ -52,7 +52,10 @@ float team_x = 0, team_y = 0;
 // Pinch (lane C16): on while the host's Zoom gestures apply (in play); the fingers' window points
 // (set_window_point before each event), the span when the second finger came down and at the last
 // zoom step. A pinch starts once the span changed by max(kPinchPoints, kPinchShare of it).
-constexpr float kPinchPoints = 8.0f, kPinchShare = 0.04f;
+// 24 points and 10%: a two-finger tap's fingers roll apart or together by 10 to 15 points as they
+// press and lift, and at 8 points (4%) that became a pinch and the tap's right click was lost
+// (issue 15: the two-finger tap not recognised reliably). A deliberate pinch moves far more.
+constexpr float kPinchPoints = 24.0f, kPinchShare = 0.10f;
 bool pinch_on = false;
 bool select_on = false;   // Select mode (set_select)
 float next_wx = 0, next_wy = 0;
