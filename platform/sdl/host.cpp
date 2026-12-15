@@ -3069,6 +3069,8 @@ void ra2_host_set_fullscreen(bool on) { set_fullscreen(on); }
 bool ra2_host_is_fullscreen() { return is_fullscreen(); }
 // A touch host (iOS): fullscreen is decided by the display (the Fullscreen row shows Automatic).
 bool ra2_host_touch() { return touch_ui || SDL_HasScreenKeyboardSupport(); }
+// Enhancements > Long press time (enhancements.cpp apply): the touch gestures' hold (touch.cpp).
+void ra2_host_set_touch_hold(int ms) { touch::set_hold_ms(ms); }
 
 void ra2_install_sdl_host()
 {
