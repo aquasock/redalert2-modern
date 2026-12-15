@@ -2,6 +2,8 @@
 // Mods in the app (lane C16, mod support level 3): platform/sdl/mod_import.cpp.
 #pragma once
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace mods {
 // Unpacks each <name>.zip in mods_dir into mods_dir/<name> unless that folder exists (Apple
@@ -9,4 +11,21 @@ namespace mods {
 int import_zips(const std::string &mods_dir);
 // The mod's mod.ini [Mod] Name= and Description= (each left as it is when absent); false without one.
 bool manifest(const std::string &mod_dir, std::string *name, std::string *description);
+// A map pack's folder made one the game reads (Options > Enhancements > Mod settings): the game lists maps only at
+// the top of a folder, so a .zip inside it (or a self-extracting .exe that is a zip, such as Westwood's official
+// packs: read, never run) is unpacked, and every map file (.mmx, .yro, .mpr, .yrm, .map) found in a subfolder or
+// an archive is moved up to the top. An archive done is not unpacked again (a ".unpacked-<name>" marker). Apple
+// platforms. Returns how many map files were moved up.
+int gather_map_pack(const std::string &pack_dir);
+// Whether the mod is made for Ares (an engine extension this app does not have): mod.ini [Mod] Requires= naming
+// Ares, or Ares=yes, or Ares's own files in the folder (Ares.dll, Syringe.exe: a mod packaged for Windows).
+// Information only: the Mod settings page says such a mod will not work fully.
+bool needs_ares(const std::string &mod_dir);
+// The mod's file renames: mod.ini [Renames] <pattern>=<replacement> (ra2port::set_mod_renames).
+std::vector<std::pair<std::string, std::string>> renames(const std::string &mod_dir);
+// The archive a file is taken from: mod.ini [Sources] <file>=<archive> (ra2port::set_mod_sources).
+std::vector<std::pair<std::string, std::string>> sources(const std::string &mod_dir);
+// mod.ini [Mod] SkipStartup=yes: no EA/Westwood logo, install intro or "Loading..." start-up screen, as the CnCNet
+// spawner a mod's launcher starts the game with (ra2port::set_mod_skip_startup).
+bool skips_startup(const std::string &mod_dir);
 }

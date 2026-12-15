@@ -129,6 +129,33 @@ RA2_DATA_DIR=<your game folder> ra2/tools/ra2_ios.sh run-imported <simulator udi
 The game never writes to your installation: a test run writes to `--write-dir`; the app keeps its own files in
 `~/Library/Application Support/RA2Native` (Mac) or its container (iOS).
 
+## Mods
+
+A mod is a folder of game files read ahead of the installation: `Mods/<name>` in the app's folder (iOS: the Files
+app's RA2 folder) or in the game folder, or `--mod=<folder>` for a test run. Each game has its own choice, under
+**Options → Enhancements → Mod**; its **Settings...** entry opens the Mod settings page: the mod, its game mode and
+options (Yuri's Revenge), the map packs (`MapPacks/<name>`, folders of maps, each on or off) and Add (a folder or a
+.zip copied in; a mod or a map pack by what it holds). A new mod or map pack list restarts the app; a game mode is
+used from the next game. A game mode is merged on each computer from its own choice: in a LAN game every player must
+choose the same (the setup screen says so). A mod with a CnCNet client's maps list (its `MPMapsPath=`) offers those
+maps in the skirmish and network map list in place of the game's own. A mod's own `game.exe` or `gamemd.exe` is never
+read. A mod made for Ares is marked as such; it will not work fully here.
+
+An optional `mod.ini` in the mod's folder:
+
+```
+[Mod]
+Name=Shown on the Mod row
+Description=Shown under the page
+SkipStartup=yes            ; no logo, intro or "Loading" screen, as the mod's own launcher
+[Renames]
+RULESMD.INI=RULESXX.INI    ; a file the game asks for read by another name ('#' a digit: EXPANDMD##.MIX=EXPANDXX##.MIX)
+[Sources]
+RA2TS_L.BIK=expandxx01.mix ; a file inside a MIX taken from that archive first
+[Game Modes]
+Default=<mode>             ; a CnCNet client's modes and options are read from its own files; see port/src/mod_game_mode.cpp
+```
+
 ## Checks
 
 ```
