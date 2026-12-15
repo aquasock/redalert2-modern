@@ -28,6 +28,7 @@ void ra2_host_set_fullscreen(bool on);
 bool ra2_host_is_fullscreen();
 bool ra2_host_touch();
 void ra2_host_set_touch_hold(int ms);
+void ra2_host_set_touch_oneshot(bool on);
 
 // The host's fullscreen shortcut (host.cpp): Alt+Return on Windows, the Command key's on the Mac.
 #if defined(_WIN32)
@@ -79,7 +80,7 @@ const std::vector<Row> &rows()
         {"controls", "Controls", "Modern: left click selects, right click orders, right drag scrolls.",
          {"classic", "modern"}, {"Classic", "Modern"}, true},
         // Touch only (issue 15, a tester on the iPhone Duo): shown on a touch host (touch_only), each off by
-        // default and in the Original preset. Tap deploys selection: a tap on a unit of a group that can
+        // default and in the Original preset (One-shot orders, below, starts on). Tap deploys selection: a tap on a unit of a group that can
         // deploy deploys the group, as the toolbar's Deploy (the original moves the group there; a lone
         // unit already deploys on its tap). Clear selection after order: a tap that orders the selection
         // leaves nothing selected, so the next tap selects afresh (ra2/glue/controls_native.inc,
@@ -90,6 +91,12 @@ const std::vector<Row> &rows()
          {"off", "on"}, {"Off", "On"}, true},
         {"holdtime", "Long press time", "How long a finger is held for the selection box, a right click or a cameo's.",
          {"400", "300", "250", "200"}, {"400 ms", "300 ms", "250 ms", "200 ms"}, true},
+        // One-shot orders (PR 11 review): the toolbar's Fire, Move and A-Move turn off after one touch on the
+        // map (platform/sdl/host.cpp release_modes). On by default (the first value); the Original preset turns
+        // it off, so they stay on until tapped again, as the original toggles did. Add is never one-shot: it
+        // stays on so several units can be added one tap at a time.
+        {"oneshot", "One-shot orders", "Fire, Move and A-Move turn off after one tap on the map. Add stays on.",
+         {"on", "off"}, {"On", "Off"}, true},
         // Lane C16 (user, 2026-11-14): voxel vehicles and their shadows drawn at 2x the picture's
         // resolution (link/native_hd_vehicles.cpp); the game's own drawing is unchanged.
         // Lane C16 (user, 2026-11-14): the map zoom follows the wheel and a trackpad pinch (Mac,
@@ -110,7 +117,7 @@ const std::map<std::string, std::string> &preset_values(bool enhanced)
                                                                          {"menufill", "off"}, {"queuefive", "off"},
                                                                          {"controls", "classic"}, {"hdvehicles", "off"},
                                                                          {"zoomgestures", "off"}, {"tapdeploy", "off"},
-                                                                         {"tapclear", "off"}, {"holdtime", "400"}};
+                                                                         {"tapclear", "off"}, {"holdtime", "400"}, {"oneshot", "off"}};
     static const std::map<std::string, std::string> better = {{"vsync", "on"}, {"scaling", "smooth"}, {"menufill", "backdrop"},
                                                                        {"queuefive", "on"}, {"hdvehicles", "2"}};
     return enhanced ? better : original;
@@ -177,6 +184,7 @@ void apply()
     ra2_host_set_vsync(current["vsync"] == "on");
     ra2_host_set_menu_fill(current["menufill"] == "backdrop" ? 1 : current["menufill"] == "fit" ? 2 : 0);
     ra2_host_set_touch_hold(atoi(current["holdtime"].c_str()));
+    ra2_host_set_touch_oneshot(current["oneshot"] == "on");
 }
 
 void load()
@@ -203,8 +211,8 @@ void load()
     fprintf(stderr, "enhancements: vsync %s, scaling %s, interface %sx, map zoom %sx, menu fill %s, queue five %s, controls %s, hd vehicles %s\n",
             current["vsync"].c_str(), current["scaling"].c_str(), current["uisize"].c_str(), current["mapzoom"].c_str(),
             current["menufill"].c_str(), current["queuefive"].c_str(), current["controls"].c_str(), current["hdvehicles"].c_str());
-    fprintf(stderr, "enhancements: touch: tap deploys selection %s, clear selection after order %s, long press %s ms\n",
-            current["tapdeploy"].c_str(), current["tapclear"].c_str(), current["holdtime"].c_str());
+    fprintf(stderr, "enhancements: touch settings: one-shot orders %s, tap deploys selection %s, clear selection after order %s, long press %s ms\n",
+            current["oneshot"].c_str(), current["tapdeploy"].c_str(), current["tapclear"].c_str(), current["holdtime"].c_str());
 }
 
 bool automatic(const Row &r) { return std::string(r.key) == "fullscreen" && ra2_host_touch(); }
@@ -214,7 +222,7 @@ bool automatic(const Row &r) { return std::string(r.key) == "fullscreen" && ra2_
 bool touch_only(const Row &r)
 {
     std::string key = r.key;
-    return key == "tapdeploy" || key == "tapclear" || key == "holdtime";
+    return key == "tapdeploy" || key == "tapclear" || key == "holdtime" || key == "oneshot";
 }
 // The rows the page shows, in order (the page's row i is shown()[i]; the Mod row follows them).
 const std::vector<const Row *> &shown()
@@ -287,6 +295,10 @@ std::string preset_of(const std::map<std::string, std::string> &s)
     for (int e = 0; e < 2; ++e) {
         bool all = true;
         for (auto &kv : preset_values(e == 1)) {
+            // A mouse host's page has no touch rows: they do not decide its preset (One-shot orders
+            // starts on, and the Original preset turns it off).
+            const Row *r = find_row(kv.first);
+            if (r && touch_only(*r) && !ra2_host_touch()) continue;
             auto it = s.find(kv.first);
             if (it == s.end() || it->second != kv.second) all = false;
         }
@@ -437,8 +449,9 @@ void ra2_enh_accept(void)
     fprintf(stderr, "enhancements: accepted vsync %s, scaling %s, interface %sx, map zoom %sx, menu fill %s, queue five %s, controls %s, fullscreen %s\n",
             current["vsync"].c_str(), current["scaling"].c_str(), current["uisize"].c_str(), current["mapzoom"].c_str(),
             current["menufill"].c_str(), current["queuefive"].c_str(), current["controls"].c_str(), full ? "on" : "off");
-    fprintf(stderr, "enhancements: accepted touch: tap deploys selection %s, clear selection after order %s, long press %s ms\n",
-            current["tapdeploy"].c_str(), current["tapclear"].c_str(), current["holdtime"].c_str());
+    // Its own prefix: tests read the last line starting "enhancements: accepted" (yr/tests/yr_controls.py).
+    fprintf(stderr, "enhancements: touch settings: accepted one-shot orders %s, tap deploys selection %s, clear selection after order %s, long press %s ms\n",
+            current["oneshot"].c_str(), current["tapdeploy"].c_str(), current["tapclear"].c_str(), current["holdtime"].c_str());
     if (mod_row() && mod != mod_running) {
         fprintf(stderr, "enhancements: mod %s chosen (running %s)\n", mod.empty() ? "none" : mod.c_str(),
                 mod_running.empty() ? "none" : mod_running.c_str());

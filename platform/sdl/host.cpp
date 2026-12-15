@@ -187,9 +187,11 @@ Toggle toggles[] = {{"FIRE", 0x11, false}, {"MOVE", 0x12, false}, {"ADD", 0x10, 
 // Select (a one-finger drag over the map is the selection box at once; two fingers pan), Clear
 // (Unselect_All, what a right click with nothing to cancel does: DisplayClass::Mouse_Right_Release),
 // Stop, Scatter, All (CombatantSelect) and Base (CenterBase), the last five run as the game's own
-// commands by name (ra2_native_command), whatever key they are bound to. Fire, Move, Add, A-Move
-// and Select last for one touch on the map (release_modes; user: they stayed on after use).
-constexpr int kToggleCount = 14, kFireToggle = 0, kAddToggle = 2, kAttackMove = 3, kDeployItem = 4, kGuardItem = 5,
+// commands by name (ra2_native_command), whatever key they are bound to. Select lasts for one touch
+// on the map, and so do Fire, Move and A-Move with Enhancements > One-shot orders on (the default;
+// release_modes; user: they stayed on after use). Add always stays on, so several units can be
+// added one tap at a time (PR 11 review).
+constexpr int kToggleCount = 14, kFireToggle = 0, kMoveToggle = 1, kAddToggle = 2, kAttackMove = 3, kDeployItem = 4, kGuardItem = 5,
               kKeysToggle = 6, kEscItem = 7, kSelectToggle = 8, kClearItem = 9, kStopItem = 10, kScatterItem = 11,
               kAllItem = 12, kBaseItem = 13;
 // The floating buttons, as the input script's "toolbar ITEM" and RA2_NATIVE_TOOLBAR_TAPS name
@@ -202,6 +204,7 @@ enum class Controls { none, play, menu, movie };
 Controls controls = Controls::none;
 constexpr Uint64 kModeReleaseMs = 250;
 Uint64 mode_release_ms = 0;   // when the one-shot modes go off (release_modes; 0: not due)
+bool oneshot_orders = true;   // Enhancements > One-shot orders (ra2_host_set_touch_oneshot)
 bool text_input_on = false;
 // The on-screen keyboard put away with the Keys button (lane C13, user: no way to dismiss it):
 // while set, an edit control's focus does not bring it back. Cleared when the focus leaves the
@@ -1200,8 +1203,8 @@ void touch_button_now(int b, bool down, float x, float y)
 {
     if (b == 0 && down) left_press_touch = true;
     if (b == 0 && !down && left_press_touch && controls == Controls::play && x < pic_w - 168) {
-        bool mode = toggles[kSelectToggle].on || toggles[kAttackMove].on;
-        for (int i = kFireToggle; i <= kAddToggle; ++i) mode = mode || toggles[i].on;
+        bool mode = toggles[kSelectToggle].on;
+        if (oneshot_orders) mode = mode || toggles[kAttackMove].on || toggles[kFireToggle].on || toggles[kMoveToggle].on;
         if (mode) mode_release_ms = SDL_GetTicks() + kModeReleaseMs;
     }
     if (!down && touch_move_waiting) {          // the drag's last move before its release
@@ -1297,8 +1300,9 @@ void queue_command(const char *name)
     fprintf(stderr, "host: command %s queued\n", name);
     pending_commands.push_back(name);
 }
-// The one-shot modes off (Fire, Move, Add, A-Move, Select): kModeReleaseMs after the touch's
-// left release on the map, so the game has taken the click with its modifiers still held.
+// The one-shot modes off (Select; Fire, Move and A-Move with One-shot orders on; never Add):
+// kModeReleaseMs after the touch's left release on the map, so the game has taken the click with
+// its modifiers still held.
 void release_modes();
 // A floating button or a toolbar item, as its button sends it. A hidden control cannot be
 // touched: the input script's and RA2_NATIVE_TOOLBAR_TAPS' taps on one do nothing.
@@ -1359,7 +1363,7 @@ void set_modifier_toggle(int i, bool on)
 // Attack-move on or off: Ctrl and Shift held together while on, so every left click is an
 // attack-move, until A-Move is tapped again or another mode is picked (lane C10: a toggle like
 // Fire, Move and Add; it was armed for one tap, which lane I's 250 ms expiry after the release
-// ended). Fire, Move, Add and A-Move are one either-or group: the other three are turned off
+// ended). With Enhancements > One-shot orders on, one touch on the map turns it off (release_modes). Fire, Move, Add and A-Move are one either-or group: the other three are turned off
 // first, so the modifiers held are A-Move's alone.
 void set_attack_move(bool on)
 {
@@ -1369,7 +1373,8 @@ void set_attack_move(bool on)
     toggles[kAttackMove].on = on;
     hold_modifier(0x11, on);
     hold_modifier(0x10, on);
-    fprintf(stderr, "host: attack-move %s\n", on ? "on (every tap until A-Move is tapped again)" : "off");
+    fprintf(stderr, "host: attack-move %s\n",
+            !on ? "off" : oneshot_orders ? "on (for one tap: One-shot orders)" : "on (every tap until A-Move is tapped again)");
     sync_toolbar();
     redraw();
 }
@@ -1427,8 +1432,10 @@ void press_toggle(int i)
 void release_modes()
 {
     fprintf(stderr, "host: one-shot modes off after their tap\n");
-    set_attack_move(false);
-    for (int j = kFireToggle; j <= kAddToggle; ++j) set_modifier_toggle(j, false);
+    if (oneshot_orders) {
+        set_attack_move(false);
+        for (int j = kFireToggle; j < kAddToggle; ++j) set_modifier_toggle(j, false);   // Fire, Move (Add stays on)
+    }
     if (toggles[kSelectToggle].on) {
         toggles[kSelectToggle].on = false;
         touch::set_select(false);
@@ -3071,6 +3078,13 @@ bool ra2_host_is_fullscreen() { return is_fullscreen(); }
 bool ra2_host_touch() { return touch_ui || SDL_HasScreenKeyboardSupport(); }
 // Enhancements > Long press time (enhancements.cpp apply): the touch gestures' hold (touch.cpp).
 void ra2_host_set_touch_hold(int ms) { touch::set_hold_ms(ms); }
+// Enhancements > One-shot orders (enhancements.cpp apply): Fire, Move and A-Move off after one touch
+// on the map (release_modes); Add stays on either way.
+void ra2_host_set_touch_oneshot(bool on)
+{
+    if (on != oneshot_orders) fprintf(stderr, "touch: one-shot orders %s\n", on ? "on" : "off");
+    oneshot_orders = on;
+}
 
 void ra2_install_sdl_host()
 {
