@@ -188,6 +188,7 @@ void toolbar_show(bool) {}
 void skip_button_create(void *, void (*)()) {}
 void skip_button_show(bool) {}
 void keys_button_create(void *, void (*)()) {}
+void pencil_squeeze_watch(void *, void (*)(int, bool, double, double)) {}
 void keys_button_show(bool) {}
 void keys_button_set(bool) {}
 void keys_button_place(Rect) {}
@@ -445,7 +446,40 @@ UIVisualEffectView *glass_view(BOOL capsule)
 }
 @end
 
+// Apple Pencil Pro squeezes (hostos::pencil_squeeze_watch): each phase to the host, with the hover
+// point while the pencil is over the screen.
+@interface RA2PencilWatch : NSObject <UIPencilInteractionDelegate>
+@property(nonatomic) void (*squeezed)(int, bool, double, double);
+@property(nonatomic, strong) UIPencilInteraction *interaction API_AVAILABLE(ios(12.1));
+@end
+@implementation RA2PencilWatch
+- (void)pencilInteraction:(UIPencilInteraction *)interaction didReceiveSqueeze:(UIPencilInteractionSqueeze *)squeeze API_AVAILABLE(ios(17.5))
+{
+    if (!self.squeezed) return;
+    int phase = squeeze.phase == UIPencilInteractionPhaseBegan ? 0 : squeeze.phase == UIPencilInteractionPhaseChanged ? 1 :
+                squeeze.phase == UIPencilInteractionPhaseEnded ? 2 : 3;
+    UIPencilHoverPose *pose = squeeze.hoverPose;
+    CGPoint p = pose ? pose.location : CGPointZero;
+    self.squeezed(phase, pose != nil, p.x, p.y);
+}
+@end
+static RA2PencilWatch *pencil_watch = nil;
+
 namespace hostos {
+
+void pencil_squeeze_watch(void *native_window, void (*squeezed)(int, bool, double, double))
+{
+    if (pencil_watch) { pencil_watch.squeezed = squeezed; return; }     // a later engine's
+    if (@available(iOS 17.5, *)) {
+        UIWindow *window = (__bridge UIWindow *)native_window;
+        UIView *view = window.rootViewController.view;
+        if (!view) return;
+        pencil_watch = [RA2PencilWatch new];
+        pencil_watch.squeezed = squeezed;
+        pencil_watch.interaction = [[UIPencilInteraction alloc] initWithDelegate:pencil_watch];
+        [view addInteraction:pencil_watch.interaction];
+    }
+}
 
 bool toolbar_create(void *native_window, ToolbarItem const *items, int count, void (*tapped)(int))
 {

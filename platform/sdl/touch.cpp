@@ -57,7 +57,6 @@ float team_x = 0, team_y = 0;
 // (issue 15: the two-finger tap not recognised reliably). A deliberate pinch moves far more.
 constexpr float kPinchPoints = 24.0f, kPinchShare = 0.10f;
 bool pinch_on = false;
-bool select_on = false;   // Select mode (set_select)
 float next_wx = 0, next_wy = 0;
 float w1x = 0, w1y = 0, w2x = 0, w2y = 0, span0 = 0, span_last = 0;
 float span() { return hypotf(w2x - w1x, w2y - w1y); }
@@ -157,7 +156,6 @@ void set_screen(int width, int height, int sidebar)
 
 bool active() { return fingers > 0; }
 void set_pinch(bool on) { pinch_on = on; }
-void set_select(bool on) { select_on = on; }
 void set_hold_ms(int ms)
 {
     uint64_t v = ms >= 100 && ms <= 1000 ? (uint64_t)ms : 400;
@@ -331,22 +329,6 @@ void finger_move(uint64_t id, float x, float y, uint64_t ms, Output const &out)
     switch (state) {
     case State::pending:
         if (hypotf(x - x0, y - y0) <= kSlop) return;
-        if (select_on && !over_sidebar(x0)) {
-            // Select mode: the drag is the selection box from where the finger came down.
-            fprintf(stderr, "touch: selection box (Select mode)\n");
-            float px = x0, py = y0;
-            edge(px, py);
-            out.move(px, py);
-            out.button(0, true, px, py);
-            state = State::box;
-            px = x;
-            py = y;
-            edge(px, py);
-            out.move(px, py);
-            last_x = x;
-            last_y = y;
-            return;
-        }
         state = over_sidebar(x0) ? State::wheel : State::pan;
         dx = x - x0;
         dy = y - y0;
