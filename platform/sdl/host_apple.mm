@@ -744,7 +744,9 @@ bool pick_import_folder(void *native_window, void (*done)(void *, const char *),
 }
 bool pick_mod_source(void *native_window, void (*done)(void *, const char *), void *user)
 {
-    return present_picker(native_window, @[UTTypeFolder, UTTypeZIP], done, user);
+    NSMutableArray<UTType *> *types = [NSMutableArray arrayWithObjects:UTTypeFolder, UTTypeZIP, nil];
+    if (UTType *rar = [UTType typeWithFilenameExtension:@"rar"]) [types addObject:rar];   // .rar (mod_import.cpp, libarchive)
+    return present_picker(native_window, types, done, user);
 }
 
 #endif

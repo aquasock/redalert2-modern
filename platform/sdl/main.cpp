@@ -188,6 +188,33 @@ void enhancement_set(const char *key, const char *value)
 #include <string>
 extern "C" int ra2_enh_sidebar_height(int screen_height);   // platform/sdl/enhancements.cpp
 void ra2_enhancements_store(std::string (*get)(const char *), void (*set)(const char *, const char *));
+
+// A plain launch (not the packaged app: Linux, and a terminal start on the Mac) keeps the same
+// settings file and the same Enhancements page as the app, so a choice made on the page survives a
+// restart. It used to be app-only: `launched_as_app()` is false on Linux, so `app_mode` was false,
+// and both `ra2_enhancements_store` and the save-on-exit call sat inside the app block -- nothing was
+// written and there was no settings file at all, so Fullscreen, Scale movies and every other row was
+// lost when the game quit.
+// A --run-to test run writes nothing (its environment and its write folder are the test's), and
+// RA2_NATIVE_SETTINGS names another file for the first-run tests, which both paths honour.
+void install_settings_without_app()
+{
+    app_settings.load();
+    ra2_enhancements_store(enhancement_get, enhancement_set);
+    // The saved Fullscreen has to be applied, and the app settings saved on the way out (Scout1250,
+    // the user: "fullscreen still does not remember its previous state"). Two halves were missing
+    // on a plain launch. Opening the window took want_fullscreen from `ra2_sdl_host_options`, which
+    // only the packaged-app path called, so the saved value was read and never used: every launch
+    // started windowed. And quitting went through the host's `quit()`, which saves RA2.INI
+    // (`ra2_native_save_settings`) and then calls `_exit(0)` -- that skips atexit, so the settings
+    // file was not written either. `ra2_sdl_host_options` sets both the fullscreen the window opens
+    // with and the on-quit save, so the same call the app makes fixes each; `app` stays false,
+    // which keeps the focus pause off and leaves RA2_NATIVE_FOCUS_PAUSE to ra2_install_sdl_host.
+    // The window may already be fullscreen (Alt+Return) when the game ends: save_app_settings
+    // records the live state, not the toggle.
+    ra2_sdl_host_options(false, app_settings.get("fullscreen") == "1", save_and_restart);
+    atexit(save_app_settings);
+}
 #endif
 
 #ifdef RA2_NATIVE_GAME
@@ -438,9 +465,9 @@ void mods_apply(const std::string &mod, const std::vector<std::string> &packs, c
     }
 }
 
-// Add (the Mod settings page): a folder or a .zip copied into the app's Mods folder, or MapPacks when it holds maps
+// Add (the Mod settings page): a folder, or a .zip or .rar unpacked, copied into the app's Mods folder, or MapPacks when it holds maps
 // and no game files. Mac and Windows: the system's open dialog (SDL's, as the first run's game folder); iOS: the
-// Files picker (a folder or a .zip).
+// Files picker (a folder, a .zip or a .rar).
 void count_kinds(const std::string &dir, int depth, int *maps, int *game_files)
 {
     if (depth > 4) return;
@@ -475,7 +502,7 @@ bool copy_tree(const std::string &from, const std::string &to)
         if (lstat(a.c_str(), &st) != 0) continue;
 #endif
         if (S_ISDIR(st.st_mode)) ok = copy_tree(a, b) && ok;
-        else if (S_ISREG(st.st_mode)) ok = app::copy_file(a, b) && ok;     // links and others: not a mod's
+        else if (S_ISREG(st.st_mode)) ok = gamefiles::copy_file(a, b) && ok;     // links and others: not a mod's
     }
     closedir(d);
     return ok;
@@ -490,7 +517,7 @@ void place_added(const std::string &staged, std::string name)
     // Either game's Add: a mod for Ares is a Yuri's Revenge mod, which no game here can run, so it is never kept.
     if (!pack && mods::needs_ares(staged)) {
         fprintf(stderr, "mods: %s needs Ares, not in this app: not added\n", name.c_str());
-        app::remove_tree(staged);
+        gamefiles::remove_tree(staged);
         ra2_enhancements_mods_notice(name + " needs Ares, which this app doesn't include: not added.");
         ra2_enhancements_mods_changed();
         return;
@@ -501,7 +528,7 @@ void place_added(const std::string &staged, std::string name)
     for (int n = 2; is_dir(to); ++n) to = dir + "/" + name + " " + std::to_string(n);
     if (rename(staged.c_str(), to.c_str()) != 0) {
         fprintf(stderr, "mods: %s could not be moved into %s\n", staged.c_str(), dir.c_str());
-        app::remove_tree(staged);
+        gamefiles::remove_tree(staged);
         return;
     }
     if (pack) mods::gather_map_pack(to);
@@ -515,28 +542,28 @@ void add_picked(std::string path)
     while (path.size() > 1 && path.back() == '/') path.pop_back();
     std::string base = path.substr(path.find_last_of('/') + 1);
     std::string staging = mod_roots(nullptr).back() + "/.adding";
-    app::remove_tree(staging);
+    gamefiles::remove_tree(staging);
     app::make_dirs(staging);
     size_t len = base.size();
-    if (len > 4 && !strcasecmp(base.c_str() + len - 4, ".zip")) {
+    if (len > 4 && (!strcasecmp(base.c_str() + len - 4, ".zip") || !strcasecmp(base.c_str() + len - 4, ".rar"))) {
         std::string name = base.substr(0, len - 4);
-        if (!app::copy_file(path, staging + "/" + base) || mods::import_zips(staging) != 1) {
-            fprintf(stderr, "mods: %s could not be added (a .zip of stored or deflated files is needed)\n", path.c_str());
-            app::remove_tree(staging);
+        if (!gamefiles::copy_file(path, staging + "/" + base) || mods::import_zips(staging) != 1) {
+            fprintf(stderr, "mods: %s could not be added (not an archive this app can unpack)\n", path.c_str());
+            gamefiles::remove_tree(staging);
             return;
         }
         place_added(staging + "/" + name, name);
     } else if (is_dir(path)) {
         if (!copy_tree(path, staging + "/" + base)) {
             fprintf(stderr, "mods: %s could not be copied\n", path.c_str());
-            app::remove_tree(staging);
+            gamefiles::remove_tree(staging);
             return;
         }
         place_added(staging + "/" + base, base);
     } else {
-        fprintf(stderr, "mods: %s is neither a folder nor a .zip\n", path.c_str());
+        fprintf(stderr, "mods: %s is neither a folder nor a .zip or .rar\n", path.c_str());
     }
-    app::remove_tree(staging);
+    gamefiles::remove_tree(staging);
 }
 void add_picked_cb(void *, const char *path) { add_picked(path ? path : ""); }
 void mods_add(int which)
@@ -550,7 +577,7 @@ void mods_add(int which)
         add_picked(app::pick_folder(std::string()));
     } else {
         app::Pick p;
-        static const SDL_DialogFileFilter filters[] = {{"Mods and map packs (.zip)", "zip"}};
+        static const SDL_DialogFileFilter filters[] = {{"Mods and map packs (.zip, .rar)", "zip;rar"}};
         std::string answer;
         if (app::scripted_answer(answer)) p.path = answer, p.done = true;
         else SDL_ShowOpenFileDialog(app::picked, &p, nullptr, filters, 1, nullptr, false);
@@ -867,11 +894,11 @@ int main(int argc, char **argv)
             host.apply = mods_apply;
             host.add = mods_add;
             if (hostos::imports_game_files()) {
-                host.add_label[0] = "Add...";          // the Files picker: a folder or a .zip
+                host.add_label[0] = "Add...";          // the Files picker: a folder, a .zip or a .rar
             } else {
                 host.add_label[0] = "Add folder...";
 #ifdef __APPLE__
-                host.add_label[1] = "Add .zip...";     // unpacked with zlib (Apple platforms)
+                host.add_label[1] = "Add .zip/.rar..."; // unpacked with zlib and libarchive (Apple platforms)
 #endif
             }
             ra2_enhancements_mods(host);
@@ -1011,6 +1038,11 @@ int main(int argc, char **argv)
         ra2_native_original_records();
     }
     if (!smoke) {
+#ifdef RA2_APP_MODE
+        // A test run (--run-to) keeps its own environment and its write folder and writes no settings:
+        // a recorded run must neither inherit nor change a player's saved file.
+        if (!app_mode && !run_to) install_settings_without_app();
+#endif
         // Hand over to the game: it creates its window through CreateWindowExA
         // (the host hook opens the SDL window) and runs its own message loop.
         ra2_install_sdl_host();
@@ -1057,9 +1089,16 @@ int main(int argc, char **argv)
         // the process then ends here, as the Outpost 2 port's Exit does (its callbacks
         // return SDL_APP_SUCCESS and SDL ends the app). exit() runs the atexit handlers
         // (save_app_settings). The Mac's main returns and the process ends as before.
+#ifdef RA2_NATIVE_ENGINE
+        // The combined app (lane P106): the thin host goes back to its launcher.
+        fprintf(stderr, "app: WinMain returned %d: back to the launcher\n", code);
+        fflush(stderr);
+        return code;
+#else
         fprintf(stderr, "app: WinMain returned %d: exit\n", code);
         fflush(stderr);
         exit(code);
+#endif
 #endif
         return code;
     }
