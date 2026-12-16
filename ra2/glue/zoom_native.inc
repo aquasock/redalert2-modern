@@ -152,6 +152,19 @@ extern "C" void ra2_native_zoom_by(double factor, double ax, double ay)
 }
 extern "C" double ra2_native_zoom(void) { return game_zoom; }
 
+// Lane P108: the touch host's question before it moves a tap at the map's bottom edge onto the command bar
+// (platform/sdl/host.cpp touch_snap): would a click at this game pixel take a unit, infantry, aircraft or building
+// (Tactical::Get_Selectable_Object, the click's own pick: the nearest selectable object, else the cell's occupier;
+// a tree or other terrain object does not count)? Its RTTI + 1, else 0 (also outside the tactical view).
+extern "C" int ra2_native_object_at(int x, int y)
+{
+	Tactical * tactical = TacticalMap;
+	Rect const & view = TacticalRect;
+	if (tactical == NULL || x < view.X || y < view.Y || x >= view.X + view.Width || y >= view.Y + view.Height) return 0;
+	ObjectClass * object = tactical->Get_Selectable_Object(Point2D(x - view.X, y - view.Y));
+	return object != NULL && object->Is_Techno() ? object->What_Am_I() + 1 : 0;
+}
+
 // The sidebar's x where the original takes the view's right edge: the tactical rectangle's right edge while zoomed.
 int RB_Sidebar_X(int view_right)
 {
@@ -343,10 +356,15 @@ static void relayout_art(int width, int height, int sidebar_height)
 		Layout_Sidebar_Art(width, sidebar_height);
 	}
 }
+static int dialog_saved_w = 0, dialog_saved_h = 0;   // the screen's size while the in-play dialogs have theirs
+static int dialog_w = 0, dialog_h = 0;               // the dialogs' size
+static bool dialog_set = false;
 void RB_Dialog_Screen(bool on)
 {
-	static int saved_w = 0, saved_h = 0;
-	static bool set = false, scaled = false;
+	int & saved_w = dialog_saved_w;
+	int & saved_h = dialog_saved_h;
+	bool & set = dialog_set;
+	static bool scaled = false;
 	if (on && !set) {
 		saved_w = VideoModeWidth;
 		saved_h = VideoModeHeight;
@@ -361,8 +379,8 @@ void RB_Dialog_Screen(bool on)
 		bool boxed = bw != w || bh != h;
 		if (!scaled && !boxed && RB_Sidebar_Height(saved_h) == saved_h) return;
 		set = true;
-		VideoModeWidth = bw;
-		VideoModeHeight = bh;
+		VideoModeWidth = dialog_w = bw;
+		VideoModeHeight = dialog_h = bh;
 		relayout_art(VideoModeWidth, VideoModeHeight, VideoModeHeight);
 		if (scaled) ra2_enh_set_dialog_screen(1);
 		if (boxed) ra2_enh_set_dialog_box(bw, bh);
@@ -376,4 +394,23 @@ void RB_Dialog_Screen(bool on)
 		if (scaled) ra2_enh_set_dialog_screen(0);
 		ra2_enh_set_dialog_box(0, 0);
 	}
+}
+
+// A game loaded from the in-game menu (issue 15 part 1.3, a foldable iPhone's report: Red Alert 2's command bar gone after
+// Options > Load in play, there after a main-menu load): LoadOptionsClass::Load_File runs Load_Game inside Special_Dialog's
+// loop, where RB_Dialog_Screen gave the screen the dialogs' size (Zoom gestures' render scale, a box, a Game interface
+// size). Load_Game lays the game's interface out at the screen's size (Prep_For_Side's sidebar art, Get_All's view,
+// TabClass::Init_For_House's command bar row SlotTop and ButtonsLeft, Init_IO's buttons, Reposition_Sidebar), so the loaded
+// game kept the dialogs' layout: its command bar buttons in the dialogs' bottom row, under the map of the larger screen,
+// and never laid out again. The load runs at the screen's own size (before: true) and the dialogs get theirs back after it
+// (false) for the rest of the menu (a failed load's message, the dialogs closing). Outside the in-play dialogs (the main
+// menu's Load, --load-save) nothing changes.
+void RB_Dialog_Screen_Load(bool before)
+{
+	if (!dialog_set) return;
+	int w = before ? dialog_saved_w : dialog_w, h = before ? dialog_saved_h : dialog_h;
+	VideoModeWidth = w;
+	VideoModeHeight = h;
+	relayout_art(w, h, before ? RB_Sidebar_Height(h) : h);
+	if (before) fprintf(stderr, "zoom: in-game load at the screen's %dx%d (the dialogs' %dx%d)\n", w, h, dialog_w, dialog_h);
 }

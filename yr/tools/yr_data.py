@@ -57,6 +57,20 @@ POD_STRUCTS = {'GUID', 'IID', 'CLSID', '_GUID', 'RECT', 'POINT', 'tagRECT', 'tag
                'SpecialClass'}  # special.h: 19 one-bit fields in one unsigned (lane P44: Special, also named DAT_00A8E960)
 POD_SIZES = {'TheaterDataType': 0x70, 'VoxelRenderOrientation': 36, 'ZGradStruct': 24, 'MouseStruct': 28, 'DoStruct': 4,
              'TurnTrackType': 12, 'TrackType': 12, 'Rect': 16, 'SpecialClass': 4}
+# Record arrays whose fields are 4 bytes in the original and are not all the same width natively: (fields, pointer
+# mask). The loader (port/src/original_image.cpp, shape 3) walks the original's 4-byte fields and widens each masked
+# one to a native pointer, so the records keep the game's layout while the pointers stay usable on LP64.
+# movieunlock.h's MovieUnlockableInfo is { char const *Filename; char const *Description; int DiskRequired; }: three
+# fields, the first two pointers. Loaded rather than left zero: this tree declares the three tables and defines none,
+# so they came out as zero-filled BSS and Options' Movies list was always empty -- Fill_Movie_List tests
+# Common[0].Filename, found null, and added nothing (core-log entry 47).
+RECORD_ARRAYS = {'MovieUnlockableInfo': (3, 0b011)}
+# Their extents come from the original's own layout, not from the gap to the next known name (Soviet's next name is
+# 1820 bytes away): Common is one 12-byte record plus 4 bytes of padding before Allied, and Allied and Soviet are a
+# record count plus a terminator, each 12 bytes.
+RECORD_EXTENTS = {'MovieUnlockableInfo::Common': 16,      # 1 record (A00_F00E), then padding to Allied
+                  'MovieUnlockableInfo::Allied': 112,     # 8 films + the null terminator, 9 * 12 = 108, padded
+                  'MovieUnlockableInfo::Soviet': 112}
 ADDRESS = re.compile(r'_([0-9A-Fa-f]{8})$')
 
 
@@ -171,17 +185,26 @@ def main():
     ap.add_argument('--system-libs', nargs='*', default=[])
     ap.add_argument('--frameworks', nargs='*', default=[])
     ap.add_argument('--sdk', default='', help="the SDK whose system libraries count (the iOS build's; lane Y7)")
-    ap.add_argument('--target', choices=('apple', 'windows'), default='apple', help='object format (lane Y13: x86_64 Windows)')
+    ap.add_argument('--target', choices=('apple', 'windows', 'linux'), default='apple',
+                    help='object format (lane Y13: x86_64 Windows; lane L2: x86_64 Linux)')
     ap.add_argument('--nm', default='nm', help="nm for the objects (Windows: the toolchain's llvm-nm)")
     ap.add_argument('--sysroot', default='', help='Windows: the mingw-w64 sysroot')
+    ap.add_argument('--cxx', default='clang++', help="Linux: the build's C++ compiler (its driver finds the system libraries)")
     a = ap.parse_args()
     if a.target == 'windows':
         link_closure.NM, link_closure.PREFIX = a.nm, '_'
+    elif a.target == 'linux':
+        # ELF names read in the Mach-O spelling, as link_closure.py --target linux reads them (lane L3).
+        link_closure.NM, link_closure.PREFIX = a.nm, '_'
+        link_closure.LINKER_PREFIXES = ('___start_', '___stop_')
+        link_closure.CXXFILT_FLAGS = ['--strip-underscore']
 
     paths = [l.strip() for l in a.inputs.read_text().splitlines() if l.strip()] + [str(p) for p in a.host]
     paths = [p for p in paths if not p.endswith(a.out.with_suffix('.cpp.o').name)]
     if a.target == 'windows':
         system = link_closure.windows_system_exports(a.sysroot, a.system_libs)
+    elif a.target == 'linux':
+        system = link_closure.linux_system_exports(a.cxx, [l for l in a.system_libs if l])
     else:
         system = link_closure.system_exports(a.sdk, frameworks=a.frameworks, libs=a.system_libs)
     link_closure.DATA_FROM = RDATA[0]
@@ -289,6 +312,18 @@ def main():
             elif stars == 0 and base in enums:
                 extent = 4 * count if count else gap
                 shape, storage = 0, extent
+            elif stars == 0 and base in RECORD_ARRAYS:
+                # Fields of differing width and pointers among them: shape 3, the loader widening the masked fields.
+                fields, mask = RECORD_ARRAYS[base]
+                extent = RECORD_EXTENTS.get(name, gap)
+                shape = 3 | (fields << 4) | (mask << 8)
+                # Room for the loader's native records: pointers are 8 bytes here against 4 in the original.
+                record = 0
+                for f in range(fields):
+                    record = (record + 7) & ~7 if mask & (1 << f) else record
+                    record += 8 if mask & (1 << f) else 4
+                record = (record + 7) & ~7
+                storage = record * (extent // (4 * fields))
             elif stars == 0 and base in POD_STRUCTS:
                 extent = 16 * count if base in ('GUID', 'IID', 'CLSID', '_GUID') and count else (gap if not count else extent)
                 if base in POD_SIZES and count:
@@ -328,8 +363,8 @@ def main():
             '    {0x%08X, %d, %s, %d},' % p for p in sorted(places)] + ['    {0, 0, 0, 0}};', '}', '']
     a.out.parent.mkdir(parents=True, exist_ok=True)
     body = '\n'.join(text)
-    if a.target == 'windows':
-        import coff_asm_labels   # the COFF spellings of the labels (no leading underscore)
+    if a.target in ('windows', 'linux'):
+        import coff_asm_labels   # the COFF spellings of the labels (no leading underscore; ELF's are the same)
         body = coff_asm_labels.coff_text(body)
     a.out.write_text(body)
     a.out.with_suffix('.json').write_text(json.dumps({k: sorted(v) for k, v in report.items()}, indent=1) + '\n')
