@@ -112,6 +112,7 @@ std::string (*store_get)(const char *key) = nullptr;
 // running is the one the game started with; a different mod or map pack list is used from a fresh start (the app
 // starts again, or on iOS says it is used at the next start). A game mode is used from the next game. Not a preset row.
 modsettings::Host mods_host;
+std::string mods_notice;     // an Add's result on the Mod settings page (ra2_enhancements_mods_notice)
 bool mods_on = false;
 bool mod_row() { return mods_on; }
 modsettings::Lists mods_found;                 // taken when the page opens (and after an Add)
@@ -383,7 +384,7 @@ std::string option_value(const modsettings::Mod &m, size_t i)
     if (const std::string *f = forced_value(m, m.options[i])) return *f;
     return i < m.option_values.size() ? m.option_values[i] : m.options[i].def;
 }
-// The Mod row's help: the mod's description, and a mod made for Ares said so.
+// The Mod row's help: the mod's description.
 const char *mod_help(const std::string &folder)
 {
     static std::string text;
@@ -392,16 +393,35 @@ const char *mod_help(const std::string &folder)
         text = mods_edit.empty() ? "No mods: put a mod's folder or .zip in a Mods folder." : "The game as it shipped.";
     } else {
         text = m->description;
-        if (m->needs_ares)
-            text = std::string("Made for Ares (not in this app): it will not work fully.") +
-                   (text.empty() ? "" : " " + text);
         if (text.empty()) text = "Game files from Mods/" + m->folder + "; saves kept per mod.";
     }
     text += mods_host.restarts ? " Restarts the game." : " From the next start.";
     return text.c_str();
 }
+// The page's line under the rows on the Mod settings page: an Add's result, else what a change does and the mods not
+// offered because they need Ares.
+const char *mods_page_hint()
+{
+    static std::string text;
+    if (!mods_notice.empty()) return mods_notice.c_str();
+    // The mods left out first, with a shorter rest: the line holds about 70 characters.
+    if (int n = mods_found.ares_left_out) {
+        text = std::to_string(n) + (n == 1 ? " mod needs Ares and is" : " mods need Ares and are") + " not offered." +
+               (mods_host.restarts ? " A new mod: the game restarts." : " A new mod: from the next start.");
+        return text.c_str();
+    }
+    text = mods_host.restarts ? "A new mod or map packs: the game restarts. A game mode: the next game."
+                              : "A new mod or map packs: from the next start. A game mode: the next game.";
+    return text.c_str();
+}
 }  // namespace
 
+void ra2_enhancements_mods_notice(const std::string &text)
+{
+    mods_notice = text;
+    if (!text.empty()) fprintf(stderr, "enhancements: Mod settings page says: %s\n", text.c_str());
+    reopen = true;
+}
 // An Add finished (main.cpp): the lists read again and the page made again.
 void ra2_enhancements_mods_changed()
 {
@@ -455,9 +475,7 @@ const char *ra2_enh_label(int i)
 const char *ra2_enh_help(int i)
 {
     Ref r;
-    if (page == 1 && i < 0)
-        return mods_host.restarts ? "A new mod or map packs: the game restarts. A game mode: the next game."
-                                  : "A new mod or map packs: from the next start. A game mode: the next game.";
+    if (page == 1 && i < 0) return mods_page_hint();
     if (mod_page_row(i, &r)) {
         static std::string text;
         const modsettings::Mod *m = pending_mod();
@@ -526,6 +544,7 @@ void ra2_enh_begin(void)
         // Tests (screenshots): RA2_NATIVE_TEST_MOD_PAGE=1 opens the Mod settings page first.
         if (getenv("RA2_NATIVE_TEST_MOD_PAGE")) {
             page = 1;
+            mods_notice.clear();
             saved_mods_edit = mods_edit;
             saved_packs_edit = packs_edit;
             saved_mod_pending = mod_pending;
@@ -676,6 +695,7 @@ void ra2_enh_set_value(int i, int k)
             saved_mod_pending = mod_pending;
             page = 1;
             view = 0;
+            mods_notice.clear();
             reopen = true;
             fprintf(stderr, "enhancements: Mod settings page\n");
         }
@@ -709,6 +729,7 @@ int ra2_enh_ok(void)
 {
     if (page == 1) {
         page = 0;
+        mods_notice.clear();
         reopen = true;
         return 0;
     }
@@ -724,6 +745,7 @@ int ra2_enh_cancel(void)
         mod_pending = saved_mod_pending;
         pending["mod"] = mod_pending;
         page = 0;
+        mods_notice.clear();
         reopen = true;
         return 0;
     }

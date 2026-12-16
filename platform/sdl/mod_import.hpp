@@ -19,7 +19,7 @@ bool manifest(const std::string &mod_dir, std::string *name, std::string *descri
 int gather_map_pack(const std::string &pack_dir);
 // Whether the mod is made for Ares (an engine extension this app does not have): mod.ini [Mod] Requires= naming
 // Ares, or Ares=yes, or Ares's own files in the folder (Ares.dll, Syringe.exe: a mod packaged for Windows).
-// Information only: the Mod settings page says such a mod will not work fully.
+// Such a mod breaks without Ares: Yuri's Revenge here does not add, list or run it (main.cpp).
 bool needs_ares(const std::string &mod_dir);
 // The mod's file renames: mod.ini [Renames] <pattern>=<replacement> (ra2port::set_mod_renames).
 std::vector<std::pair<std::string, std::string>> renames(const std::string &mod_dir);

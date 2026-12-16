@@ -22,7 +22,6 @@ struct Option {
 };
 struct Mod {
     std::string folder, title, description;
-    bool needs_ares = false;                 // made for Ares (mods::needs_ares): said, not acted on
     std::vector<Mode> modes;                 // empty: no game modes
     std::vector<Option> options;
     std::string mode;                        // the mode chosen (a name in modes)
@@ -35,6 +34,7 @@ struct Lists {
     std::vector<Mod> mods;
     std::vector<Pack> packs;
     std::vector<std::string> packs_on;       // the folders of the packs on (saved)
+    int ares_left_out = 0;                   // mods not listed: they need Ares, which this app doesn't include
 };
 
 // The app's side. Null functions: not offered here.
@@ -60,3 +60,5 @@ struct Host {
 void ra2_enhancements_mods(const modsettings::Host &host);
 // An Add finished (a mod or a pack copied in): the Mod settings page reads the lists again and is filled again.
 void ra2_enhancements_mods_changed();
+// An Add's result said on the Mod settings page (the line under its rows) until the page is left ("": none).
+void ra2_enhancements_mods_notice(const std::string &text);

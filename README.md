@@ -139,7 +139,9 @@ options (Yuri's Revenge), the map packs (`MapPacks/<name>`, folders of maps, eac
 used from the next game. A game mode is merged on each computer from its own choice: in a LAN game every player must
 choose the same (the setup screen says so). A mod with a CnCNet client's maps list (its `MPMapsPath=`) offers those
 maps in the skirmish and network map list in place of the game's own. A mod's own `game.exe` or `gamemd.exe` is never
-read. A mod made for Ares is marked as such; it will not work fully here. Each game lists only its own mods: a mod
+read. A mod made for Ares (Yuri's Revenge's engine extension, which this app doesn't include) breaks without it, so it
+isn't offered: Add refuses it (and keeps nothing of it), the Mod settings page says how many such mods it leaves out,
+and one chosen before starts the game with no mod. Each game lists only its own mods: a mod
 with Yuri's Revenge files at its top (`gamemd.exe`, `rulesmd.ini`, `expandmd01.mix` and the like, or Ares's files) is
 not offered in Red Alert 2, nor one with only Red Alert 2's files in Yuri's Revenge; `mod.ini` `Game=` says which
 when the files don't. A mod whose game isn't known is offered in both.
