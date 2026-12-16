@@ -390,4 +390,41 @@ bool manifest(const std::string &mod_dir, std::string *name, std::string *descri
     return found;
 }
 
+char game(const std::string &mod_dir)
+{
+    for (const auto &kv : ini_pairs(mod_dir, "Mod", false)) {
+        if (strcasecmp(kv.first.c_str(), "Game") != 0) continue;
+        std::string v = kv.second;
+        for (char &ch : v) ch = (char)tolower((unsigned char)ch);
+        if (v == "yr" || v == "yuri" || v == "yuri's revenge" || v == "ra2md" || v == "ra2yr") return 'y';
+        if (v == "ra2" || v == "redalert2" || v == "red alert 2") return 'r';
+    }
+    bool yr = false, ra2 = false;
+    if (DIR *d = opendir(mod_dir.c_str())) {
+        while (struct dirent *e = readdir(d)) {
+            std::string n = e->d_name;
+            for (char &ch : n) ch = (char)tolower((unsigned char)ch);
+            auto ends = [&](const char *x) { size_t k = strlen(x); return n.size() >= k && n.compare(n.size() - k, k, x) == 0; };
+            if (n == "gamemd.exe" || n == "ares.dll" || n == "syringe.exe" || n.rfind("ra2md.", 0) == 0 ||
+                ends("md.ini") || ends("md.mix") || n.rfind("expandmd", 0) == 0)
+                yr = true;
+            else if (n == "game.exe" || n == "ra2.mix" || n == "ra2.ini" || n == "rules.ini" || n == "art.ini" ||
+                     n == "ai.ini" || (n.size() == 12 && n.rfind("expand", 0) == 0 && isdigit((unsigned char)n[6]) &&
+                                       isdigit((unsigned char)n[7]) && ends(".mix")))   // expandNN.mix, not expandmo95.mix
+                ra2 = true;
+        }
+        closedir(d);
+    }
+    // mod.ini: made for Ares (Yuri's Revenge only), or renaming Yuri's Revenge's own files (Mental Omega's
+    // RULESMD.INI=RULESMO.INI; its folder has neither gamemd.exe nor, copied without its Windows files, Ares.dll).
+    if (!yr && needs_ares(mod_dir)) yr = true;
+    if (!yr)
+        for (const auto &kv : ini_pairs(mod_dir, "Renames", false)) {
+            std::string k = kv.first;
+            for (char &ch : k) ch = (char)tolower((unsigned char)ch);
+            if (k.find("md.") != std::string::npos || k.find("md##") != std::string::npos) { yr = true; break; }
+        }
+    return yr ? 'y' : ra2 ? 'r' : 0;
+}
+
 }  // namespace mods

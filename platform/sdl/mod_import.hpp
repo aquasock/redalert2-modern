@@ -28,4 +28,10 @@ std::vector<std::pair<std::string, std::string>> sources(const std::string &mod_
 // mod.ini [Mod] SkipStartup=yes: no EA/Westwood logo, install intro or "Loading..." start-up screen, as the CnCNet
 // spawner a mod's launcher starts the game with (ra2port::set_mod_skip_startup).
 bool skips_startup(const std::string &mod_dir);
+// Which game the mod is for, so each game's Mod list shows only its own: 'y' Yuri's Revenge, 'r' Red Alert 2, 0 not
+// known (listed in both). mod.ini [Mod] Game= (YR / Yuri / RA2 / RedAlert2) when set; else the files at its top:
+// Yuri's Revenge's own (gamemd.exe, ra2md.*, a name ending md.ini or md.mix such as rulesmd.ini or expandmd01.mix,
+// or Ares's Ares.dll / Syringe.exe, Ares being for Yuri's Revenge only; or a mod.ini that needs Ares or renames such a
+// file) before Red Alert 2's (game.exe, ra2.mix, rules.ini, art.ini, ai.ini, expandNN.mix).
+char game(const std::string &mod_dir);
 }

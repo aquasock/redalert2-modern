@@ -348,6 +348,17 @@ modsettings::Lists mods_load()
         modsettings::Mod e;
         e.folder = name;
         std::string found = find_mod(name.c_str(), data, "Mods");
+        // Only this game's mods (and those whose game isn't known): a Yuri's Revenge mod in Red Alert 2's list, or
+        // the other way, can't run. The mod chosen is listed anyway, so it can be changed.
+#ifdef RA2_NATIVE_YR
+        const char other = 'r';
+#else
+        const char other = 'y';
+#endif
+        if (!found.empty() && mods::game(found) == other && strcasecmp(name.c_str(), app_settings.get(kModKey).c_str()) != 0) {
+            fprintf(stderr, "mods: %s not listed (a %s mod)\n", name.c_str(), other == 'y' ? "Yuri's Revenge" : "Red Alert 2");
+            continue;
+        }
         if (!found.empty()) {
             mods::manifest(found, &e.title, &e.description);
             e.needs_ares = mods::needs_ares(found);
