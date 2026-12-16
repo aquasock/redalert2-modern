@@ -18,6 +18,8 @@
 #include <map>
 #include <vector>
 #include <algorithm>
+#include <chrono>
+#include <strings.h>
 #include "mod_settings.hpp"
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
@@ -112,7 +114,8 @@ std::string (*store_get)(const char *key) = nullptr;
 // app's folder and the game folder) and "Settings...", which opens the Mod settings page (the same page, filled with
 // the mod, its game mode and options, and the map packs; Add buttons where the app can copy a mod in). The mod
 // running is the one the game started with; a different mod or map pack list is used from a fresh start (the app
-// starts again, or on iOS says it is used at the next start). A game mode is used from the next game. Not a preset row.
+// starts again, or the game starts again in the same process at the main menu: iOS). A game mode is used from the
+// next game. Not a preset row.
 modsettings::Host mods_host;
 std::string mods_notice;     // an Add's result on the Mod settings page (ra2_enhancements_mods_notice)
 bool mods_on = false;
@@ -126,6 +129,7 @@ std::string mod_pending;                       // the mod chosen ("": none)
 int page = 0;
 int view = 0;
 bool reopen = false;                           // the page's rows changed: the glue makes the page again
+bool close_options = false;                    // the restart waits for the main menu: the Options dialog closes too
 constexpr int kPageRows = 11;                  // the template's rows (port/src/native_dialogs.cpp)
 // Mod settings as they were when the page opened (its Cancel puts them back).
 std::vector<modsettings::Mod> saved_mods_edit;
@@ -322,6 +326,11 @@ void read_mods()
             if (was->options.size() == m.options.size()) m.option_values = was->option_values;
             for (const modsettings::Mode &md : m.modes) if (md.name == was->mode) m.mode = was->mode;
         }
+    // Packs on that have gone are left out.
+    std::vector<std::string> on;
+    for (const std::string &p : packs_edit)
+        for (const modsettings::Pack &f : mods_found.packs) if (f.folder == p) on.push_back(p);
+    packs_edit = on;
     std::string shown = "None";
     for (const modsettings::Mod &m : mods_edit) shown += ", " + title_of(m);
     fprintf(stderr, "enhancements: Mod row: %s\n", shown.c_str());
@@ -385,20 +394,23 @@ bool pack_on(const std::string &folder)
 std::string option_value(const modsettings::Mod &m, size_t i)
 {
     if (const std::string *f = forced_value(m, m.options[i])) return *f;
-    return i < m.option_values.size() ? m.option_values[i] : m.options[i].def;
+    return i < m.option_values.size() && !m.option_values[i].empty() ? m.option_values[i] : m.options[i].def;
 }
+const char *restart_note() { return mods_host.restarts ? " Restarts the game." : " From the next start."; }
 // The Mod row's help: the mod's description.
 const char *mod_help(const std::string &folder)
 {
     static std::string text;
     const modsettings::Mod *m = find_mod(mods_edit, folder);
     if (!m) {
-        text = mods_edit.empty() ? "No mods: put a mod's folder or .zip in a Mods folder." : "The game as it shipped.";
+        text = mods_edit.empty() ? std::string("No mods yet: Settings... adds one (a folder, .zip or .rar)")
+                                 : std::string("The game as it shipped");
+        text += mods_host.where.empty() ? std::string(".") : ", mods go to " + mods_host.where + ".";
     } else {
         text = m->description;
         if (text.empty()) text = "Game files from Mods/" + m->folder + "; saves kept per mod.";
     }
-    text += mods_host.restarts ? " Restarts the game." : " From the next start.";
+    text += restart_note();
     return text.c_str();
 }
 // The page's line under the rows on the Mod settings page: an Add's result, else what a change does and the mods not
@@ -416,6 +428,17 @@ const char *mods_page_hint()
     text = mods_host.restarts ? "A new mod or map packs: the game restarts. A game mode: the next game."
                               : "A new mod or map packs: from the next start. A game mode: the next game.";
     return text.c_str();
+}
+// Settings...: the Mod settings page (its Cancel comes back to the Enhancements page as it was).
+void enter_mod_page()
+{
+    saved_mods_edit = mods_edit;
+    saved_packs_edit = packs_edit;
+    saved_mod_pending = mod_pending;
+    page = 1;
+    view = 0;
+    mods_notice.clear();
+    fprintf(stderr, "enhancements: Mod settings page (%zu mods, %zu map packs)\n", mods_edit.size(), mods_found.packs.size());
 }
 }  // namespace
 
@@ -534,23 +557,24 @@ void ra2_enh_begin(void)
     page = 0;
     view = 0;
     reopen = false;
+    close_options = false;
     if (mod_row()) {
         mods_edit.clear();
+        packs_edit.clear();
         read_mods();
         pending["mod"] = mods_host.running;
         mod_pending = mods_host.running;
         // The packs on that are still found (a pack gone is left out when the choice is saved).
-        packs_edit.clear();
         for (const modsettings::Pack &p : mods_found.packs)
             for (const std::string &on : mods_found.packs_on)
                 if (on == p.folder) packs_edit.push_back(p.folder);
-        // Tests (screenshots): RA2_NATIVE_TEST_MOD_PAGE=1 opens the Mod settings page first.
-        if (getenv("RA2_NATIVE_TEST_MOD_PAGE")) {
-            page = 1;
-            mods_notice.clear();
-            saved_mods_edit = mods_edit;
-            saved_packs_edit = packs_edit;
-            saved_mod_pending = mod_pending;
+        // Tests: RA2_NATIVE_TEST_MOD_PAGE=1 (screenshots) opens the Mod settings page first; RA2_NATIVE_TEST_OPEN_MODS=1
+        // (the scripted runs below) opens it once.
+        static bool test_opened = false;
+        const char *open_mods = getenv("RA2_NATIVE_TEST_OPEN_MODS");
+        if (getenv("RA2_NATIVE_TEST_MOD_PAGE") || (!test_opened && open_mods && *open_mods == '1')) {
+            test_opened = true;
+            enter_mod_page();
         }
     }
 }
@@ -693,14 +717,8 @@ void ra2_enh_set_value(int i, int k)
             mod_pending = pending["mod"];
         } else if (k == (int)mods_edit.size() + 1) {
             // Settings...: the Mod settings page (its Cancel comes back to these).
-            saved_mods_edit = mods_edit;
-            saved_packs_edit = packs_edit;
-            saved_mod_pending = mod_pending;
-            page = 1;
-            view = 0;
-            mods_notice.clear();
+            enter_mod_page();
             reopen = true;
-            fprintf(stderr, "enhancements: Mod settings page\n");
         }
         return;
     }
@@ -754,6 +772,14 @@ int ra2_enh_cancel(void)
     }
     return 1;
 }
+// After the page closed accepted: whether the Options dialog under it closes too (the game restarts from the main
+// menu for the mod chosen: the combined app's in-process restart, iOS). Once.
+int ra2_enh_take_close_options(void)
+{
+    bool c = close_options;
+    close_options = false;
+    return c;
+}
 void ra2_enh_accept(void) { ra2_enh_accept_page(); }
 static void ra2_enh_accept_page(void)
 {
@@ -773,8 +799,127 @@ static void ra2_enh_accept_page(void)
     if (mod_row() && mods_host.apply) {
         std::vector<modsettings::Mod> edited;
         for (const modsettings::Mod &m : mods_edit) if (!m.modes.empty()) edited.push_back(m);
-        mods_host.apply(mod, packs_edit, edited);
+        close_options = mods_host.apply(mod, packs_edit, edited);
     }
+}
+
+// Tests (scripted runs of the Mod settings page), each timed from the page's first showing:
+// RA2_NATIVE_TEST_MODS_IMPORT="<Mods|MapPacks>:<path>[;...]" adds those as Add would (0.5 s);
+// RA2_NATIVE_TEST_MODS_MODE="<mode>[|<option>=<value>,...]" sets the chosen mod's game mode and options and
+// RA2_NATIVE_TEST_MODS_PACKS="<folder>|..." the map packs on (1.5 s); RA2_NATIVE_TEST_MODS_PICK=<folder> (or "none")
+// chooses that mod (the mode again for it) and presses Ok on both pages, so the choice is applied (3 s).
+static void test_mode(const std::string &spec)
+{
+    modsettings::Mod *m = pending_mod();
+    if (!m) return;
+    size_t bar = spec.find('|');
+    std::string want = spec.substr(0, bar);
+    for (const modsettings::Mode &md : m->modes)
+        if (!strcasecmp(md.name.c_str(), want.c_str()) || !strcasecmp(md.label.c_str(), want.c_str())) m->mode = md.name;
+    std::string opts = bar == std::string::npos ? std::string() : spec.substr(bar + 1);
+    m->option_values.resize(m->options.size());
+    for (size_t x = 0; x < m->options.size(); ++x)
+        if (m->option_values[x].empty()) m->option_values[x] = m->options[x].def;
+    for (size_t at = 0; at < opts.size();) {
+        size_t comma = opts.find(',', at);
+        std::string item = opts.substr(at, comma == std::string::npos ? std::string::npos : comma - at);
+        at = comma == std::string::npos ? opts.size() : comma + 1;
+        size_t eq = item.find('=');
+        if (eq == std::string::npos) continue;
+        for (size_t k = 0; k < m->options.size(); ++k)
+            if (!strcasecmp(m->options[k].name.c_str(), item.substr(0, eq).c_str())) m->option_values[k] = item.substr(eq + 1);
+    }
+    fprintf(stderr, "mods: test game mode for %s: %s\n", m->folder.c_str(), m->mode.c_str());
+}
+static int test_step(void)
+{
+    static int step = 0;
+    static std::chrono::steady_clock::time_point shown;
+    if (page != 1 || step >= 4) return 0;
+    auto now = std::chrono::steady_clock::now();
+    if (step == 0) {
+        shown = now;
+        step = 1;
+        fprintf(stderr, "mods: page shown (%zu mods, %zu map packs)\n", mods_edit.size(), mods_found.packs.size());
+    }
+    double s = std::chrono::duration<double>(now - shown).count();
+    if (step == 1 && s >= 0.5) {
+        step = 2;
+        if (const char *v = getenv("RA2_NATIVE_TEST_MODS_IMPORT")) {
+            std::string spec = v;
+            for (size_t at = 0; at < spec.size() && mods_host.add_path;) {
+                size_t semi = spec.find(';', at);
+                std::string item = spec.substr(at, semi == std::string::npos ? std::string::npos : semi - at);
+                at = semi == std::string::npos ? spec.size() : semi + 1;
+                size_t colon = item.find(':');
+                if (colon == std::string::npos) continue;
+                std::string kind = item.substr(0, colon);
+                if (kind != "Mods" && kind != "MapPacks") continue;
+                mods_host.add_path(item.substr(colon + 1), kind.c_str());
+            }
+            read_mods();
+            reopen = true;
+        }
+    }
+    if (step == 2 && s >= 1.5) {
+        step = 3;
+        if (const char *v = getenv("RA2_NATIVE_TEST_MODS_MODE")) {
+            test_mode(v);
+            reopen = true;
+        }
+        if (const char *v = getenv("RA2_NATIVE_TEST_MODS_PACKS")) {     // "<folder>|..." on, the others off ("" none)
+            std::string list = std::string("|") + v + "|";
+            packs_edit.clear();
+            for (const modsettings::Pack &p : mods_found.packs)
+                if (list.find("|" + p.folder + "|") != std::string::npos) packs_edit.push_back(p.folder);
+            fprintf(stderr, "mods: test map packs: %zu on\n", packs_edit.size());
+            reopen = true;
+        }
+    }
+    if (step == 3 && s >= 3.0) {
+        step = 4;
+        const char *v = getenv("RA2_NATIVE_TEST_MODS_PICK");
+        if (!v) return 0;
+        std::string pick = v;
+        int row = -1;
+        if (pick == "none") row = 0;
+        for (size_t k = 0; k < mods_edit.size(); ++k)
+            if (mods_edit[k].folder == pick) row = (int)k + 1;
+        fprintf(stderr, "mods: test pick %s (row %d)\n", pick.c_str(), row);
+        if (row >= 0) {
+            mod_pending = row == 0 ? "" : mods_edit[(size_t)row - 1].folder;
+            pending["mod"] = mod_pending;
+        }
+        if (const char *mode = getenv("RA2_NATIVE_TEST_MODS_MODE")) test_mode(mode);
+        // Once a process: the game started again for the choice does not open the page again.
+#ifdef _WIN32
+        _putenv_s("RA2_NATIVE_TEST_OPEN_MODS", "0");
+#else
+        setenv("RA2_NATIVE_TEST_OPEN_MODS", "0", 1);
+#endif
+        page = 0;                  // the Mod settings page's Ok, then the Enhancements page's
+        ra2_enh_accept_page();
+        return 1;
+    }
+    return 0;
+}
+// The Options dialog asks when it opens (its Enhancements button's label is set): 1 once with
+// RA2_NATIVE_TEST_OPEN_MODS=1, which presses that button (main.cpp presses the main menu's Options first).
+int ra2_enh_test_open_options(void)
+{
+    static bool done = false;
+    const char *test = getenv("RA2_NATIVE_TEST_OPEN_MODS");
+    if (done || !test || *test != '1' || !mods_on) return 0;
+    done = true;
+    fprintf(stderr, "mods: test: Options > Enhancements\n");
+    return 1;
+}
+// The page's loop asks between its idle steps (the glue): 1 the page closes accepted (a test's Ok), 2 its rows
+// changed (an Add finished meanwhile, the iOS Files picker; a test step), 0 nothing.
+int ra2_enh_poll(void)
+{
+    if (test_step() == 1) return 1;
+    return ra2_enh_take_reopen() ? 2 : 0;
 }
 // Queue five with Shift (lane C16): the game's sidebar asks at each production click
 // (link/native_queue_five.cpp). Off by default and in the Original preset.

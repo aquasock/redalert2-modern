@@ -42,16 +42,23 @@ struct Host {
     Lists (*load)() = nullptr;               // the mods and packs found (again after an Add)
     std::string running;                     // the folder of the mod this game runs ("": none)
     std::vector<std::string> packs_running;  // the packs this game runs with
-    bool restarts = true;                    // a new mod or pack list restarts the app (else: from the next start)
+    bool restarts = true;                    // a new mod or pack list restarts the game (else: from the next start)
     bool game_modes = false;                 // the game merges game modes (Yuri's Revenge)
     // Saves the choice: the mod, the packs on, and each mod's game mode and option values (mods as edited).
-    // Starts the app again when the mod or the packs differ from the running ones.
-    void (*apply)(const std::string &mod, const std::vector<std::string> &packs, const std::vector<Mod> &mods) = nullptr;
+    // Starts the game again when the mod or the packs differ from the running ones: the app relaunched (the Mac), or
+    // the game ended at its main menu and started again in the same process (the combined app on iOS). Returns true
+    // when that restart waits for the main menu (the Options dialog is then closed).
+    bool (*apply)(const std::string &mod, const std::vector<std::string> &packs, const std::vector<Mod> &mods) = nullptr;
     // The Mod settings page's two buttons (the Enhancements page's Original and Enhanced slots): an Add for a
-    // mod or a map pack (a folder, a .zip, or either), "" for none. add(i) returns at once; the page is filled
+    // mod or a map pack (a folder, an archive, or either), "" for none. add(i) returns at once; the page is filled
     // again when the copy is done (ra2_enhancements_mods_changed).
     std::string add_label[2];
     void (*add)(int which) = nullptr;
+    // Adds the folder or archive at path into Mods or MapPacks (kind; null: by what it holds), as add does once a
+    // path is picked. Tests (RA2_NATIVE_TEST_MODS_IMPORT).
+    void (*add_path)(const std::string &path, const char *kind) = nullptr;
+    // The folder mods and map packs are added to, said on the page ("" for none).
+    std::string where;
 };
 
 }  // namespace modsettings

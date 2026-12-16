@@ -380,13 +380,13 @@ int gather_map_pack(const std::string &pack_dir)
 {
     int moved = 0;
 #ifdef __APPLE__
-    // A .zip, or a self-extracting .exe that is a zip (read, never run), inside the pack.
+    // A .zip or .rar (archive_name), or a self-extracting .exe that is a zip (read, never run), inside the pack.
     std::vector<std::string> archives;
     if (DIR *d = opendir(pack_dir.c_str())) {
         while (struct dirent *e = readdir(d)) {
             size_t len = strlen(e->d_name);
             if (e->d_name[0] == '.' || len < 5) continue;
-            if (!strcasecmp(e->d_name + len - 4, ".zip") || !strcasecmp(e->d_name + len - 4, ".exe")) archives.push_back(e->d_name);
+            if (archive_name(e->d_name) || !strcasecmp(e->d_name + len - 4, ".exe")) archives.push_back(e->d_name);
         }
         closedir(d);
     }
@@ -396,7 +396,8 @@ int gather_map_pack(const std::string &pack_dir)
         if (stat(marker.c_str(), &st) == 0) continue;
         std::string temp = pack_dir + "/.archive-" + a;
         remove_tree(temp);
-        bool ok = unzip(pack_dir + "/" + a, temp);
+        bool exe = !strcasecmp(a.c_str() + a.size() - 4, ".exe");
+        bool ok = exe ? unzip(pack_dir + "/" + a, temp) : unpack(pack_dir + "/" + a, temp);
         int n = ok ? lift_maps(temp, pack_dir, 0) : 0;
         // Maps straight at the archive's top (lift_maps moves only those below a top): moved here too.
         if (ok) {

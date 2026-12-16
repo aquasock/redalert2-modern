@@ -36,15 +36,19 @@ extern "C" const char *ra2_enh_preset(void);
 extern "C" void ra2_enh_begin(void);
 extern "C" void ra2_enh_set_preset(int);
 extern "C" void ra2_enh_accept(void);
-// The Mod settings page (lane C16): the same dialog made again with its own rows (ra2_enh_take_reopen), its
-// title, heading and middle buttons the host's.
+// The Mod settings page (lane C16): the same dialog made again with its own rows (ra2_enh_take_reopen, ra2_enh_poll),
+// its title, heading and middle buttons the host's; after an accept that restarts the game from the main menu the
+// Options dialog closes too (ra2_enh_take_close_options).
 extern "C" int ra2_enh_take_reopen(void);
+extern "C" int ra2_enh_poll(void);
+extern "C" int ra2_enh_take_close_options(void);
 extern "C" const char *ra2_enh_title(void);
 extern "C" const char *ra2_enh_heading(void);
 extern "C" const char *ra2_enh_button_label(int);
 extern "C" void ra2_enh_button(int);
 extern "C" int ra2_enh_ok(void);
 extern "C" int ra2_enh_cancel(void);
+extern "C" int ra2_enh_test_open_options(void);
 namespace OwnerDraw { bool __fastcall WS_Save_Dialog_Values(HWND dialog); }   // RA2 0x005E5FC0: the column slides out
 
 namespace {
@@ -172,13 +176,16 @@ void RB_Run_Enhancements(HWND options)
 		while (result < 0) {
 			if (OwnerDraw::Dialog_Message_Handler() == true) break;
 			Title_Screen_Restore();
-			if (ra2_enh_take_reopen()) result = 2;     // an Add finished meanwhile (iOS: the Files picker)
+			int poll = ra2_enh_poll();     // an Add finished meanwhile (iOS: the Files picker); a test's Ok
+			if (poll) result = poll;
 		}
 		OwnerDraw::End_Dialog(dialog);
 	} while (result == 2);
 	if (options) {
 		ShowWindow(options, SW_SHOW);
 		InvalidateRect(options, NULL, FALSE);
+		// The game starts again from the main menu for the mod chosen: the Options dialog's Back (0x686).
+		if (result == 1 && ra2_enh_take_close_options()) PostMessage(options, WM_COMMAND, 0x686, 0);
 	}
 	fprintf(stderr, "enhancements: page closed (%s)\n", result == 1 ? "accept" : "cancel");
 }
@@ -186,4 +193,6 @@ void RB_Run_Enhancements(HWND options)
 void RB_Enhancements_Button_Text(HWND options)
 {
 	Enh_Set_Text(options, 0x7F80, "Enhancements");
+	// Tests (RA2_NATIVE_TEST_OPEN_MODS): the Options dialog's Enhancements button pressed once, the Mod settings page next.
+	if (ra2_enh_test_open_options()) PostMessage(options, WM_COMMAND, 0x7F80, 0);
 }

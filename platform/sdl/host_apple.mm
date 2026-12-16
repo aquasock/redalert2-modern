@@ -745,7 +745,10 @@ bool pick_import_folder(void *native_window, void (*done)(void *, const char *),
 bool pick_mod_source(void *native_window, void (*done)(void *, const char *), void *user)
 {
     NSMutableArray<UTType *> *types = [NSMutableArray arrayWithObjects:UTTypeFolder, UTTypeZIP, nil];
-    if (UTType *rar = [UTType typeWithFilenameExtension:@"rar"]) [types addObject:rar];   // .rar (mod_import.cpp, libarchive)
+    // .rar (mod_import.cpp, libarchive): RARLAB's type (declared in Info.plist) and the extension's, for a file the
+    // Files app typed otherwise.
+    if (UTType *rar = [UTType typeWithIdentifier:@"com.rarlab.rar-archive"]) [types addObject:rar];
+    if (UTType *rar = [UTType typeWithFilenameExtension:@"rar"]) [types addObject:rar];
     return present_picker(native_window, types, done, user);
 }
 

@@ -210,6 +210,9 @@ void set_game_toggle(const char *label, void (*clicked)());
 void request_game_exit();
 // The main menu (the combined app's, with its game toggle) is the only dialog shown.
 bool main_menu_shown();
+// Presses a button of the main menu (its WM_COMMAND posted; the combined app's main menu, the one known by its game
+// toggle): tests (RA2_NATIVE_TEST_OPEN_MODS: Options). False without that menu.
+bool press_main_menu(long id);
 void set_skip_startup_movies(bool on);
 
 // File-system operations on the game's behalf (Scout1209 diagnostics): counted
