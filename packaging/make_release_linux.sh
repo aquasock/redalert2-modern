@@ -112,7 +112,7 @@ scan_binaries() {   # <binary>...
 need_notices() {   # <licenses folder>
   local f
   for f in LICENSE ra2-rebuild-LICENSE.md ra2-decomp-COPYING.md ra2-decomp-LICENSE tibsun-LICENSE.md THIRD_PARTY.md \
-           SOURCE.txt README.txt SDL3-LICENSE.txt; do
+           Oxanium-OFL.txt IBMPlex-OFL.txt libarchive-COPYING.txt SOURCE.txt README.txt SDL3-LICENSE.txt; do
     [[ -s "$1/$f" ]] || die "$1/$f is missing"
   done
 }
