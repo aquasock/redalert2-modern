@@ -15,7 +15,8 @@ split with the sidebar column 1.5x as wide (252 window points) and the window wi
 mapping check passes; in play the sidebar column is drawn down to the window's bottom and the command bar
 along the map's bottom (lit as in a run with the defaults); the in-game menu is shown whole (the window's
 800x600 picture: its Resume Mission button at the column's bottom lit). A run with the defaults has no
-split and keeps the sidebar surface at the screen's height. Skipped (77) without the installed game.
+split and keeps the sidebar surface at the screen's height. The write folder's RA2MD.INI pins the
+battlefield to 800x600, the mode every number above is stated for. Skipped (77) without the installed game.
 
   yr_interface_size.py --binary <yr-native> --data-dir <game folder> --work <dir>
 """
@@ -64,6 +65,13 @@ NEW_GAME = re.compile(r'^enhancements: new game: sidebar surface (\d+) rows, was
 ROWS = re.compile(r'^enhancements: sidebar (\d+) of (\d+) screen rows', re.M)
 LAYOUT = re.compile(r'^host: layout: map zoom [\d.]+, sidebar ([\d.]+),([\d.]+) ([\d.]+)x([\d.]+)$', re.M)
 CHECK = re.compile(r'^host: mapcheck at map zoom [\d.]+: (\d+) pixels, largest error [\d.]+, (\d+) come back as another', re.M)
+# The write folder's RA2MD.INI decides the battlefield's mode, and every expected number here is stated
+# for 800x600: the sidebar surface "400 of 600 rows" at 1.5x, the 252-point column, and the 884-wide play
+# window. Without it the game takes the mode from the installed RA2MD.INI, which on a played installation
+# is whatever the player last chose: at 1280x720 the same setting reports "480 of 720" and the window is
+# 1364 wide, and every equality below fails -- the failure core-log entry 79 records. 800x600 is YR's own
+# shell size (GAME-008).
+SETTINGS = '[Video]\nScreenWidth=800\nScreenHeight=600\n'
 
 
 def run(a, name, script_text, menu_dialog):
@@ -71,6 +79,8 @@ def run(a, name, script_text, menu_dialog):
     shutil.rmtree(work, ignore_errors=True)
     os.makedirs(os.path.join(work, 'w'))
     os.makedirs(os.path.join(work, 'shots'))
+    with open(os.path.join(work, 'w', 'RA2MD.INI'), 'w') as f:
+        f.write(SETTINGS)
     script = os.path.join(work, 'ui.script')
     with open(script, 'w') as f:
         f.write(script_text + PLAY.replace('@MENU', 's%d' % menu_dialog))

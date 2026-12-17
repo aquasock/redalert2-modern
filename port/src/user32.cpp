@@ -154,8 +154,12 @@ HWND main_window() { return main_hwnd; }
 // recomputes the mouse's confining rectangle (Windows_Procedure 0x007375A0,
 // WWMouseClass::Calc_Confining_Rect 0x00771C50). Without it the mouse stayed
 // clamped to the 800x600 window the game created (Scout1115, M13).
+// The SDL host's own mode change (platform/sdl/host.cpp): it drops a present still pending from the
+// old surface, whose pixels the change has just freed (Scout1250). Weak: other hosts do not need it.
+extern "C" __attribute__((weak)) void ra2_sdl_host_mode_changed(void) {}
 void display_mode_changed(int width, int height)
 {
+    ra2_sdl_host_mode_changed();
     screen_width = width;
     screen_height = height;
     Window *w = win(main_hwnd);
@@ -196,12 +200,33 @@ WORD RegisterClassA(const WNDCLASSA_PORT *wc)
     return (WORD)(classes.size());
 }
 
+// Windows class names match without regard to case, and GetClassNameA answers the canonical
+// spelling, not the caller's: creating a window as "Scrollbar" gives a window whose class reads
+// "ScrollBar". The game relies on that. OwnerDraw::Subclass_Control tells its controls apart with
+// strcmp(GetClassNameA(...), "ScrollBar") and creates the scrollbar as "Scrollbar", and the port
+// kept the caller's spelling, so the scrollbar was never subclassed: no record, Scroll_Bar_Proc
+// never installed, and it painted nothing. A registered class answers the spelling it was
+// registered with, as on Windows.
+static std::string canonical_class(const std::string &name)
+{
+    // The predefined classes' canonical names (winuser.h's class names, as GetClassNameA says).
+    static const char *const predefined[] = {"Button", "ComboBox", "Edit", "ListBox", "MDIClient",
+                                             "ScrollBar", "Static"};
+    for (const char *p : predefined) {
+        size_t n = strlen(p);
+        if (name.size() == n && !strncasecmp(name.c_str(), p, n)) return p;
+    }
+    for (auto &c : classes)     // case-insensitive: the first registration's spelling wins
+        if (c.first.size() == name.size() && !strncasecmp(c.first.c_str(), name.c_str(), name.size())) return c.first;
+    return name;
+}
+
 HWND CreateWindowExA(DWORD exstyle, const char *cls, const char *title, DWORD style, int x, int y, int w, int h,
                      HWND parent, void *menu, HINSTANCE instance, void *param)
 {
     Window *wnd = new Window;
     wnd->kind = H_WINDOW;
-    wnd->cls = cls ? cls : "";
+    wnd->cls = canonical_class(cls ? cls : "");
     wnd->title = title ? title : "";
     wnd->style = (LONG)style;
     wnd->exstyle = (LONG)exstyle;
@@ -1006,6 +1031,35 @@ LRESULT DispatchMessageA(const MSG *msg)
         // hit-tests no window then.
         if (!capture_hwnd && msg->message <= 0x0209 && at && win(at) && win(at)->is_dialog)
             SendMessageA(at, 0x0084, 0, (LPARAM)((((int)p.y) & 0xFFFF) << 16 | (((int)p.x) & 0xFFFF)));
+        // A press or release outside every shown dialog does not reach the game (Scout1250, the
+        // user: at a higher resolution the in-game menu is drawn in a box smaller than the
+        // screen, and clicks on the map around it selected units and gave them orders; at
+        // 640x480, where the menu fills the screen, there is no such area and the original never
+        // had the fault). The game's dialogs are modeless (CreateDialogIndirectParam with the game
+        // window as owner, the owner never disabled), so on Windows such a click does go to the
+        // game window, which is why the port delivered it: it queued it as a map click and acted
+        // on it once the menu closed. Dropping it is what the menu covering the whole screen did.
+        // The map's own input cannot run meanwhile -- Ingame_Menu_Dialog blocks the main loop and
+        // Map.Input is gated on SpecialDialog -- so this only ever suppressed clicks that would
+        // have been replayed after the menu closed.
+        if (at == main_hwnd && !dialog_windows.empty() &&
+            (msg->message == 0x0201 || msg->message == 0x0202 || msg->message == 0x0203 ||
+             msg->message == 0x0204 || msg->message == 0x0205)) {
+            bool dialog_up = false;
+            for (HWND d : dialog_windows) if (Window *dw = win(d)) if (dw->visible) dialog_up = true;
+            if (dialog_up) {
+                if (getenv("RA2_NATIVE_MSG_LOG")) {
+                    static unsigned last_ms = 0;
+                    unsigned now = now_ms();
+                    if (now - last_ms >= 200 || now < last_ms) {
+                        last_ms = now;
+                        fprintf(stderr, "click msg %04x at %d,%d: outside the menu, dropped\n", msg->message, (int)p.x, (int)p.y);
+                        fflush(stderr);
+                    }
+                }
+                return 0;
+            }
+        }
         // The wheel over a list moves its top row, a line a notch, through the list's own get/set top index
         // messages: LB_GETTOPINDEX / LB_SETTOPINDEX for a list box, CB_GETTOPINDEX / CB_SETTOPINDEX for an
         // open combo box's list (the game's ComboDropWin, which has the capture while it is open). The game
@@ -1599,10 +1653,52 @@ LRESULT listbox_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
         int d = (int16_t)((wparam >> 16) & 0xFFFF);
         int lines = (d < 0 ? -d : d) / 120;                                    // a line per notch (WHEEL_DELTA)
         if (lines < 1) lines = 1;
-        w->top += d > 0 ? -lines : lines;
-        if (w->top > count - 1) w->top = count - 1;
-        if (w->top < 0) w->top = 0;
-        invalidate(hwnd);
+        // Scroll through LB_GETTOPINDEX/LB_SETTOPINDEX, not the port's own field (Scout1249, the
+        // user's 13-track sound list could not be scrolled: 8 of its rows fit). The game
+        // subclasses its lists (OwnerDraw::List_Proc) and paints each row from its own Position,
+        // which it takes from LB_SETTOPINDEX and clamps to the rows that fit; writing `top` moved
+        // a value nothing painted from.
+        int visible = w->item_height > 0 ? (int)((w->rect.bottom - w->rect.top) / w->item_height) : 1;
+        if (visible < 1) visible = 1;
+        int top = (int)SendMessageA(hwnd, 0x018E, 0, 0);                       // LB_GETTOPINDEX
+        if (top < 0) top = 0;
+        top += d > 0 ? -lines : lines;
+        if (top > count - visible) top = count - visible;
+        if (top < 0) top = 0;
+        SendMessageA(hwnd, 0x0197, (WPARAM)top, 0);                            // LB_SETTOPINDEX
+        return 0;
+    }
+    case 0x0100: {                                                             // WM_KEYDOWN: a list's own keys
+        // A Windows list box moves its selection with the arrows, Home/End and Page Up/Down, and
+        // keeps the selection in view. OwnerDraw::List_Proc has no key handling at all (the game
+        // relies on the control's own, which this is), so without this the sound options' track
+        // list could only be changed with the mouse (user report, Scout1249).
+        switch (wparam) {
+        case 0x26: case 0x28: case 0x21: case 0x22: case 0x24: case 0x23: break;   // VK_UP/DOWN/PRIOR/NEXT/HOME/END
+        default: return 0;
+        }
+        if (count <= 0) return 0;
+        int visible = w->item_height > 0 ? (int)((w->rect.bottom - w->rect.top) / w->item_height) : 1;
+        if (visible < 1) visible = 1;
+        int at = (int)SendMessageA(hwnd, 0x0188, 0, 0);                        // LB_GETCURSEL
+        if (at < 0) at = 0;
+        if (wparam == 0x26) at -= 1;                                           // VK_UP
+        else if (wparam == 0x28) at += 1;                                      // VK_DOWN
+        else if (wparam == 0x21) at -= visible;                                // VK_PRIOR
+        else if (wparam == 0x22) at += visible;                                // VK_NEXT
+        else if (wparam == 0x24) at = 0;                                       // VK_HOME
+        else at = count - 1;                                                   // VK_END
+        if (at < 0) at = 0;
+        if (at > count - 1) at = count - 1;
+        int cur = (int)SendMessageA(hwnd, 0x018E, 0, 0);                       // LB_GETTOPINDEX
+        int top = cur;
+        if (at < cur) top = at;
+        else if (at >= cur + visible) top = at - visible + 1;
+        if (top < 0) top = 0;
+        if (top > count - visible) top = count - visible;
+        if (top != cur) SendMessageA(hwnd, 0x0197, (WPARAM)top, 0);            // LB_SETTOPINDEX
+        // LB_SETCURSEL repaints and tells the list's owner, in the game's subclass as well as here.
+        SendMessageA(hwnd, 0x0186, (WPARAM)at, 0);                             // LB_SETCURSEL
         return 0;
     }
     }

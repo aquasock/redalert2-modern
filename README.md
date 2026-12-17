@@ -33,6 +33,7 @@ bytes, and copies whose data is unchanged, such as the signed 4,489,184-byte no-
 | `tests/` | the feature tests the played checks run (scripted input through the real menus) |
 | `packaging/` | the Mac app bundle, the iOS bundle audit and device signing, the placeholder icon |
 | `docs/ra2-port-notes.md` | the lane-by-lane record of the move onto the rebuild (from the decompilation repository; its paths name that layout; see History) |
+| `docs/perf-skirmish.md` | scripted skirmish profile of the Linux build (`main` at `ebe4826`, plus the software-renderer and fullscreen 1080p Enhanced runs): capped 62.5 fps, ~3,300-4,600 fps uncapped at GameSpeed 0, SW RA2 ~55 fps with HD 3x in fullscreen |
 
 Where everything came from, and the licences: `THIRD_PARTY.md`.
 
@@ -163,6 +164,29 @@ does) add `yr-native-*` (YR alone, all automated runs rather than played: skirmi
 (label `one-ios`: the iOS app in the "RA2 Duo Validation" Simulator; any Simulator name works). They read the same installation, which needs
 Yuri's Revenge installed. `python3 tools/check_tree.py --game-exe <your game.exe>` also proves that no
 piece of the executable's code or resources is in the tree.
+
+## Performance
+
+A scripted 1280x720 windowed skirmish with sound on, using the port's own diagnostics
+(`RA2_NATIVE_FPS_LOG`, `PRESENT_TRACE`, `PRESENT_COUNT`, `LOOP_LOG`, `AUDIO_LOG`, `PERF_LOG`), was
+measured on the Linux build (`main` at `ebe4826`); the numbers and limits are in
+[docs/perf-skirmish.md](docs/perf-skirmish.md).
+
+- **Capped (default):** both games hold 62.5 fps (16.0 ms/frame, the single-player 16 ms frame floor).
+  No missed second once play started; YR presents ~58/s and RA2 ~31/s on the same run.
+- **Uncapped (`RA2_NATIVE_UNCAPPED=1`, `[Skirmish] GameSpeed=0`):** YR ~3,300-3,800 fps
+  (~0.27 ms/frame) and RA2 3,500-4,600 fps (~0.25 ms/frame), presents still display-bound at ~55/s and
+  ~53/s, no faults. At a slower game speed the original pacing still applies and uncapping changes
+  nothing.
+- These are 1 s / 5 s averages of an opening skirmish without HD vehicles; no per-frame frametime
+  histogram or symbol-level profile was taken.
+- **Software renderer** (`build/linux-soft`, `-DRA2_NATIVE_SOFTWARE_RENDER=ON`): at 1280x720 it matched
+  hardware (OpenGL) mode — capped 62.5 fps and uncapped ~3,250-4,665 fps in both games.
+- **Fullscreen 1920x1080, Enhanced preset with every enhancement on** (vsync on, smooth scaling, menu fill
+  backdrop, interface 2x, map zoom 2x, HD vehicles 3x, sound on): hardware held 62.5 fps in both games. The
+  software renderer held 62.5 fps in YR but **RA2 settled at ~54.5-56 fps (~11% below the cap)** with HD 3x
+  kept active (the HD pass dropped itself from 3x to 2x on its 8 ms budget in the other three runs); that is
+  the first workload measured that the software path does not keep up with.
 
 ## History
 

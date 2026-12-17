@@ -10,7 +10,8 @@ Yuri's Revenge skirmish on the Mac, through the real menus with scripted input:
   Continue -> the skirmish setup -> Back -> Single Player -> Back -> the main menu.
 
 The start position is random; the route only uses screen-relative positions (the start view is
-centred on the player's units, H centres the construction yard). Checks: the run reaches the time
+centred on the player's units, H centres the construction yard). The write folder's RA2MD.INI pins the
+battlefield to 800x600, the mode the in-play clicks are written against. Checks: the run reaches the time
 limit without a link-closure trap or a fault; the score screen ("GUI:MultiplayerScore") is shown;
 the skirmish setup, Single Player and the main menu are shown again after it.
 Skipped (77) without the installed game (RA2 with Yuri's Revenge: gamemd.exe in --data-dir).
@@ -54,6 +55,12 @@ s4+3000 click 720 556
 s5+2000 click 720 556
 s6+2000 click 720 556
 """
+# The write folder's RA2MD.INI decides the battlefield's mode, and this route's in-play clicks (the
+# sidebar's Sell button, 736,180) are 800x600 game pixels. Without it the game takes the mode from the
+# installed RA2MD.INI, which on a played installation is whatever the player last chose: at 1280x720 the
+# Sell click misses and no short game is lost, so no score screen is shown -- the failure core-log entry 79
+# records. 800x600 is YR's own shell size (GAME-008) and the mode these coordinates were written against.
+SETTINGS = '[Video]\nScreenWidth=800\nScreenHeight=600\n'
 
 
 def main():
@@ -70,6 +77,8 @@ def main():
     shutil.rmtree(a.work, ignore_errors=True)
     os.makedirs(os.path.join(a.work, 'w'))
     os.makedirs(os.path.join(a.work, 'shots'))
+    with open(os.path.join(a.work, 'w', 'RA2MD.INI'), 'w') as f:
+        f.write(SETTINGS)
     script = os.path.join(a.work, 'score.script')
     with open(script, 'w') as f:
         f.write(SCRIPT)

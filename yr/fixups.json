@@ -2046,6 +2046,30 @@
    "old": "\t\tdelete SystemParticles[0];\n\t\tObjectsToDelete.Delete(SystemParticles[0]);\n\t\tSystemParticles.Delete(SystemParticles[0]);",
    "new": "\t\tParticleClass * particle = SystemParticles[0];   // NATIVE: one particle per pass (gamemd.exe re-read [0] after the delete)\n\t\tSystemParticles.Delete(particle);\n\t\tObjectsToDelete.Delete(particle);\n\t\tdelete particle;",
    "why": "Bug fix (original bug, gamemd.exe 0x0062E070 has it): ~ParticleSystemClass deleted SystemParticles[0], whose ~ParticleClass already takes it off this system's list (Detach_This_From_All -> ParticleSystemClass::Detach), then dropped the new SystemParticles[0] from ObjectsToDelete and the list without deleting it. Every second particle of a system destroyed while it still had particles (Clear_Scenario's Delete_All_Objects when a game is loaded or a scenario is cleared) was leaked, still in Particles with System pointing at the freed system; anything that later reaches particle->System (a mod's particle code, or the leaked particle's own deletion) reads freed memory. Now each particle is taken off the lists and deleted once, with its system still alive."
+  },
+  {
+   "file": "src/dsurface.cpp",
+   "old": "\t\tLockPtr = Description->lpSurface;\n\t}\n\tBASECLASS::Lock();\n",
+   "new": "\t\tLockPtr = Description->lpSurface;\n\t}\n\t/* NATIVE (lane P109): a surface with no buffer is a failed lock, never a base of null. The port's\n\t   Lock answers DDERR_SURFACELOST when the buffer is empty (port/src/ddraw_dsound.cpp), which returns\n\t   above; this catches the rest -- a stale LockPtr while LockCount is not zero, which skips the port's\n\t   Lock altogether. Null plus a pixel offset is a small non-null address and the callers accept it as\n\t   memory: the owner's mouse crash read 0xa3636, which is 174 * 3840 + 539 * 2, the cursor's own y and\n\t   x on a 1920-wide 16bpp surface added to a null base. Prep_For_Blit treats a null buffer as a failed\n\t   blit, so returning null here gives up before any pixel is read. */\n\tif (LockPtr == NULL) return(NULL);\n\tBASECLASS::Lock();\n",
+   "why": "Lane P109: DSurface::Lock turns a null surface base into a small non-null pointer by adding the pixel offset, and every caller then treats it as memory. The port's Lock already refuses to report DD_OK for an empty buffer, but that only runs when LockCount is zero; this makes the invariant hold on every lock. It changes no behaviour for a valid surface and turns the owner's crash (0xa3636 = null + the cursor's offset) into a failed blit."
+  },
+  {
+   "file": "src/dsurface.cpp",
+   "old": "inline bool Restore_Surface(DSurface const * surface)\n{\n\tif (!WindowedMode && !GameInFocus) {\n\t\treturn(false);\n\t}\n",
+   "new": "inline bool Restore_Surface(DSurface const * surface)\n{\n\t/* NATIVE (lane P110): the focus gate is dropped. The original stopped every blit while a\n\t   fullscreen game was not in focus, which was safe there because losing focus also stopped\n\t   the simulation (GameActive). This port keeps the simulation running (the host's pause is\n\t   off by default), so the gate left the game playing on with nothing reaching the screen:\n\t   Lock answered NULL, Prep_For_Blit gave up, and the window kept its last frame -- sound and\n\t   input alive, menus invisible. The host draws the window whether or not it has the focus,\n\t   so the surface is not lost and there is nothing to gate. */\n",
+   "why": "Lane P110: with the simulation running while the window is not focused, gating every Lock on GameInFocus in fullscreen stopped all drawing while the game carried on -- the owner's report, 'the game visuals just stop updating to the user', with audio and the ESC menu still working. The host presents the window regardless of focus, so the surface is never lost and the gate has nothing to protect."
+  },
+  {
+   "file": "src/ldprgmgr.cpp",
+   "old": "\t\t\tif (entry->Text48.length() != 0 && entry->Text44.length() != 0) {",
+   "new": "\t\t\tif (entry != NULL && entry->Text48.length() != 0 && entry->Text44.length() != 0) {",
+   "why": "the owner's crash of 2026-12-12: any skirmish whose game mode is not plain Battle dereferences a null pointer here and dies with SIGSEGV at 0x70. LoadProgressMgr::Draw's non-campaign branch asks the co-op campaign table for the scenario (CoopCampSource_0049E4F0::FUN_0049E400, src/coopcamp.cpp) and treats the answer as an entry even when the lookup found nothing: the function leaves its out pointer alone and returns false, so `entry` is still NULL and `entry->Text48` is 0x70. The branch is entered whenever Session.MPGameMode->vt_entry_08() is true, which is MultiplayerGameMode's own default (src/multiplayer.cpp) and true for every mode but MultiplayerBattle, so a skirmish started in any other mode reads past a null entry; the campaign path returns earlier and the Battle mode skips the block, which is why plain skirmishes and campaign missions play. Skipping the block when nothing was found is what the code already does for a map that is not a co-op map (`if (found == false)` below it), so the check only removes the fault."
+  },
+  {
+   "file": "src/ownrdraw.cpp",
+   "old": "\t\tif (message == OD_GETTIPTEXT || message == WM_TIMER || message == OD_GETCELLTIP) {\n\t\t\tforward = FALSE;\n\t\t}",
+   "new": "\t\tif (message == OD_GETTIPTEXT || message == OD_GETCELLTIP) {\n\t\t\tforward = FALSE;\n\t\t}",
+   "why": "The skirmish setup's bottom status line (control 0x695) stopped typing while a country combo's drop list was open: DefaultHandler (0x00610CA0) drops WM_TIMER for every window not under the open drop list (hwndarray), so the 0x695 static's 15 ms reveal timer was swallowed and the text advanced only on mouse moves over the list. WM_TIMER is no longer forced to forward = FALSE, so the typewriter's own timer reaches StaticHandler and the line finishes on its own. Found by the owner in the native build; same code and fix in the RA2 tree."
   }
 ]
 }

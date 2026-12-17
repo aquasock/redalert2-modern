@@ -24,7 +24,8 @@ as in a run with the defaults, which is the check that the game draws the sideba
 area's edge, not the zoomed view's); the in-game menu is laid out at the window's size ("zoom: in-play
 dialogs at 800x600", Yr_Dialog_Screen) and its dump matches the defaults' (the same picture, about);
 Resume Mission ends it and the play layout is back. A run with the defaults has no zoom or render scale
-lines. Skipped (77) without the installed game (gamemd.exe in --data-dir).
+lines. The write folder's RA2MD.INI pins the battlefield to 800x600, the mode every number above is
+stated for. Skipped (77) without the installed game (gamemd.exe in --data-dir).
 
   yr_map_zoom.py --binary <yr-native> --data-dir <game folder> --work <dir>
 """
@@ -80,6 +81,12 @@ LAYOUT = re.compile(r'^host: layout: map zoom ([\d.]+)(?: \(render scale \d+\))?
 SCALE = re.compile(r"^zoom: render scale (\d+): the game's screen (\d+)x(\d+) for (\d+)x(\d+)", re.M)
 DIALOGS = re.compile(r'^zoom: in-play dialogs at (\d+)x(\d+) \(the screen (\d+)x(\d+)\)', re.M)
 SIDEBAR = (640, 170, 795, 590)    # x0, y0, x1, y1 of the 800x600 screen: the sidebar's cameo column
+# The write folder's RA2MD.INI decides the battlefield's mode, and every expected number here is stated
+# for 800x600: the render scale's "1432x1168 for 800x600", the 1264x1136 tactical area, and the sidebar
+# column's place in the window. Without it the game takes the mode from the installed RA2MD.INI, which on
+# a played installation is whatever the player last chose, and none of those numbers can be met -- the
+# failure core-log entry 79 records. 800x600 is YR's own shell size (GAME-008).
+SETTINGS = '[Video]\nScreenWidth=800\nScreenHeight=600\n'
 
 
 def run(a, name, enhancements, play):
@@ -87,6 +94,8 @@ def run(a, name, enhancements, play):
     shutil.rmtree(work, ignore_errors=True)
     os.makedirs(os.path.join(work, 'w'))
     os.makedirs(os.path.join(work, 'shots'))
+    with open(os.path.join(work, 'w', 'RA2MD.INI'), 'w') as f:
+        f.write(SETTINGS)
     script = os.path.join(work, 'zoom.script')
     with open(script, 'w') as f:
         f.write(MENUS + play)
