@@ -2136,6 +2136,42 @@
    "old": "#include \"always.h\"\n#include \"multiplayer.h\"\n",
    "new": "#include \"always.h\"\n#include \"multiplayer.h\"\n#include \"scenario.h\"   /* NATIVE (P64): Init_For_House reads Scen->PlayerSideIndex by name (the file's own include is near its end) */\n",
    "why": "For the RadarClass::Init_For_House row (P64): ScenarioClass's layout before its use."
+  },
+  {
+   "file": "src/movies.cpp",
+   "old": "return(FUN_005D8C90(index) ? true : false);",
+   "new": "return(MultiplayerTeam::IsTeamIncluded(index));   /* NATIVE (P64): the base member, not the free-function alias */",
+   "why": "P64 (2026-12-18 ABI audit): MultiplayerBattleTeam::IsTeamIncluded called FUN_005D8C90(int), a free function aliased to the member MultiplayerTeam::IsTeamIncluded(int) (gamemd.exe jumps to the base with this in ECX). Natively the alias passes the index as this; it only worked because x1 happened to still hold the index. Call the base member."
+  },
+  {
+   "file": "src/movies.cpp",
+   "old": "return(FUN_005D8CB0(player) ? true : false);",
+   "new": "return(MultiplayerTeam::SetPlayerTeam(player));   /* NATIVE (P64): the base member, not the free-function alias */",
+   "why": "P64 (2026-12-18 ABI audit): MultiplayerBattleTeam::SetPlayerTeam called FUN_005D8CB0(int), aliased to the member MultiplayerTeam::SetPlayerTeam(int): natively this would be the player index (a crash on the first member read). Call the base member."
+  },
+  {
+   "file": "src/mpobserver.cpp",
+   "old": "return(FUN_005D8C90(index));",
+   "new": "return(MultiplayerTeam::IsTeamIncluded(index));   /* NATIVE (P64): the base member, not the free-function alias */",
+   "why": "P64 (2026-12-18 ABI audit): as movies.cpp's MultiplayerBattleTeam::IsTeamIncluded row."
+  },
+  {
+   "file": "src/scroll.cpp",
+   "old": "extern void __stdcall FUN_0063AB00(int x, int y);",
+   "new": "extern void __stdcall FUN_0063AB00(Point2D xy);   /* NATIVE (P64): planmgr.cpp's signature */",
+   "why": "P64 (2026-12-18 ABI audit): scroll.cpp declared FUN_0063AB00(int, int); its definition (planmgr.cpp) and the alias take a Point2D. On arm64 the Point2D arrives packed in one register, so Y was always 0 and a right-button-up in planning mode never cleared the selected node."
+  },
+  {
+   "file": "src/scroll.cpp",
+   "old": "FUN_0063AB00(pos.X, pos.Y);",
+   "new": "FUN_0063AB00(pos);",
+   "why": "P64 (2026-12-18 ABI audit): the scroll.cpp FUN_0063AB00 row: pass the Point2D."
+  },
+  {
+   "file": "hdr/lcw.h",
+   "old": "extern \"C\" {\nint __cdecl LCW_Comp(void const * source, void * dest, int length);\n}",
+   "new": "int __cdecl LCW_Comp(void const * source, void * dest, int length);   /* NATIVE (P64): C++ linkage, as yr/glue/yr_asm.cpp defines it */",
+   "why": "P64 (2026-12-18 ABI audit): lcw.h declared LCW_Comp extern \"C\" outside MSVC, but the native build defines it in C++ (yr/glue/yr_asm.cpp), so LCWPipe::Put (and LCWStraw, cell.cpp) linked to a link-closure trap (_LCW_Comp) that aborts. Reached by OverlayClass::Write_INI and MapClass::Write_Binary (Write_Scenario_INI, Debug_Map)."
   }
 ]
 }
