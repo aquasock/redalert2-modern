@@ -2856,3 +2856,33 @@ Investigate the failing campaign-won replays (`ra2-native-campaign-won-*` all 19
 - User Test: N/A
 
 ---
+
+## 95 COMMIT Unreleased 2026-12-18T11:56:00-07:00
+
+#### Coming From:
+
+Unreleased b9e7a07
+
+#### Purpose:
+
+Finish the rows left unrun when last night's 62-row batch on the converged Linux build was stopped, and record each result.
+
+#### Outcome:
+
+Ran the remaining rows in `build/conv` against `/home/vash/Games/.yrcombined`: `yr-native-campaign-won-all05`, `sov01`, `sov02`, `sov03`, `sov06`, `sov07` and `yr-native-lan-pair-wine` with the nine `yr-native-campaign-won-wine-*` rows. The wine rows ran and all skipped (exit 77) because `RA2_NATIVE_YR_WINDOWS_EXE` is empty in `build/conv`, so there is no Windows build to put under Wine; `yr-native-lan-pair-wine` 0.06 s and the nine campaign-won-wine rows 0.03-0.04 s each, in `/tmp/ctest-yr-won-rest.log` and the ctest output. All six YR campaign-won rows failed, the same failure shape as the three YR rows tried last night and the 24 RA2 rows: `all05` 2400.44 s, replay ran to its last tick 132330 with no game over (exit 2); `sov01` 2400.45 s, replay reached 66933 with no game over; `sov02` 2400.41 s, reached 9858 with no game over; `sov03` 2400.47 s, reached 50790 with no game over; `sov06` 2400.45 s, reached 120111 with no game over; `sov07` 90.40 s, lost at tick 29249 (step-replay: game over (lose)) with all ten of its save points not written. Work folders are `build/conv/tests/yr-campaign-won-*`; the run log is `/tmp/ctest-yr-won-rest.log`. Also confirmed from last night's directories that `mission-soak-yr-allied` and `mission-soak-yr-soviet` completed (7 missions each, code 0, no faults or desyncs in `soak.json`) and `yr-native-lan-lobby` and `yr-native-lan-pair` completed (the pair's frames reached 2999 with equal CRCs in `yr-lan-pair/Alpha/run.log`). The core-syntax audit was performed: `.ai/core.md` is unchanged and shows no diff, this entry carries the six canonical sections in order ending with `---`, its number follows entry 94 and the log holds 95 entries against the 100-entry limit, it lists no `.ai/` path under Files Modified, and no settled history was rewritten.
+
+#### Next Steps:
+
+All 23 rows of the interrupted batch now have a result. The open item remains the failing campaign-won replays: all six YR rows here and the three YR rows tried last night (all01, all03, all04) fail (RA2's 24 fail identically on upstream `f94dd5b`), so the question is whether Linux step-replay differs from the recordings' Mac build (fixed ticks, the `@^` object-id points, or a Linux build difference) rather than anything the convergence introduced. No Windows build exists in `build/conv`, so the wine rows need `./build.sh yr-windows` (or a copied build) and `RA2_NATIVE_YR_WINDOWS_EXE` before they can run.
+
+#### Files Modified:
+
+None.
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---
