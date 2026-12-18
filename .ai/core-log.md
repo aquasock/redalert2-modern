@@ -2886,3 +2886,33 @@ None.
 - User Test: N/A
 
 ---
+
+## 96 COMMIT Unreleased 2026-12-18T15:52:00-07:00
+
+#### Coming From:
+
+Unreleased 6987fba
+
+#### Purpose:
+
+Investigate why the wine rows reported failure and establish whether the campaign-won replay failure is wine-specific.
+
+#### Outcome:
+
+The ten wine rows had not failed: they skipped (exit 77) because `RA2_NATIVE_YR_WINDOWS_EXE` was empty in `build/conv` and no Windows build existed on disk, so ctest printed `skipped: no Windows build given (--binary-b)` and `skipped: no Windows build (--binary)`. Downloaded SDL 3.4.2 (`https://libsdl.org/release/SDL3-3.4.2.tar.gz`, SHA-256 `ef39a2e3f9a8a78296c40da701967dd1b0d0d6e267e483863ce70f8a03b4050c`), extracted it into `toolchains/SDL3-3.4.2`, configured `build/windows` with `cmake -S . -B build/windows -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/llvm-mingw-x86_64.cmake -DRA2_LLVM_MINGW=toolchains/llvm-mingw-20261020-ucrt-ubuntu-22.04-x86_64 -DRA2_SDL_SOURCE=toolchains/SDL3-3.4.2 -DRA2_NATIVE_YR=ON`, and built the `YRNative` and `yr-native` targets (PE32+ x86-64 console, 17,750,016 bytes, build exit 0; ld.lld duplicate-symbol warnings only). Reconfigured `build/conv` with `-DRA2_NATIVE_YR_WINDOWS_EXE=/run/media/vash/GIT/redalert2-modern/build/windows/yr-native.exe` (build-folder cache only, no tracked file changed). Ran all ten wine rows four at a time (`wine-batch.sh`, `xargs -P4`), after deleting the earlier aborted work folders and prefixes. `yr-native-lan-pair-wine` passed in 198.64 s. All nine `yr-native-campaign-won-wine-*` rows failed, with the same outcomes and ticks as the native Linux rows: all01 lost at tick 544602 (289.66 s), all03 no end at tick 28362 (2406.43 s, 2400 s run limit), all04 lost at tick 38697 (76.37 s), all05 no end at tick 132330 (2404.34 s), sov01 no end at tick 66933 (2404.27 s), sov02 no end at tick 9858 (2406.47 s), sov03 no end at tick 50790 (2404.74 s), sov06 no end at tick 120111 (2404.67 s), sov07 lost at tick 29249 (109.08 s). Since the Windows build under Wine reproduces the Linux native failures tick for tick, the campaign-won replay failure is not Linux-specific and not wine-specific: it is the same pre-existing replay divergence seen on the Linux rows. Results in `/tmp/ctest-wine-yr-*.log`; work folders under `build/conv/tests/yr-campaign-won-wine-*`. The core-syntax audit was performed: `.ai/core.md` is unchanged and shows no diff, this entry carries the six canonical sections in order ending with `---`, its number follows entry 95 and the log holds 96 entries against the 100-entry limit, it lists no `.ai/` path under Files Modified, and no settled history was rewritten.
+
+#### Next Steps:
+
+Debug the campaign-won replay divergence itself, now known to be platform-independent (RA2's replays fail on a Mac-recorded recording, YR's fail identically on Linux and on the Windows build under Wine): compare the recording's expected state with the replayed run to find the first diverging tick. The Windows build (`build/windows/yr-native.exe`) and `RA2_NATIVE_YR_WINDOWS_EXE` in `build/conv` remain for wine rows; no tracked files changed in this cycle.
+
+#### Files Modified:
+
+None.
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---
