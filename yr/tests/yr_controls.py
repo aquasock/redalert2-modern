@@ -62,10 +62,19 @@ s3+5500 click 720 556
 """
 
 
+# The write folder's RA2MD.INI pins the battlefield to 800x600, the mode the in-play clicks
+# (313,158; the sidebar's first build icon 680,260; the move target 470,460) are written against.
+# Without it the game takes the mode from the installation's RA2MD.INI, which on a played
+# installation is whatever the player last chose; 800x600 is YR's own shell size (GAME-008).
+SETTINGS = '[Video]\nScreenWidth=800\nScreenHeight=600\n'
+
+
 def run(a, name, enhancements, script_text=SCRIPT):
     work = os.path.join(a.work, name)
     shutil.rmtree(work, ignore_errors=True)
     os.makedirs(os.path.join(work, 'w'))
+    with open(os.path.join(work, 'w', 'RA2MD.INI'), 'w') as f:
+        f.write(SETTINGS)
     script = os.path.join(work, 'controls.script')
     with open(script, 'w') as f:
         f.write(script_text)

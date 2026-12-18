@@ -2279,7 +2279,11 @@ void present_now(const void *pixels, int width, int height, int pitch)
     // while the pointer moved, and the same run with the mouse still gave 60.7 frames. The
     // surface holds the newest picture, so a present that arrives early loses nothing by
     // waiting: the next one shows the cursor where it is by then.
-    {
+    // Only a new picture from the game (pixels) is throttled: a re-present of the picture
+    // already in the texture (pixels == nullptr: redraw after a layout change, the step
+    // server's screenshot) draws nothing new and must not be held back, or a screenshot
+    // taken right after a frame would wait for the next present that never comes.
+    if (pixels) {
         static Uint64 last_drawn_ns = 0, period_ns = 0;
         if (!period_ns) {
             double hz = 60.0;

@@ -2823,3 +2823,36 @@ Force-push the converged `main` to `fork` and keep the old `main` sha `3338c0f` 
 - User Test: N/A
 
 ---
+
+## 94 COMMIT Unreleased 2026-12-17T23:47:00-07:00
+
+#### Coming From:
+
+Unreleased e51f6c5
+
+#### Purpose:
+
+Run the ctest suite against the converged Linux build, fix the test-side and host-side problems it found, and record the full results and what remains unfinished.
+
+#### Outcome:
+
+Built the converged tree clean in `build/conv` (`./build.sh linux-one -DRB_DATA_DIR=/home/vash/Games/.yrcombined -DRA2_NATIVE_YR_DATA_DIR=/home/vash/Games/.yrcombined`; clang 21, lld, system SDL3) and ran the suite by label on `/home/vash/Games/.yrcombined` (167 tests). **Passed as-is:** `static` 5 of 5; `ra2-quick` 17 pass and 2 skipped (`ra2-native-resave`, `ra2-native-original`, no original saves in the install); YR and one-game rows (51, everything but campaign-won/soak/LAN/wine) 50 pass and one fail (`yr-native-controls`); `ra2-main` 27 pass, 3 skipped (touch-cross rows) and two fails (`ra2-main-shell-options`, `ra2-main-menu-movie`); `ra2-native-soak` (420 s), `ra2-native-walls` (78 s), `ra2-native-planning-click` (24 s), `ra2-native-frame-clock` (50 s), `ra2-native-chain-allied` (395 s), `ra2-native-chain-soviet` (391 s), `mission-soak-yr-allied` (201 s), `mission-soak-yr-soviet` (200 s), `yr-native-lan-lobby` (52 s) and `yr-native-lan-pair` (190 s); `yr-native-lan-pair-wine` skipped. **Fixed in tests:** `yr-native-controls` failed on this installation because the game took the install's 1280x720 `RA2MD.INI` and the 800x600 click coordinates missed; `yr/tests/yr_controls.py` now writes `[Video] ScreenWidth=800 ScreenHeight=600` into the write folder's `RA2MD.INI` as `yr_interface_size.py`, `yr_map_zoom.py` and `yr_skirmish_score.py` already do (rerun: pass, 241.08 s). `ra2-main-shell-options` failed because `tests/shell_paths.py`'s `ini_options` opened only `w/RA2.INI` while the Linux install names the file `ra2.ini`; it now accepts either spelling (also failed identically on a clean upstream `f94dd5b` RA2-only build; rerun: pass). `ra2-main-menu-movie` failed on the converged build only (passes 3 of 3 on upstream `f94dd5b`): the carried-over one-present-per-display-refresh throttle leaves one loading-screen frame (the RA2 splash with "Loading..." top-left, which has red in the button column) in the dumps just before the startup movie, and the test took the first red frame as the main menu; `tests/menu_movie.py` now starts at the first pair of consecutive red frames (passes, and still passes on the upstream dumps; disabling the throttle also made it pass, which confirmed the diagnosis). **Fixed in the host:** `ra2-native-window-resize` failed under the throttle with no screenshots taken (`ra2port_screenshot` calls `present_now(nullptr, ...)` and we returned early before drawing/dumping); `platform/sdl/host.cpp`'s throttle now applies only to a new picture (`pixels != nullptr`) so a re-present (redraw, screenshot) is never held (rerun: pass, 71.04 s). **Failed and not the convergence's doing:** all 24 `ra2-native-campaign-won-*` replays failed (lost at the recorded tick or no end in 900 s); `campaign-won-all01` and `campaign-won-sov07` re-run on the clean upstream `f94dd5b` build fail identically (`game over at tick 12393 (lose)` and `16065 (lose)`). The YR `yr-native-campaign-won-*` rows tried so far also fail: `all01` lost at tick 544602, `all03` ran the replay to its 28362 "game over: won" line without the game ending (2400 s timeout), `all04` lost at tick 38697, and `all05` was still running (replay to tick 132325 of 132330, its "game over: won" line reached, no end) when the batch was stopped at the user's request after 3 of 18 rows; the wine rows were not reached. Counts of the interrupted 62-row batch: 39 done (6 pass, 8 skip, 24 campaign-won failed, window-resize failed then fixed), 23 not run. Worth keeping from the run: `build/conv` holds the build and each test's work folder, `/tmp/upstream-build` the clean upstream RA2 baseline, and the four files changed (`platform/sdl/host.cpp`, `tests/menu_movie.py`, `tests/shell_paths.py`, `yr/tests/yr_controls.py`) are in this commit. The core-syntax audit was performed: `.ai/core.md` is unchanged and shows no diff, this entry carries the six canonical sections in order ending with `---`, its number follows entry 93 and the log holds 94 entries against the 100-entry limit, it lists no `.ai/` path under Files Modified, and no settled history was rewritten.
+
+#### Next Steps:
+
+Investigate the failing campaign-won replays (`ra2-native-campaign-won-*` all 19, and the YR `yr-native-campaign-won-*` rows) on Linux: they fail on upstream `f94dd5b` as well, so the question is whether Linux replays step-replay differently (fixed ticks, the `@^` object-id points, or a Linux build difference) or the recordings assume the Mac build; the YR rows `all05`, `sov01`, `sov02`, `sov03`, `sov06`, `sov07` and the wine rows are still unrun. `build/conv` and `/tmp/upstream-build` remain for the next session. PR #32 and the open items from entries 84-93 are unchanged.
+
+#### Files Modified:
+
+- platform/sdl/host.cpp
+- tests/menu_movie.py
+- tests/shell_paths.py
+- yr/tests/yr_controls.py
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---

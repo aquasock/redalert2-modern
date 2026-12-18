@@ -237,10 +237,17 @@ def main():
         bad.append('the settings line does not show interface 1.25x and map zoom 1.25x')
     # The movie played from the menu: the frames after the main menu was first shown (the
     # start-up logo movie before it is not checked).
+    # The main menu is the first dump with the buttons' red that stays red: the start-up's
+    # loading screen (the RA2 splash with "Loading..." top-left) also has red in that column,
+    # and the host's once-a-refresh present can leave one such frame in the dumps just before
+    # the startup movie.
     start = 0
-    for i, path in enumerate(dumps):
+    reds = []
+    for path in dumps:
         w, h, rows = load(path)
-        if red_pixels(rows, w, h) > 0:
+        reds.append(red_pixels(rows, w, h))
+    for i in range(len(dumps) - 1):
+        if reds[i] > 0 and reds[i + 1] > 0:
             start = i
             break
     movie_bad, seen = check_movie(dumps[start:])

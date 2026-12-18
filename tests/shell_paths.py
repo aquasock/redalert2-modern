@@ -84,7 +84,15 @@ def launch(a, work, name, script, args, env_extra, seconds):
 
 def ini_options(folder):
     values, section = {}, ''
-    path = os.path.join(folder, 'w', 'RA2.INI')
+    # The game keeps the spelling its installation has: RA2.INI on the Mac and Windows, and
+    # ra2.ini on a Linux install whose game folder names it in lower case.
+    w = os.path.join(folder, 'w')
+    path = os.path.join(w, 'RA2.INI')
+    if not os.path.isfile(path) and os.path.isdir(w):
+        for name in os.listdir(w):
+            if name.lower() == 'ra2.ini':
+                path = os.path.join(w, name)
+                break
     if not os.path.isfile(path):
         return values
     for line in open(path, errors='replace'):
