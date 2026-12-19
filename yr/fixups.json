@@ -2058,6 +2058,12 @@
    "old": "\t\tLockPtr = Description->lpSurface;\n\t}\n\tBASECLASS::Lock();\n",
    "new": "\t\tLockPtr = Description->lpSurface;\n\t}\n\t/* NATIVE (lane P109): a surface with no buffer is a failed lock, never a base of null. The port's\n\t   Lock answers DDERR_SURFACELOST when the buffer is empty (port/src/ddraw_dsound.cpp), which returns\n\t   above; this catches the rest -- a stale LockPtr while LockCount is not zero, which skips the port's\n\t   Lock altogether. Null plus a pixel offset is a small non-null address and the callers accept it as\n\t   memory: the owner's mouse crash read 0xa3636, which is 174 * 3840 + 539 * 2, the cursor's own y and\n\t   x on a 1920-wide 16bpp surface added to a null base. Prep_For_Blit treats a null buffer as a failed\n\t   blit, so returning null here gives up before any pixel is read. */\n\tif (LockPtr == NULL) return(NULL);\n\tBASECLASS::Lock();\n",
    "why": "Lane P109: DSurface::Lock turns a null surface base into a small non-null pointer by adding the pixel offset, and every caller then treats it as memory. The port's Lock already refuses to report DD_OK for an empty buffer, but that only runs when LockCount is zero; this makes the invariant hold on every lock. It changes no behaviour for a valid surface and turns the owner's crash (0xa3636 = null + the cursor's offset) into a failed blit."
+  },
+  {
+   "file": "src/ownrdraw.cpp",
+   "old": "\t\tif (message == OD_GETTIPTEXT || message == WM_TIMER || message == OD_GETCELLTIP) {\n\t\t\tforward = FALSE;\n\t\t}",
+   "new": "\t\tif (message == OD_GETTIPTEXT || message == OD_GETCELLTIP) {\n\t\t\tforward = FALSE;\n\t\t}",
+   "why": "The skirmish setup's bottom status line (control 0x695) stopped typing while a country combo's drop list was open: DefaultHandler (0x00610CA0) drops WM_TIMER for every window not under the open drop list (hwndarray), so the 0x695 static's 15 ms reveal timer was swallowed and the text advanced only on mouse moves over the list. WM_TIMER is no longer forced to forward = FALSE, so the typewriter's own timer reaches StaticHandler and the line finishes on its own. Found by the owner in the native build; same code and fix in the RA2 tree."
   }
 ]
 }
