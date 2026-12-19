@@ -195,3 +195,33 @@ Await Mike's re-review of PR #32 and the release container on their side. The ea
 - User Test: N/A
 
 ---
+
+## 7 COMMIT Unreleased 2026-12-18T22:12:32-07:00
+
+#### Coming From:
+
+Unreleased ca75439
+
+#### Purpose:
+
+Hand the project to a fresh agent at the end of the 2026-12-18 session, with the live branch, PR, build and test state recorded.
+
+#### Outcome:
+
+Handoff state at the end of 2026-12-18. **Remotes:** local and `fork/main` are at `ca75439`, 15 ahead of `origin/main` (`af56539`, Mike's, with lastowl's PR #30 merged) and never behind; the fork's `main` carries the merge of `af56539` plus the fork-only fixes (present throttle, focus default, user32 fixes, P109/P110, Scale movies, software-renderer option, test fixes), the restarted core-log and the docs updates. Do not push `origin` or `wormeyman` (core.md: only aquasock's repos). **Open upstream PRs from the fork (aquasock):** #32 `linux-release-tarball` at `8a1ec8b`, rebased onto `af56539`, MERGEABLE/CLEAN, with the three review items from Mike addressed on 2026-12-18 (glibc floor lowered from 2.43 to 2.38 via `__wrap_sqrtf` in `port/src/os_linux.cpp` plus `LINKER:--wrap=sqrtf` and `link_closure.py` versioned exports; new `RA2_LINUX_STATIC_LIBCXX` option linking `libc++.a`/`libc++abi.a` statically, passed by `make_release_linux.sh` which refuses shared-libc++ binaries; `--launcher` named in the docs), awaiting Mike's re-review; #36 `pr/host-renderer-reset` (SDL renderer reset / mode-change fix, `98a80c8`), #37 `pr/ddraw-empty-lock` (empty-surface Lock / P106/P109, `93ac53b`), #38 `pr/yr-ldprgmgr-null` (`LoadProgressMgr::Draw` null guard, `3b03154`), #39 `pr/ownrdraw-wm-timer` (drop `WM_TIMER` from `forward = FALSE`, `1657dea`), all five open on `meastes/redalert2-modern`; the two fixup-json PRs (#37, #38) and lastowl's #33 append at the tail of `yr/fixups.json`/`ra2/fixups.json`, so the second to land needs a conflict resolution. **Fork-only backlog not yet filed upstream** (next session, one PR each off upstream `main`): `user32` class-name casing (`canonical_class`), click suppression outside dialogs, list-box wheel and keyboard, `mouse_move` button flags, present throttle, nominal display size, focus default with P110, Scale movies enhancement, software-renderer option, `tests/shell_paths.py` lowercase `ra2.ini`, `tests/touch_input.py` cross-pan, `tools/play_session.sh` and `docs/perf-skirmish.md`; the YR twins item was withdrawn on 2026-12-18 (upstream resolves the names to the vendor `FUN_*` definitions by address alias, verified by building `af56539` with the upstream stub: no traps). **Build state:** `build/conv` (Release, clang 21, Ninja, data `/home/vash/Games/.yrcombined`, `RA2_NATIVE_YR_WINDOWS_EXE` set to `build/windows/yr-native.exe`) is rebuilt to `ca75439` and clean; `build/release/linux-one` and `dist/RA2-linux-x64.tar.gz` (8,116,544 bytes) came from `packaging/make_release_linux.sh --allow-dirty` on the PR #32 branch at `8a1ec8b` and are not from `main`; `dist/` is gitignored. **Test state:** the full Linux-native suite last passed 167 tests on `8cdcbb2` with the game folder completed (`expandmd01.mix` symlink, 1.006-patched `ra2.mix`, `ALL01T.sav`/`ALL02S.sav` symlinks); after the `af56539` merge only the 8 affected tests ran (the six YR checks plus `mod-import-build`/`mod-import`, all passed); the full 169-test suite has not been rerun on the merged tree. On the PR #32 branch: `make_release_linux.sh` succeeded and the extracted `ra2yr-native --run-to=menu` reached the menu. Nothing is running. **Owner decisions this session:** test runs on fixup-only PRs are not wanted by default (build + generated-code check only unless asked); PR filing is paused until the next session; the current working tree needs no cleanup. The `archived_logs` tar.gz from this session's rollover is `core-log-2026-12-18T19-11-24.tar.gz` (do not read it without approval). Core-syntax audit passed: `.ai/core.md` is unchanged, entry 7 has the six canonical sections in order with `N/A` stages for a control-only handoff, and the log holds 7 of 100 entries.
+
+#### Next Steps:
+
+Resume the fork-only PR backlog on `main` (start with the `user32` class-name casing in `port/src/user32.cpp`), monitor the five open upstream PRs (#32, #36, #37, #38, #39) and handle their review or merge conflicts, and rerun the full 169-test suite on `build/conv` when wanted. The fork-only fixes stay on `fork/main` until their PRs merge upstream.
+
+#### Files Modified:
+
+None.
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---
