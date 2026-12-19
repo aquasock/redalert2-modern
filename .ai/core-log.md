@@ -2976,3 +2976,33 @@ None.
 - User Test: N/A
 
 ---
+
+## 99 COMMIT Unreleased 2026-12-18T19:16:00-07:00
+
+#### Coming From:
+
+Unreleased 9a7214a
+
+#### Purpose:
+
+Clear the five skipped Linux Native rows (two save-loading routes and three touch-crossing routes).
+
+#### Outcome:
+
+Two of the five were data-folder gaps, three were the check's own assumption about the loaded view. `ra2-native-resave` and `ra2-native-original` skipped because `ALL01T.sav` was not in the data folder; the user's five saves live in `/home/vash/Games/RedAlert2` (the RA2-only folder) and never came into the combined `.yrcombined` folder used by the checks. Symlinked `/home/vash/Games/.yrcombined/ALL01T.sav` and `ALL02S.sav` to the `RedAlert2` copies and regenerated `build/conv/test-data` (`ra2/tools/ra2_test_data.py`): both pass (`resave` 125.75 s, `original` pass; `/tmp/skips-summary.txt`). The three `ra2-main-touch-cross-*` rows then ran and failed: loading `ALL02S.sav` restores the saved view at 1024x768, where Tanya and the GIs at (121,115)/(123,115) are 30-100 px below the 856x736 tactical view, so every tap fell outside the view (`@E1 is at 413,772, outside the tactical view`). The test assumed the view centered on the mission units (as the Mac's 1440x900+ window or the iOS screen did). Fixed in `tests/touch_input.py`: `CROSS_PAN` holds Down and Left for 20-40 frames before the taps to pan the eased view to the mission start; the frame windows in `cross_problems` and the case FRAMES moved to match (cross-classic/modern 240, cross-mouse 180). With that all three pass (`cross-classic`, `cross-modern`, `cross-mouse` pass; `/tmp/ctest-skip2-*.log`), and the five-row ctest rerun is 5 of 5 exit 0 (`/tmp/skips-summary2.txt`). The core-syntax audit was performed: `.ai/core.md` is unchanged and shows no diff, this entry carries the six canonical sections in order ending with `---`, its number follows entry 98 and the log holds 99 entries against the 100-entry limit, it lists no `.ai/` path under Files Modified, and no settled history was rewritten.
+
+#### Next Steps:
+
+The Linux-native suite now has no skips and no failures: 167 tests, the 33 campaign-won rows passing after the data fixes of entries 97-98, and these 5 passing. The log is at 99 of 100 entries and the next entry will archive it first. Open items remain those of entries 84-96: the owner's acceptance of lane P111, the audio and LAN open items, and the release PRs.
+
+#### Files Modified:
+
+- tests/touch_input.py
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---
