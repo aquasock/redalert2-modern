@@ -2172,6 +2172,12 @@
    "old": "extern \"C\" {\nint __cdecl LCW_Comp(void const * source, void * dest, int length);\n}",
    "new": "int __cdecl LCW_Comp(void const * source, void * dest, int length);   /* NATIVE (P64): C++ linkage, as yr/glue/yr_asm.cpp defines it */",
    "why": "P64 (2026-12-18 ABI audit): lcw.h declared LCW_Comp extern \"C\" outside MSVC, but the native build defines it in C++ (yr/glue/yr_asm.cpp), so LCWPipe::Put (and LCWStraw, cell.cpp) linked to a link-closure trap (_LCW_Comp) that aborts. Reached by OverlayClass::Write_INI and MapClass::Write_Binary (Write_Scenario_INI, Debug_Map)."
+  },
+  {
+   "file": "src/scenario.cpp",
+   "old": "\t\tif (VisibleRect.Width != Options.ShellWidth && VisibleRect.Height != Options.ShellHeight) {\n",
+   "new": "\t\tif (VisibleRect.Width != Options.ShellWidth || VisibleRect.Height != Options.ShellHeight) {   /* NATIVE (lane A3) */\n",
+   "why": "Bug fix (original quirk, gamemd.exe 0x006842F0 has it): Toggle_Display_Mode going back to the menus switched to the shell's 800x600 only when both the width and the height differed (&&). The original's modes never shared a side with 800x600, but a phone plays at a width by 600 (lane A3, Android: 1200x600 on a Xiaomi Mi 9, 1376x600 at 21:9), so after a game the menus stayed at the play size with their controls laid out for 800x600 at the left and the backdrop missing. Either side differing switches back (||)."
   }
 ]
 }
