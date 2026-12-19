@@ -2916,3 +2916,33 @@ None.
 - User Test: N/A
 
 ---
+
+## 97 COMMIT Unreleased 2026-12-18T18:16:00-07:00
+
+#### Coming From:
+
+Unreleased a3dc554
+
+#### Purpose:
+
+Investigate why the campaign-won replays fail on Linux and establish the cause before changing code.
+
+#### Outcome:
+
+The Yuri's Revenge failure is the data folder, not the build: `/home/vash/Games/.yrcombined` lacked `expandmd01.mix`, the patch mix of YR's official 1.001 update (the same file sits in `/home/vash/Games/expandmd01.mix`, outside the combined folder). Linking it in (`/home/vash/Games/.yrcombined/expandmd01.mix -> /home/vash/Games/expandmd01.mix`) made all nine `yr-native-campaign-won-*` ctests pass at their recorded ticks in `build/conv`: all01 32,608, all03 28,362, all04 72,717, all05 132,330, sov01 66,933, sov02 9,858, sov03 50,790, sov06 120,111, sov07 174,227 (ctest results in `/tmp/yr-ctest-summary.txt`, logs `/tmp/ctest-yrfix-yr-native-campaign-won-*.log`; run four at a time). No source code changed. For Red Alert 2 the replay IDs are consistently one higher in the recordings than in our run: the recording's first click at tick 901 is `@^1018554`, our Tanya has ID 1018553 (gdb over `build/conv/ra2-native`: Technos vector, ID is at TechnoClass +0x20), and every initial object ID is likewise one lower than the replay's (e.g. the DREDs our 1018523/1018526/1018529/1018532 vs recorded 1018524/1018527/1018530/1018533), so the clicks miss and the mission runs on to its loss. The same run shows our RA2 data folder is only partly patched to 1.006: `language.mix` differs from the Allied disc's CAB copy (patched), but `ra2.mix` is byte-identical to the unpatched disc (`/tmp/isoext/cab/ra2.mix` extracted from the ISO's `INSTALL/Game1.CAB`, SHA-256 `adea10f3…` in both; `language.mix` SHA-256 `30345ccc…` on disk vs `1e568782…` in the CAB). The official 1.006 patch (`RA21006EN.EXE`, MD5 `43c5a0a6d05179efba12cd161d1f42c7`) lists game.exe, language.mix, mph.exe and ra2.mix as its files, and the install folder lacks `mph.exe` and `ra2.exe` (they are on the disc); the patch evidently stopped at the missing files before `ra2.mix`, leaving `game.exe` and `language.mix` patched only. No Wine was used for this finding (the patch was not re-run; the disc and patch were only read), and the RA2 replays were not rerun against patched `ra2.mix` because no patched copy exists on this machine. The core-syntax audit was performed: `.ai/core.md` is unchanged and shows no diff, this entry carries the six canonical sections in order ending with `---`, its number follows entry 96 and the log holds 97 entries against the 100-entry limit, it lists no `.ai/` path under Files Modified, and no settled history was rewritten.
+
+#### Next Steps:
+
+Complete the Red Alert 2 data folder's 1.006 patch: run `RA21006EN.EXE` against a copy of the folder that also holds the disc's `ra2.exe` and `mph.exe` (or otherwise obtain the 1.006-patched `ra2.mix`), then rerun the 24 `ra2-native-campaign-won-*` ctests on `build/conv`. The YR campaign-won rows have no code issue; the `expandmd01.mix` link in `.yrcombined` is the complete fix for them.
+
+#### Files Modified:
+
+None.
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---
