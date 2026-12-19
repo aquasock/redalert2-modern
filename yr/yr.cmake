@@ -347,6 +347,16 @@ add_test(NAME yr-native-skirmish-long COMMAND "${Python3_EXECUTABLE}" -B "${CMAK
          --work "${CMAKE_CURRENT_BINARY_DIR}/yr-skirmish-long" --seconds 600 --opponents 3 --difficulty hard)
 set_tests_properties(yr-native-skirmish-long PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
 
+# ctest yr-native-skirmish-ffa (lane P111): a minute of a Free For All skirmish (game mode 2, a MultiplayerGameMode
+# subclass that keeps the base class's vt_entry_04/vt_entry_08, false in gamemd.exe; yr/fixups.json) against one
+# computer opponent, through the loading screen that once read a null co-op entry there, without a trap, a fault
+# or an early end (yr/tests/yr_skirmish_long.py --no-score).
+add_test(NAME yr-native-skirmish-ffa COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/yr/tests/yr_skirmish_long.py"
+         --binary $<TARGET_FILE:yr-native> --data-dir "${RA2_NATIVE_YR_DATA_DIR}"
+         --work "${CMAKE_CURRENT_BINARY_DIR}/yr-skirmish-ffa" --seconds 60 --opponents 1 --difficulty easy
+         --game-mode 2 --no-score)
+set_tests_properties(yr-native-skirmish-ffa PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+
 # ctest yr-native-original-layouts (lane Y10): every type in yr/data/original_save_types.txt has an i686
 # layout of gamemd.exe's size whose members all pair with the arm64 layout, and every vtable owner's name
 # could be mangled (tools/original_layouts.py --game yr --check).
