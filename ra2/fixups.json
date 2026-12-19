@@ -2256,9 +2256,14 @@
   },
   {
    "file": "src/ownrdraw.cpp",
+   "prepend": "extern \"C\" int ra2_enh_bug_fixes(void);   /* native: platform/sdl/enhancements.cpp */",
+   "why": "The Bug fixes enhancement (owner review of PR 39): declaration for the WM_TIMER row below (at the top: this unit has a later #include, after Control_Proc)."
+  },
+  {
+   "file": "src/ownrdraw.cpp",
    "old": "\t\tif (message == OD_GETTIPTEXT || message == WM_TIMER || message == OD_GETCELLTIP) {\n\t\t\tforward = FALSE;\n\t\t}",
-   "new": "\t\tif (message == OD_GETTIPTEXT || message == OD_GETCELLTIP) {\n\t\t\tforward = FALSE;\n\t\t}",
-   "why": "The skirmish setup's bottom status line (control 0x695) stopped typing while a country combo's drop list was open: Control_Proc (the owner-draw DefaultHandler in the RA2 tree) drops WM_TIMER for every window not under the open drop list (hwndarray), so the 0x695 static's 15 ms reveal timer was swallowed and the text advanced only on mouse moves over the list. WM_TIMER is no longer forced to forward = FALSE, so the typewriter's own timer reaches the static handler and the line finishes on its own. Found by the owner in the native build; same code and fix in the YR tree."
+   "new": "\t\tif (message == OD_GETTIPTEXT || (message == WM_TIMER && !ra2_enh_bug_fixes()) || message == OD_GETCELLTIP) {\n\t\t\tforward = FALSE;\n\t\t}",
+   "why": "The skirmish setup's bottom status line (control 0x695) stopped typing while a country combo's drop list was open: Control_Proc (the owner-draw DefaultHandler in the RA2 tree) drops WM_TIMER for every window not under the open drop list (hwndarray), so the 0x695 static's 15 ms reveal timer was swallowed and the text advanced only on mouse moves over the list. WM_TIMER is no longer forced to forward = FALSE, so the typewriter's own timer reaches the static handler and the line finishes on its own. Found by the owner in the native build; same code and fix in the YR tree. Behind the Bug fixes enhancement (off by default and in the Original preset, on in the Enhanced preset): with it off the original drop stays (owner review of PR 39)."
   },
   {
    "file": "src/movies.cpp",

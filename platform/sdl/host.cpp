@@ -203,7 +203,7 @@ enum class Controls { none, play, menu, movie };
 Controls controls = Controls::none;
 constexpr Uint64 kModeReleaseMs = 250;
 Uint64 mode_release_ms = 0;   // when the one-shot modes go off (release_modes; 0: not due)
-bool oneshot_orders = true;   // Enhancements > One-shot orders (ra2_host_set_touch_oneshot)
+bool oneshot_orders = false;  // Enhancements > One-shot orders (off by default) (ra2_host_set_touch_oneshot)
 bool text_input_on = false;
 // The on-screen keyboard put away with the Keys button (lane C13, user: no way to dismiss it):
 // while set, an edit control's focus does not bring it back. Cleared when the focus leaves the

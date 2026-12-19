@@ -2062,8 +2062,8 @@
   {
    "file": "src/ownrdraw.cpp",
    "old": "\t\tif (message == OD_GETTIPTEXT || message == WM_TIMER || message == OD_GETCELLTIP) {\n\t\t\tforward = FALSE;\n\t\t}",
-   "new": "\t\tif (message == OD_GETTIPTEXT || message == OD_GETCELLTIP) {\n\t\t\tforward = FALSE;\n\t\t}",
-   "why": "The skirmish setup's bottom status line (control 0x695) stopped typing while a country combo's drop list was open: DefaultHandler (0x00610CA0) drops WM_TIMER for every window not under the open drop list (hwndarray), so the 0x695 static's 15 ms reveal timer was swallowed and the text advanced only on mouse moves over the list. WM_TIMER is no longer forced to forward = FALSE, so the typewriter's own timer reaches StaticHandler and the line finishes on its own. Found by the owner in the native build; same code and fix in the RA2 tree."
+   "new": "\t\tint Yr_Bug_Fixes(void);   // NATIVE: glue/yr_enhancements.cpp (the Bug fixes enhancement)\n\t\tif (message == OD_GETTIPTEXT || (message == WM_TIMER && !Yr_Bug_Fixes()) || message == OD_GETCELLTIP) {\n\t\t\tforward = FALSE;\n\t\t}",
+   "why": "The skirmish setup's bottom status line (control 0x695) stopped typing while a country combo's drop list was open: DefaultHandler (0x00610CA0) drops WM_TIMER for every window not under the open drop list (hwndarray), so the 0x695 static's 15 ms reveal timer was swallowed and the text advanced only on mouse moves over the list. WM_TIMER is no longer forced to forward = FALSE, so the typewriter's own timer reaches StaticHandler and the line finishes on its own. Found by the owner in the native build; same code and fix in the RA2 tree. Behind the Bug fixes enhancement (off by default and in the Original preset, on in the Enhanced preset): with it off the original drop stays (owner review of PR 39)."
   },
   {
    "file": "src/wave.cpp",
