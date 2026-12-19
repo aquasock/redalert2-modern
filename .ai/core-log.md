@@ -64,3 +64,34 @@ Open the remaining fork-only fixes one PR at a time against upstream `main`: the
 - User Test: N/A
 
 ---
+
+## 3 COMMIT Unreleased 2026-12-18T20:09:42-07:00
+
+#### Coming From:
+
+Unreleased 5ee32af
+
+#### Purpose:
+
+Open the second fork-only bug fix against upstream as its own pull request: the empty-surface Lock that produced a null base plus a pixel offset.
+
+#### Outcome:
+
+PR #37 (`pr/ddraw-empty-lock`, branch from upstream `af56539`, one commit `93ac53b`, two files) is open upstream: `port/src/ddraw_dsound.cpp` makes `Lock` refuse a surface with an empty pixel buffer with `DDERR_SURFACELOST` and a null `lpSurface` (lane P106, optional `RA2_NATIVE_LOCK_LOG` line), and `yr/fixups.json` adds the `DSurface::Lock` null-`LockPtr` guard (lane P109) that covers a stale `LockPtr` while `LockCount` is not zero; the generated `build/conv/gen-yr/units/dsurface.cpp` shows the guard at line 396, and the fixups list is at 344 rows, matching `main`. On the PR branch `build/conv` built cleanly and four tests passed in parallel: `ra2-native-menu-zoom` (164.38 s), `ra2-native-window-resize` (72.00 s), `yr-native-skirmish-smoke` (75.43 s) and `ra2-main-hd-vehicles` (44.93 s) (`/tmp/ctest-pr-lock.log`); `main` is back on `5ee32af` with `build/conv` rebuilt. The P109 row is appended at the tail of `yr/fixups.json` as on `main`, so it will conflict with lastowl's PR #33 (which appends at the same tail) if both land; the fork's nominal-size hunk in `port/src/ddraw_dsound.cpp` was left for its own PR. Core-syntax audit passed: `.ai/core.md` is unchanged, entry 3 has the six canonical sections in order and the log holds 3 of 100 entries.
+
+#### Next Steps:
+
+Next fork-only PR: the `ldprgmgr.cpp` null check in `yr/fixups.json` (skirmish loading crash for non-Battle game modes), then the `ownrdraw` `WM_TIMER` row, the `user32` class-name casing, the click suppression outside dialogs, the list box wheel and keyboard, the `mouse_move` button flags, the present throttle, the nominal display size, the focus default with P110, the Scale movies enhancement, the software-renderer option and the two test fixes. PRs #36 and #37 await review; PR #32 still awaits the glibc, libc++ and `--launcher` review items; the full 169-test suite has not been rerun on the merged tree.
+
+#### Files Modified:
+
+- port/src/ddraw_dsound.cpp
+- yr/fixups.json
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---
