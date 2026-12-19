@@ -125,3 +125,34 @@ Next fork-only PR: the `ownrdraw` `WM_TIMER` forwarding row (`ra2/fixups.json` a
 - User Test: N/A
 
 ---
+
+## 5 COMMIT Unreleased 2026-12-18T20:44:21-07:00
+
+#### Coming From:
+
+Unreleased 91f6c31
+
+#### Purpose:
+
+Open the fourth fork-only bug fix against upstream as its own pull request: the `WM_TIMER` drop in the owner-draw default handler that stopped the skirmish setup's status line from typing while a country combo's drop list was open.
+
+#### Outcome:
+
+PR #39 (`pr/ownrdraw-wm-timer`, branch from upstream `af56539`, one commit `1657dea`, two files) is open upstream: one row each in `ra2/fixups.json` and `yr/fixups.json` for `src/ownrdraw.cpp`, dropping `WM_TIMER` from the forced `forward = FALSE` list so the status static's 15 ms reveal timer reaches the handler when a combo drop list is open. Upstream has the code in both vendor trees (`vendor/ra2-decomp/src/ownrdraw.cpp:5650`, `vendor/ra2-rebuild/src/ownrdraw.cpp:5629`). On the PR branch `build/conv` built cleanly and the generated files show the row (`gen/units/ownrdraw.cpp:5635`, `gen-yr/units/ownrdraw.cpp:5654`); `ra2-native-skirmish` passed (75.37 s) and `yr-native-skirmish-layout` was cancelled mid-run at the owner's direction, so the PR body claims no YR test result. Neither check reproduces the defect (it needs a combo drop list open while the status line types); the fix was confirmed by eye in a played session. The owner objected to the test time spent on fixup-row PRs, so later fixup-only PRs are to be validated by the build and the generated code alone unless asked. `main` is back on `91f6c31` with `build/conv` rebuilt. Both rows sit at the tail of their fixups files, so they conflict with PRs #33, #37 and #38 at merge time. Core-syntax audit passed: `.ai/core.md` is unchanged, entry 5 has the six canonical sections in order and the log holds 5 of 100 entries.
+
+#### Next Steps:
+
+Next fork-only PR: the `user32` class-name casing (`canonical_class`), then the click suppression outside dialogs, the list box wheel and keyboard, the `mouse_move` button flags, the present throttle, the nominal display size, the focus default with P110, the Scale movies enhancement, the software-renderer option and the two test fixes. PRs #36, #37, #38 and #39 await review; PR #32 still awaits the glibc, libc++ and `--launcher` review items; the full 169-test suite has not been rerun on the merged tree.
+
+#### Files Modified:
+
+- ra2/fixups.json
+- yr/fixups.json
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---
