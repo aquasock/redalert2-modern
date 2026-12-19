@@ -2946,3 +2946,33 @@ None.
 - User Test: N/A
 
 ---
+
+## 98 COMMIT Unreleased 2026-12-18T18:42:00-07:00
+
+#### Coming From:
+
+Unreleased f6607f3
+
+#### Purpose:
+
+Complete the 1.006 patch of the Red Alert 2 data folder and verify the campaign-won replays.
+
+#### Outcome:
+
+Re-ran Westwood's official 1.006 patch (`RA21006EN.EXE`, MD5 `43c5a0a6d05179efba12cd161d1f42c7`) under Wine in the existing `~/.wine-ra2patch` prefix after copying the unpatched disc files (`game.exe`, `Ra2.exe`, `mph.exe`, `language.mix`, `ra2.mix`) to `/tmp/ra2-patch` and pointing the prefix's `HKLM\Software\Westwood\Red Alert 2` and `...\Wow6432Node\...` `InstallPath`/`Version` values at `Z:\tmp\ra2-patch`. The patch reported "Patch successful" and actually rewrote the CAB-extracted copies in place: `/tmp/isoext/INSTALL/` into which the patch had walked via `Z:\tmp\isoext\INSTALL\game.exe` (its search for `game.exe` found `tmp\isoext\INSTALL` before `tmp\ra2-patch`): `/tmp/isoext/INSTALL/mph.exe` 73,728 -> 77,824 bytes (`a8206165…`), `/tmp/isoext/cab/ra2.mix` 281,074,192 -> 281,888,480 bytes, SHA-256 `896a8b64f9f1bb8ad5e0bc64fc0b8ea8c84112494761ea1a43478d10c5ef9914`, and the extracted `language.mix` unchanged at `1e568782…` (the 1.001 install already had its patched `language.mix`, `30345ccc…`). Installed the patched `ra2.mix` as `/home/vash/Games/.yrcombined/ra2.mix` (the unpatched hardlink to `YurisRevenge/ra2.mix` was removed; `RedAlert2/ra2.mix` stays unpatched on disk). Then `ra2-native-campaign-won-all01` passed in 29.91 s, and all 24 `ra2-native-campaign-won-*` ctests passed, four at a time (summary `/tmp/ra2-ctest-summary.txt`, 24 rows `EXIT=0`; logs `/tmp/ctest-ra2won-*.log`). Re-verified the 9 `yr-native-campaign-won-*` rows with the patched `ra2.mix` underneath (that game reads `ra2.mix` and `ra2md.mix`): all 9 pass (`/tmp/yr-ctest-summary2.txt`, logs `/tmp/ctest-yrfix2-*.log`). Together with entry 97's `expandmd01.mix` link, the Linux native suite now has no campaign-won failures: 33 previously failing rows now pass with no source change; only the 5 data/install skips recorded in entry 94 remain. The core-syntax audit was performed: `.ai/core.md` is unchanged and shows no diff, this entry carries the six canonical sections in order ending with `---`, its number follows entry 97 and the log holds 98 entries against the 100-entry limit, it lists no `.ai/` path under Files Modified, and no settled history was rewritten.
+
+#### Next Steps:
+
+No campaign-won work remains on Linux. The `.yrcombined` folder now holds `expandmd01.mix` (symlink) and the 1.006-patched `ra2.mix` (281,888,480 bytes, SHA-256 `896a8b64…`); `YurisRevenge/ra2.mix` and `RedAlert2/ra2.mix` remain the unpatched copies. The remaining Linux-native failures are none; the suite's other open items are the 5 skips from entry 94 and the previously listed open items from entries 84-96.
+
+#### Files Modified:
+
+None.
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---
