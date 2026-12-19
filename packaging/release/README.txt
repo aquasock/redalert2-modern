@@ -20,11 +20,12 @@ below.
 On Linux, unpack the tarball and run:
   RA2/ra2yr-native --data-dir "<your Red Alert 2 folder>"
 It opens Red Alert 2; Yuri's Revenge is in the same program's main menu (the switch above the buttons), or start it
-directly with --game=yr. It needs a 64-bit x86 Linux with glibc 2.43 or later and SDL3 (Ubuntu 26.04 or later;
-"sudo apt install libsdl3-0"). Yuri's Revenge reads Red Alert 2's files from the same folder, so both games install
-into one folder. Run RA2/install-desktop.sh once to add a menu entry: it writes ~/.local/share/applications/ra2.desktop
-and the icon for wherever this folder is unpacked (run it again if the folder moves; --uninstall removes them). A
-menu launch asks for the game folder the first time. Keep ra2yr-native beside its two engine files.
+directly with --game=yr; --launcher shows the game picker (Red Alert 2 or Yuri's Revenge) first. It needs a 64-bit x86
+Linux with glibc 2.38 or later and SDL3 (the libsdl3-0 package; on Ubuntu 26.04 or later "sudo apt install libsdl3-0").
+Yuri's Revenge reads Red Alert 2's files from the same folder, so both games install into one folder. Run
+RA2/install-desktop.sh once to add a menu entry: it writes ~/.local/share/applications/ra2.desktop and the icon for
+wherever this folder is unpacked (run it again if the folder moves; --uninstall removes them). A menu launch asks for
+the game folder the first time. Keep ra2yr-native beside its two engine files.
 
 The player guide follows.
 

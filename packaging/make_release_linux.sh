@@ -4,7 +4,7 @@
 #
 #   RA2-linux-x64.tar.gz     ra2yr-native with ra2-engine.so and yr-engine.so (both games in one program), an icon,
 #                            install-desktop.sh (writes the menu entry for wherever this folder is unpacked), README.txt
-#                            and licenses/ (Linux x86_64, glibc 2.43+)
+#                            and licenses/ (Linux x86_64, glibc 2.38+)
 #   SHA256SUMS-linux.txt     the SHA-256 of the tarball
 #
 #   packaging/make_release_linux.sh [--no-build] [--allow-dirty] [--game-exe <game.exe>] [--yr-exe <gamemd.exe>]
@@ -21,8 +21,9 @@
 # process, and an ended engine's handlers run through its DT_FINI_ARRAY. Yuri's Revenge still needs Red Alert 2's
 # files in the same folder (docs/PLAYING.md, "Yuri's Revenge on Linux"), and the one binary is given that one path.
 #
-# The tarball does not bundle SDL3 or libc++: the binary is linked against the distribution's, and the glibc it needs
-# is asserted below so the README's stated requirement cannot drift from the artifact.
+# The tarball does not bundle SDL3: the binary is linked against the distribution's. libc++ and libc++abi are linked
+# statically (RA2_LINUX_STATIC_LIBCXX=ON): most desktops do not install the distribution's libc++ runtime. The glibc
+# the binary needs is asserted below so the README's stated requirement cannot drift from the artifact.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
@@ -44,12 +45,13 @@ die() { printf 'make_release_linux: %s\n' "$*" >&2; exit 1; }
 
 # The glibc the artifact requires, as the README states it. The check below fails if any binary needs anything
 # newer, because a reader installing on the stated version would otherwise get a loader error instead of a game.
-# 2.43, not 2.42: ra2-engine.so needs 2.42 (pthread_gettid_np) but yr-engine.so needs 2.43, for sqrtf -- the game's
-# units are compiled with -frounding-math, which stops clang inlining sqrtf into sqrtss, and glibc 2.43 added a new
-# versioned sqrtf. Red Alert 2's own tree never calls it, which is why only the Yuri's Revenge engine is affected.
-# Binding to the older sqrtf@GLIBC_2.2.5 would drop it back to 2.42; that is a link change for a later cycle, not
-# something to slip into a packaging script.
-glibc_required="${RA2_LINUX_GLIBC:-2.43}"
+# The pthread and sqrtf floors are gone: thread ids use syscall(SYS_gettid), and the units' sqrtf call (clang
+# -frounding-math keeps it a call) is wrapped to the original sqrtf@GLIBC_2.2.5 (port/src/os_linux.cpp and the
+# Linux links' --wrap=sqrtf). What remains is 2.38, for glibc's __isoc23_strtol/__isoc23_sscanf family: headers of
+# glibc 2.38 and later redirect strtol to them when compiled with _GNU_SOURCE (clang defines it for C++ on Linux).
+# Building in an older container (Ubuntu 22.04, glibc 2.35) avoids those symbols and lowers the floor to 2.35; pass
+# RA2_LINUX_GLIBC=2.35 there and update the READMEs to the same version.
+glibc_required="${RA2_LINUX_GLIBC:-2.38}"
 
 if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
   [[ $allow_dirty == 1 ]] || die "the working tree has uncommitted changes: commit them first (or --allow-dirty for a trial)"
@@ -64,7 +66,7 @@ rb="${RA2_RELEASE_BUILD:-build/release}"
 # YR + COMBINED into the folder, picks clang and llvm-mingw the way the docs say, and builds ra2yr-native and both
 # engines. An already-built folder is not rebuilt with --no-build.
 if [[ $build == 1 ]]; then
-  RA2_BUILD_DIR="$rb/linux-one" ./build.sh linux-one
+  RA2_BUILD_DIR="$rb/linux-one" ./build.sh linux-one -DRA2_LINUX_STATIC_LIBCXX=ON
 fi
 host_bin="$rb/linux-one/ra2yr-native"
 engines=("$rb/linux-one/ra2-engine.so" "$rb/linux-one/yr-engine.so")
@@ -162,6 +164,10 @@ for b in "$app/ra2yr-native" "$app/ra2-engine.so" "$app/yr-engine.so"; do
   fi
   missing=$(ldd "$b" | awk '/not found/{print $1}')
   [[ -z "$missing" ]] || die "$(basename "$b") needs libraries this machine lacks: $missing"
+  # libc++ and libc++abi must be inside the files (RA2_LINUX_STATIC_LIBCXX=ON), not a desktop package a player lacks.
+  if readelf -d "$b" | grep -qE 'NEEDED.*libc\+\+(abi)?\.so'; then
+    die "$(basename "$b") needs the shared libc++ runtime: build with -DRA2_LINUX_STATIC_LIBCXX=ON (make_release_linux.sh does)"
+  fi
 done
 
 # The desktop installer is run once into a scratch XDG folder, so the entry it writes in the artifact is checked here:
