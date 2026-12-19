@@ -156,3 +156,42 @@ Next fork-only PR: the `user32` class-name casing (`canonical_class`), then the 
 - User Test: N/A
 
 ---
+
+## 6 COMMIT Unreleased 2026-12-18T21:49:14-07:00
+
+#### Coming From:
+
+Unreleased ab8b16d
+
+#### Purpose:
+
+Address Mike's three review items on PR #32 (the Linux release tarball): lower the glibc floor, link libc++ statically (or name the package), and mention `--launcher`, rebasing the branch onto upstream `af56539`.
+
+#### Outcome:
+
+PR #32's branch `linux-release-tarball` was rebased onto `af56539` (clean; three commits `2810d64`, `8329512`, `08d8a08` replayed) and a fourth commit `8a1ec8b` added and force-pushed to `fork`. Glibc floor: `thread_id` already used `syscall(SYS_gettid)` on current main; the remaining 2.43 symbol was `sqrtf`, so `port/src/os_linux.cpp` gained `__wrap_sqrtf` calling `sqrtf@GLIBC_2.2.5` through a `.symver` directive, `cmake/linux.cmake`'s `ra2_linux_game_link` and `yr/yr.cmake`'s `ra2_yr_linux_link` pass `LINKER:--wrap=sqrtf`, and `tools/link_closure.py`'s `linux_system_exports` now records versioned exports (`name@VERSION`) so the versioned reference is not turned into a link-closure trap. A build on this Ubuntu 26.04 host (clang 21) now needs 2.38 for all three files (the `__isoc23_strtol`/`__isoc23_sscanf` family from glibc 2.38+ headers under `_GNU_SOURCE`); the script default, README, `docs/PLAYING.md` and the release README now say 2.38, and the script comment notes an Ubuntu 22.04 container build avoids the `__isoc23` symbols and takes `RA2_LINUX_GLIBC=2.35` (no container exists on this machine, so 2.35 is untested). Static libc++: new CMake option `RA2_LINUX_STATIC_LIBCXX` (in `CMakeLists.txt`; finds `libc++.a` and `libc++abi.a` with `clang -print-file-name`, adds `-nostdlib++` and `link_libraries`), passed by `packaging/make_release_linux.sh`, which also refuses a binary whose NEEDED names the shared libc++ runtime; `THIRD_PARTY.md` notes the statically linked libc++. `--launcher` is now mentioned in `README.md`, `docs/PLAYING.md` and `packaging/release/README.txt`. Verified: `packaging/make_release_linux.sh --allow-dirty --game-exe .../game.exe --yr-exe .../gamemd.exe` built from clean in 2m12s, wrote `dist/RA2-linux-x64.tar.gz` (8,116,544 bytes), reported glibc 2.38 for `ra2yr-native`, `ra2-engine.so` and `yr-engine.so`, all three NEEDED only SDL3, zlib, libm, libgcc_s, libc (no libc++.so), both game-exe scans clean, and the tarball's extracted `ra2yr-native --run-to=menu --data-dir /home/vash/Games/.yrcombined` reached the menu milestone (exit 0); the glibc guard failed as intended with `RA2_LINUX_GLIBC=2.37` (`/tmp/rel32-build.log`, `/tmp/rel32-guard.log`, `/tmp/rel32-run.log`). PR #32's body was updated to the new state and a reply comment posted (2026-12-18). `main` is back on `ab8b16d` with `build/conv` rebuilt. Core-syntax audit passed: `.ai/core.md` is unchanged, entry 6 has the six canonical sections in order and the log holds 6 of 100 entries.
+
+#### Next Steps:
+
+Await Mike's re-review of PR #32 and the release container on their side. The earlier fork-only PRs #36, #37, #38 and #39 await review; the remaining fork-only backlog (the `user32` class-name casing, click suppression outside dialogs, the list box wheel and keyboard, the `mouse_move` button flags, the present throttle, the nominal display size, the focus default with P110, the Scale movies enhancement, the software-renderer option and the two test fixes) waits for the next session. The full 169-test suite has not been rerun on the merged tree.
+
+#### Files Modified:
+
+- CMakeLists.txt
+- README.md
+- THIRD_PARTY.md
+- cmake/linux.cmake
+- docs/PLAYING.md
+- packaging/make_release_linux.sh
+- packaging/release/README.txt
+- port/src/os_linux.cpp
+- tools/link_closure.py
+- yr/yr.cmake
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---
