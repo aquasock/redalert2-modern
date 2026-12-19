@@ -33,3 +33,34 @@ PR #32 (`linux-release-tarball`) sits on `f94dd5b` and wants a rebase onto this 
 - User Test: N/A
 
 ---
+
+## 2 COMMIT Unreleased 2026-12-18T19:44:42-07:00
+
+#### Coming From:
+
+Unreleased 0b6bb65
+
+#### Purpose:
+
+Open the first of the fork-only bug fixes against upstream as its own pull request, starting with the fullscreen and resolution-change crash, and correct the backlog list where a fix was found already covered upstream.
+
+#### Outcome:
+
+The first upstream pull request from the fork-only backlog is open as PR #36 (`pr/host-renderer-reset`, branch from upstream `af56539`, one commit, two files): `platform/sdl/host.cpp` drops the picture and HD-overlay textures (zeroing their sizes) and redraws on SDL's `RENDER_DEVICE_RESET`/`RENDER_TARGETS_RESET` events and on fullscreen enter/leave, and adds `ra2_sdl_host_mode_changed()` to clear `deferred_pending`, drop the textures and mark the layout dirty; `port/src/user32.cpp` calls that weak hook from `display_mode_changed`. On the PR branch `build/conv` built cleanly and four tests passed in parallel: `ra2-native-resolution` (172.13 s), `ra2-native-window-resize` (71.71 s), `yr-native-window-resize` (75.43 s) and `ra2-main-hd-vehicles` (44.86 s) (`/tmp/ctest-pr-reset.log`); `main` is back on `0b6bb65` with `build/conv` rebuilt to match. While preparing the backlog the YR twins item was tested and withdrawn: building upstream `af56539` without the fork's `yr/glue/yr_twins.cpp` lines linked with no traps, because upstream resolves `NukeFlash::IsFadingIn`, `ChronoScreenEffect::Active`, `PsyDom::Active`, `OwnerDraw::WideToCharString`, `INIClass::GetTechnoType` and `HouseClass::IonSensitivesShouldBeOffline` to the vendor tree's `FUN_*` definitions by address alias (344 aliases vs 338 with the twins), so the fork's twins are redundant on the current vendor pin. Core-syntax audit passed: `.ai/core.md` is unchanged, this is entry 2 with the six canonical sections in order and the log holds 2 of 100 entries.
+
+#### Next Steps:
+
+Open the remaining fork-only fixes one PR at a time against upstream `main`: the empty-surface Lock (P106/P109), the `ldprgmgr` null check, the `ownrdraw` `WM_TIMER` row, the `user32` class-name casing, the click suppression outside dialogs, the list box wheel and keyboard, the `mouse_move` button flags, the present throttle, the nominal display size, the focus default with P110, the Scale movies enhancement, the software-renderer option and the two test fixes; the two fixup-json items and PR #33 append at the same tail of the fixups files, so whichever lands second will need a small conflict resolution. PR #32 still awaits the glibc, libc++ and `--launcher` review items, and the full 169-test suite has not been rerun on the merged tree.
+
+#### Files Modified:
+
+- platform/sdl/host.cpp
+- port/src/user32.cpp
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---
