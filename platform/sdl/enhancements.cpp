@@ -84,7 +84,7 @@ const std::vector<Row> &rows()
         {"controls", "Controls", "Modern: left click selects, right click orders, right drag scrolls.",
          {"classic", "modern"}, {"Classic", "Modern"}, true},
         // Touch only (issue 15, a tester on the iPhone Duo): shown on a touch host (touch_only), each off by
-        // default and in the Original preset (One-shot orders, below, starts on). Clear selection after order: a tap that orders the selection
+        // default and in the Original preset. Clear selection after order: a tap that orders the selection
         // leaves nothing selected, so the next tap selects afresh (ra2/glue/controls_native.inc,
         // yr/glue/yr_enhancements.cpp). Long press time: the touch hold (platform/sdl/touch.cpp).
         {"tapclear", "Clear selection after order", "After a tap orders the selection (move, attack, enter), it is unselected.",
@@ -92,11 +92,11 @@ const std::vector<Row> &rows()
         {"holdtime", "Long press time", "How long a finger is held for the selection box, a right click or a cameo's.",
          {"400", "300", "250", "200"}, {"400 ms", "300 ms", "250 ms", "200 ms"}, true},
         // One-shot orders (PR 11 review): the toolbar's Fire, Move and A-Move turn off after one touch on the
-        // map (platform/sdl/host.cpp release_modes). On by default (the first value); the Original preset turns
-        // it off, so they stay on until tapped again, as the original toggles did. Add is never one-shot: it
-        // stays on so several units can be added one tap at a time.
+        // map (platform/sdl/host.cpp release_modes). Off by default (the owner, 2026-12-19: every row's default is
+        // the original behaviour) and in the Original preset, so they stay on until tapped again, as the original
+        // toggles did. Add is never one-shot: it stays on so several units can be added one tap at a time.
         {"oneshot", "One-shot orders", "Fire, Move and A-Move turn off after one tap on the map. Add stays on.",
-         {"on", "off"}, {"On", "Off"}, true},
+         {"off", "on"}, {"Off", "On"}, true},
         // Lane C16 (user, 2026-11-14): voxel vehicles and their shadows drawn at 2x the picture's
         // resolution (link/native_hd_vehicles.cpp); the game's own drawing is unchanged.
         // Lane C16 (user, 2026-11-14): the map zoom follows the wheel and a trackpad pinch (Mac,
@@ -107,6 +107,12 @@ const std::vector<Row> &rows()
         // a game whose 3x work runs over the frame budget drops to 2x (the Enhanced preset keeps 2x).
         {"hdvehicles", "HD vehicles", "Vehicles, aircraft and voxel building parts at two or three times the detail. From the next game.",
          {"off", "2", "3"}, {"Off", "2x", "3x"}, true},
+        // Bug fixes (the owner's review of PR 39, 2026-12-19): fixes of the original games' own bugs that
+        // change how they behave (not crash fixes, which are always on). Off by default (the original
+        // behaviour) and in the Original preset; the Enhanced preset turns it on. First row: the skirmish status line keeps typing while a drop
+        // list is open (ra2/fixups.json, yr/fixups.json: src/ownrdraw.cpp, ra2_enh_bug_fixes).
+        {"bugfixes", "Bug fixes", "Fixes of the original's own bugs, such as the skirmish status line that stops typing.",
+         {"off", "on"}, {"Off", "On"}, true},
     };
     return r;
 }
@@ -117,9 +123,10 @@ const std::map<std::string, std::string> &preset_values(bool enhanced)
                                                                          {"menufill", "off"}, {"queuefive", "off"},
                                                                          {"controls", "classic"}, {"hdvehicles", "off"},
                                                                          {"zoomgestures", "off"},
-                                                                         {"tapclear", "off"}, {"holdtime", "400"}, {"oneshot", "off"}};
+                                                                         {"tapclear", "off"}, {"holdtime", "400"}, {"oneshot", "off"},
+                                                                         {"bugfixes", "off"}};
     static const std::map<std::string, std::string> better = {{"vsync", "on"}, {"scaling", "smooth"}, {"menufill", "backdrop"},
-                                                                       {"queuefive", "on"}, {"hdvehicles", "2"}};
+                                                                       {"queuefive", "on"}, {"hdvehicles", "2"}, {"bugfixes", "on"}};
     return enhanced ? better : original;
 }
 
@@ -223,6 +230,7 @@ void load()
             current["menufill"].c_str(), current["queuefive"].c_str(), current["controls"].c_str(), current["hdvehicles"].c_str());
     fprintf(stderr, "enhancements: touch settings: one-shot orders %s, clear selection after order %s, long press %s ms\n",
             current["oneshot"].c_str(), current["tapclear"].c_str(), current["holdtime"].c_str());
+    fprintf(stderr, "enhancements: bug fixes %s\n", current["bugfixes"].c_str());
 }
 
 bool automatic(const Row &r) { return std::string(r.key) == "fullscreen" && ra2_host_touch(); }
@@ -825,6 +833,13 @@ static void ra2_enh_accept_page(void)
         for (const modsettings::Mod &m : mods_edit) if (!m.modes.empty()) edited.push_back(m);
         mods_host.apply(mod, packs_edit, edited);
     }
+}
+// Bug fixes (PR 39 review): the original games' own bugs, fixed where a fixup asks (src/ownrdraw.cpp's
+// WM_TIMER). Off by default and in the Original preset; on in the Enhanced preset.
+int ra2_enh_bug_fixes(void)
+{
+    load();
+    return current["bugfixes"] == "on";
 }
 // Queue five with Shift (lane C16): the game's sidebar asks at each production click
 // (link/native_queue_five.cpp). Off by default and in the Original preset.
