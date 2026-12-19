@@ -785,9 +785,18 @@ void convert_event(SDL_Event &e)
 // Skip takes the top right during movies), a small fixed margin in. The full capsule when the
 // band left of the menus' 800x600 panel holds it, else the keyboard symbol alone in a 48-point
 // circle (less of the panel's art covered). (Lane C12 had put it right of the panel.)
+// Window units per point (lane A3): the drawn touch controls are sized in points, the same on the glass everywhere.
+// Apple's window coordinates are points; Android's and Windows' are pixels (on Android the controls were a third of
+// their size on a phone).
+double units_per_point()
+{
+    float density = window ? SDL_GetWindowPixelDensity(window) : 1, scale = window ? SDL_GetWindowDisplayScale(window) : 1;
+    return density > 0 && scale > 0 ? scale / density : 1;
+}
 hostos::Rect keys_rect()
 {
-    const double bar = 48, wide = 96, margin = 8;
+    const double k = units_per_point();
+    const double bar = 48 * k, wide = 96 * k, margin = 8 * k;
     double left = usable.w;
     if (pic_w >= 800 && pic_h >= 600 && picture.h > 0) {
         double scale = picture.h / pic_h;
@@ -802,11 +811,12 @@ hostos::Rect keys_rect()
 bool keys_hidden(int i) { return touch_auto && (i == kKeysToggle || i == kKeysButton); }
 hostos::Rect toggle_rect(int i)
 {
-    double size = 44, gap = 6;
+    const double k = units_per_point();
+    double size = 44 * k, gap = 6 * k, edge = 6 * k;
     if (i == kKeysButton) return keys_rect();
-    if (i < 0) return hostos::Rect{usable.x + usable.w - 6 - 2 * size, usable.y + 6, 2 * size, size};
+    if (i < 0) return hostos::Rect{usable.x + usable.w - edge - 2 * size, usable.y + edge, 2 * size, size};
     int slot = touch_auto && i > kKeysToggle ? i - 1 : i;     // no gap where Keys is not shown
-    return hostos::Rect{usable.x + 6, usable.y + 6 + slot * (size + gap), size, size};
+    return hostos::Rect{usable.x + edge, usable.y + edge + slot * (size + gap), size, size};
 }
 // The drawn controls shown now: the toggles (play), or one floating button (-2, -3).
 int shown_buttons(int *first)
@@ -2103,8 +2113,10 @@ void draw_overlay(float density)
         SDL_RenderRect(renderer, &box);
         char label[8];
         snprintf(label, sizeof label, "%s", i == kSkipButton ? "SKIP" : i == kKeysButton ? "KEYS" : toggles[i].label);
-        float text_scale = density * 1.25f;
         float tw = 8.0f * (float)strlen(label);
+        // 1.25 times the debug font, narrower for a label wider than its button (A-MOVE: 60 points in 44).
+        const float upp = (float)units_per_point();
+        float text_scale = density * std::min(1.25f * upp, ((float)r.w - 6 * upp) / tw);
         SDL_SetRenderScale(renderer, text_scale, text_scale);
         SDL_RenderDebugText(renderer, (box.x + box.w / 2) / text_scale - tw / 2, (box.y + box.h / 2) / text_scale - 4, label);
         SDL_SetRenderScale(renderer, 1, 1);
