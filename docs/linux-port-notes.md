@@ -26,6 +26,16 @@ YR campaign-won replay diverges and the mission is lost or never ends), the Red 
 keys first: the `ALL02S` save's view does not show Tanya and the GIs at 1024x768). The Mac, iOS and Windows targets were
 not rebuilt in that cycle.
 
+Upstream `af56539` (PR #30, lastowl: Linux `.rar` mod import through libarchive, and the YR checks pinning 800x600)
+was merged on 2026-12-18: libarchive is now built on Linux too (`platform/sdl/libarchive/linux/config.h`,
+`platform/sdl/mod_import.cpp` reading `.rar` with it and falling back to glibc's `C.UTF-8` locale), the `mod-import`
+ctest runs on Linux (169 tests), and the six YR checks pin `ScreenWidth=800`/`ScreenHeight=600` in their write
+folder's RA2MD.INI themselves. The fork's tree already had the same 800x600 pinning in those six scripts (with the
+reason recorded beside it, core-log entry 79), so the merge kept that and dropped the duplicate writes; the Notes'
+Known issues had already been rewritten by upstream and were taken as written. After the merge `build/conv` builds
+and the six YR checks (`yr-native-skirmish-smoke`, `-zoom-abort`, `-skirmish-score`, `-controls`, `-map-zoom`,
+`-interface-size`), `mod-import-build` and `mod-import` all pass (8 of 8).
+
 Saves (with the 0.1.2 Mac and Windows builds): Red Alert 2 saves went both ways between Linux and Windows 11, Windows
 under Wine, and the Mac. Yuri's Revenge saves went both ways between Linux and the Mac. Yuri's Revenge saves between
 Linux and Windows have not been tried. Saves made by the original game (Steam's game.exe on Windows) load on Linux and
@@ -115,8 +125,8 @@ the install they were written against. Steam's RA2.INI says 640x480, so on Linux
 - **OS seams**: `port/src/os_linux.cpp` (clocks, thread ids, `statfs` and `/proc/self/mounts`, `sysinfo`,
   `REG_RIP`/`REG_RBP`) and `platform/linux/host_linux.cpp` (`/proc/self/exe`, XDG folders, fork/exec for the crash
   report and relaunch, `xdg-open`). `original_save.cpp` finds the image with `dl_iterate_phdr`; `wsock32.cpp` sets
-  no `sin_len`; `mod_import.cpp` unpacks mods with zlib as the Mac does; the window icon comes from game.exe as on
-  Windows.
+  no `sin_len`; `mod_import.cpp` unpacks mods with zlib and libarchive (`.rar`) as the Mac does; the window icon comes
+  from game.exe as on Windows.
 - **One-game host** (`yr/combined/one_game.cpp`): each engine `.so` is copied into an anonymous memory file
   (`memfd_create`) and opened with `dlopen("/proc/self/fd/<n>")`, so each start gets fresh data and nothing is written
   to disk. The descriptor stays open: glibc also matches a loaded object by its path text, and a reused descriptor
@@ -127,29 +137,24 @@ the install they were written against. Steam's RA2.INI says 640x480, so on Linux
 
 ## Known issues
 
-These Yuri's Revenge checks failed on Linux (2026-12-15, on 0.1.5, at 1x on a 1920x1080 display; the converged run of 2026-12-18 above did not see them):
+Six Yuri's Revenge checks listed here before (`yr-native-skirmish-smoke`, `yr-native-zoom-abort`,
+`yr-native-skirmish-score`, `yr-native-controls`, `yr-native-map-zoom`, `yr-native-interface-size`) were not Linux
+faults: their scripted clicks are at 800x600 positions, and they ran at whatever size the install's RA2MD.INI set (a
+1024x768 install gave the same failures on Linux and on the Mac). Each now writes `ScreenWidth=800`,
+`ScreenHeight=600` into its own write folder's RA2MD.INI, and they pass on Linux with a 1024x768 install (Ubuntu
+26.04 in Docker, x86_64 under emulation, Xvfb). Under emulation `yr-native-zoom-abort` sometimes reached the main
+menu only after 65 s of its 70 (every frame is dumped); with `--seconds 160` it passed (6 dialogs shown).
 
-- `yr-native-skirmish-smoke`, `yr-native-zoom-abort`: after a skirmish is aborted, the skirmish setup is not shown
-  again (4 dialogs shown).
-- `yr-native-skirmish-score`: the score screen never shows (the dialogs stop at MainMenu, SinglePlayerMenu,
-  SkirmishGame).
-- `yr-native-controls`: with the modern control scheme, a right click on open ground gives no move order, a Shift
-  click on a build icon does not queue five, and a double click on a tank does not select the tanks on the screen.
-- `yr-native-map-zoom`: at Map zoom 2x the game's mode is not made twice the window's (render scale 2), the view is
-  never half the window's tactical area, and the in-game menu is not laid out at the window's size.
-- `yr-native-interface-size`: at Game interface size 1.5x the new game's sidebar surface is not 400 of 600 rows, and
-  the play window is 1365x800 where 884 wide is expected. This and `yr-native-map-zoom` failed the same way on a 2x
-  display, so the display's scale is not the cause.
 - `yr-native-lan-lobby`, `yr-native-lan-pair`: the second game never lists the host's game. The test machine's
   firewall (ufw) drops the default ports, and these scripts have neither the firewall skip nor the
-  `RA2_LAN_PAIR_PORT` setting that `tests/lan_pair.py` has. Giving them both is a follow-up.
-
-Passing again on 0.1.5: `yr-native-campaign-won-sov07` (a crash, fixed by `-fno-lifetime-dse`), `mission-soak-yr-soviet`,
-and `yr-native-chrono-swirl` and `one-game-menu-backdrop`, which failed on a 2x display and pass at 1x.
+  `RA2_LAN_PAIR_PORT` setting that `tests/lan_pair.py` has. Giving them both is a follow-up. (Under emulation in
+  Docker the two games do hear each other, but the lobby never stays idle long enough for the scripts' `s2` clicks,
+  so the emulated run tells nothing here.)
 
 ## Not done yet
 
-- A full run of the 163 checks on 0.1.5 (the last was on 0.1.4), and the AddressSanitizer and UBSan builds (the 167-test run of the converged tree is in the Status section above).
+- A full run of the 163 checks on 0.1.5 (the last was on 0.1.4), and the AddressSanitizer and UBSan builds (the
+  167-test run of the converged tree is in the Status section above).
 - Yuri's Revenge saves between Linux and Windows, and LAN games between Linux and the Mac or Windows.
 - Rebuilding the Mac, iOS and Windows targets with these changes.
 - Packaging (no AppImage or Flatpak). aquasock has offered a Linux tarball as a follow-up pull request.
