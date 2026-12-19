@@ -95,3 +95,33 @@ Next fork-only PR: the `ldprgmgr.cpp` null check in `yr/fixups.json` (skirmish l
 - User Test: N/A
 
 ---
+
+## 4 COMMIT Unreleased 2026-12-18T20:28:50-07:00
+
+#### Coming From:
+
+Unreleased 20308f5
+
+#### Purpose:
+
+Open the third fork-only bug fix against upstream as its own pull request: the null-entry dereference in YR's `LoadProgressMgr::Draw` that crashed a skirmish loading screen for any game mode other than plain Battle.
+
+#### Outcome:
+
+PR #38 (`pr/yr-ldprgmgr-null`, branch from upstream `af56539`, one commit `3b03154`, one file) is open upstream: `yr/fixups.json` gains one row for `src/ldprgmgr.cpp` (`entry != NULL &&` before the `Text48`/`Text44` check). The defect was confirmed on upstream's vendor tree: `vendor/ra2-decomp/src/ldprgmgr.cpp` line 559 dereferences `entry` after `FUN_0049E400` returns false without writing `*out`, and the generated `build/conv/gen-yr/units/ldprgmgr.cpp` shows the guard at line 560. On the PR branch `build/conv` built cleanly and four YR tests passed in parallel: `yr-native-skirmish-layout` (47.11 s), `yr-native-skirmish-smoke` (75.36 s), `yr-native-skirmish-score` (110.42 s) and `yr-native-skirmish-long` (640.41 s) (`/tmp/ctest-pr-ldprgmgr.log`); those runs select Battle, so the non-Battle branch itself was not exercised by an automated test, as stated in the PR body. `main` is back on `20308f5` with `build/conv` rebuilt. The row is appended at the tail of `yr/fixups.json`, so it conflicts with PRs #33 and #37 at merge time. Core-syntax audit passed: `.ai/core.md` is unchanged, entry 4 has the six canonical sections in order and the log holds 4 of 100 entries.
+
+#### Next Steps:
+
+Next fork-only PR: the `ownrdraw` `WM_TIMER` forwarding row (`ra2/fixups.json` and `yr/fixups.json`), then the `user32` class-name casing, the click suppression outside dialogs, the list box wheel and keyboard, the `mouse_move` button flags, the present throttle, the nominal display size, the focus default with P110, the Scale movies enhancement, the software-renderer option and the two test fixes. PRs #36, #37 and #38 await review; PR #32 still awaits the glibc, libc++ and `--launcher` review items; the full 169-test suite has not been rerun on the merged tree.
+
+#### Files Modified:
+
+- yr/fixups.json
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---
