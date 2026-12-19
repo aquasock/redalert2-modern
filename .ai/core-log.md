@@ -3006,3 +3006,33 @@ The Linux-native suite now has no skips and no failures: 167 tests, the 33 campa
 - User Test: N/A
 
 ---
+
+## 100 COMMIT Unreleased 2026-12-18T19:05:00-07:00
+
+#### Coming From:
+
+Unreleased 575f9ca
+
+#### Purpose:
+
+Record the results of the converged Linux-native test cycle in the Linux port notes.
+
+#### Outcome:
+
+`docs/linux-port-notes.md` gained a paragraph in its Status section recording the converged-tree run of 2026-12-18 (`build/conv`, upstream main `f94dd5b` with the fork's fixes, `/home/vash/Games/.yrcombined`): the whole Linux-native suite passes, 167 tests, no failures and no skips; the three test fixes and the present-throttle host fix from core-log entry 94; the five rows that had skipped on the install now passing with the user's saves present and the touch-cross pan fix; and the 33 campaign-won rows passing once the game folder was completed. It names what the folder needs on Linux, found by the suite (entries 97-99): the YR 1.001 patch's `expandmd01.mix` beside `ra2md.mix`, the Red Alert 2 1.006 patch's `ra2.mix` (281,888,480 bytes), and the user's own `ALL01T.sav` and `ALL02S.sav` for the save and touch-cross rows (the cross scripts pan the view down and left with the arrow keys first, since the `ALL02S` save's view does not show Tanya and the GIs at 1024x768). The Known issues heading now says those failures were on 0.1.5 on a CachyOS desktop and that the converged run did not see them; the Not done yet bullet on a 0.1.5 full run points to the Status section's converged-tree run. The core-syntax audit was performed: `.ai/core.md` is unchanged and shows no diff, this entry carries the six canonical sections in order ending with `---`, its number follows entry 99 and the log holds 100 entries against the 100-entry limit, it lists no `.ai/` path under Files Modified, and no settled history was rewritten.
+
+#### Next Steps:
+
+The active log is at its 100-entry limit: the next entry must first archive `.ai/core-log.md` as a timestamped tar.gz under `.ai/archived_logs`, clear the log, and add the handoff as entry 1 (core.md, core-syntax.md). No other work remains from this cycle: the 167-test Linux-native suite passes on `build/conv` with `/home/vash/Games/.yrcombined` as completed (expandmd01.mix linked, 1.006-patched ra2.mix, ALL01T.sav and ALL02S.sav linked).
+
+#### Files Modified:
+
+- docs/linux-port-notes.md
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---

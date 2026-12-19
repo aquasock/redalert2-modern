@@ -13,6 +13,19 @@ branch has 163 checks. The last full run (2026-12-11, before the rebase) had 14 
 the other 12 (the Yuri's Revenge and one-game rows) were run again on 0.1.5: 4 pass and 8 still fail (Known issues,
 below).
 
+On the converged tree (upstream main `f94dd5b` with the fork's fixes, `build/conv`, `/home/vash/Games/.yrcombined`,
+2026-12-18): the whole Linux-native suite passes, 167 tests, no failures and no skips. Three test fixes and a host fix
+went in (`tests/shell_paths.py`, `tests/menu_movie.py`, `yr/tests/yr_controls.py`, `platform/sdl/host.cpp`'s present
+throttle, core-log entry 94); then the 5 rows that had skipped on the install passed once the game folder was completed;
+the 33 campaign-won rows failed until the folder was completed. What the folder needs on Linux (all three
+found by the suite, core-log entries 97-99): the YR 1.001 patch's `expandmd01.mix` beside `ra2md.mix` (without it every
+YR campaign-won replay diverges and the mission is lost or never ends), the Red Alert 2 1.006 patch's `ra2.mix`
+(281,888,480 bytes; the disc's unpatched `ra2.mix` leaves every RA2 campaign-won replay's object IDs one off, so the
+`@^id` clicks miss), and the user's own saves (`ALL01T.sav`, `ALL02S.sav`) for `ra2-native-resave`,
+`ra2-native-original` and the three `ra2-main-touch-cross-*` rows (which also pan the view down and left with the arrow
+keys first: the `ALL02S` save's view does not show Tanya and the GIs at 1024x768). The Mac, iOS and Windows targets were
+not rebuilt in that cycle.
+
 Saves (with the 0.1.2 Mac and Windows builds): Red Alert 2 saves went both ways between Linux and Windows 11, Windows
 under Wine, and the Mac. Yuri's Revenge saves went both ways between Linux and the Mac. Yuri's Revenge saves between
 Linux and Windows have not been tried. Saves made by the original game (Steam's game.exe on Windows) load on Linux and
@@ -114,7 +127,7 @@ the install they were written against. Steam's RA2.INI says 640x480, so on Linux
 
 ## Known issues
 
-These Yuri's Revenge checks fail on Linux (2026-12-15, on 0.1.5, at 1x on a 1920x1080 display):
+These Yuri's Revenge checks failed on Linux (2026-12-15, on 0.1.5, at 1x on a 1920x1080 display; the converged run of 2026-12-18 above did not see them):
 
 - `yr-native-skirmish-smoke`, `yr-native-zoom-abort`: after a skirmish is aborted, the skirmish setup is not shown
   again (4 dialogs shown).
@@ -136,7 +149,7 @@ and `yr-native-chrono-swirl` and `one-game-menu-backdrop`, which failed on a 2x 
 
 ## Not done yet
 
-- A full run of the 163 checks on 0.1.5 (the last was on 0.1.4), and the AddressSanitizer and UBSan builds.
+- A full run of the 163 checks on 0.1.5 (the last was on 0.1.4), and the AddressSanitizer and UBSan builds (the 167-test run of the converged tree is in the Status section above).
 - Yuri's Revenge saves between Linux and Windows, and LAN games between Linux and the Mac or Windows.
 - Rebuilding the Mac, iOS and Windows targets with these changes.
 - Packaging (no AppImage or Flatpak). aquasock has offered a Linux tarball as a follow-up pull request.
