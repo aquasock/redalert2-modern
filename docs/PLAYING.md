@@ -188,16 +188,17 @@ download under Wine.
 ### The native Linux build
 
 The Linux release is `RA2-linux-x64.tar.gz`: RA2 built for 64-bit **Linux on x86_64**, with no Wine and no
-emulation. It needs glibc 2.43 or later and SDL3 (Ubuntu 26.04 or later; `sudo apt install libsdl3-0`). Unpack it
-and run:
+emulation. It needs glibc 2.38 or later and SDL3 (`libsdl3-0`; on Ubuntu 26.04 or later `sudo apt install libsdl3-0`).
+Unpack it and run:
 
 ```
 RA2/ra2yr-native --data-dir "<your game folder>"
 ```
 
 It opens Red Alert 2; Yuri's Revenge is in the same program's main menu (the switch above the buttons), or start it
-directly with `--game=yr`. Yuri's Revenge reads Red Alert 2's files from the same folder, so both games install into
-one folder. Keep `ra2yr-native` beside `ra2-engine.so` and `yr-engine.so`.
+directly with `--game=yr`; `--launcher` shows the game picker (Red Alert 2 or Yuri's Revenge) first. Yuri's Revenge
+reads Red Alert 2's files from the same folder, so both games install into one folder. Keep `ra2yr-native` beside
+`ra2-engine.so` and `yr-engine.so`.
 
 Run `RA2/install-desktop.sh` once to add an application-menu entry: it writes
 `~/.local/share/applications/ra2.desktop` and the icon for wherever the folder is unpacked, so run it again if the
