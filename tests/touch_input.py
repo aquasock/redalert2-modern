@@ -118,15 +118,19 @@ SCRIPTS['bar-snap'] = ['100 tdown @MTNK', '100 tup @MTNK',
 SCRIPTS['bar-snap-zoom'] = SCRIPTS['bar-snap']
 SNAPPED = re.compile(r'^touch: (tap|hold) at -?\d+,-?\d+ snapped to the command bar button at (-?\d+),(-?\d+)$', re.M)
 # Allied mission 2's start (C18): '@E1' is the player's first GI, '@TANY' Tanya (the Germans').
-SCRIPTS['cross-classic'] = ['20 tdown @E1', '20 tup @E1', '60 tdown @TANY', '60 tup @TANY',
-                            '100 tdown @E1:1', '100 tup @E1:1', '140 tdown @TANY', '140 tup @TANY']
+# The save's saved view does not show Tanya and the GIs on a 1024x768 screen (the Linux checks'
+# test-data resolution): the arrow keys pan the view down and left first so the taps' points are on
+# screen (the scroll eases toward the key's target over the frames that follow the keyup).
+CROSS_PAN = ['5 keydown Down', '5 keydown Left', '25 keyup Left', '45 keyup Down']
+SCRIPTS['cross-classic'] = CROSS_PAN + ['70 tdown @E1', '70 tup @E1', '110 tdown @TANY', '110 tup @TANY',
+                                        '150 tdown @E1:1', '150 tup @E1:1', '190 tdown @TANY', '190 tup @TANY']
 SCRIPTS['cross-modern'] = SCRIPTS['cross-classic']
-SCRIPTS['cross-mouse'] = ['20 click @E1', '60 click @TANY']
+SCRIPTS['cross-mouse'] = CROSS_PAN + ['70 click @E1', '110 click @TANY']
 # Cases that load the original's own save of a mission instead of a skirmish (C18).
 SAVES = {'cross-classic': 'ALL02S.sav', 'cross-modern': 'ALL02S.sav', 'cross-mouse': 'ALL02S.sav'}
 # The run's last frame per case (each tank order takes under 100 frames to arrive).
 FRAMES = {'two-finger': 240, 'attack-move': 660, 'modern': 620, 'second-classic': 380, 'second-modern': 380,
-          'team-hold': 560, 'cross-classic': 180, 'cross-modern': 180, 'cross-mouse': 120}
+          'team-hold': 560, 'cross-classic': 240, 'cross-modern': 240, 'cross-mouse': 180}
 # Extra environment per case.
 ENV = {'modern': {'RA2_NATIVE_ENHANCEMENTS': 'controls=modern'},
        'second-classic': {'RA2_NATIVE_ENHANCEMENTS': 'controls=classic'},
@@ -226,14 +230,14 @@ def cross_problems(st, case):
         return lambda state: state[0] == 1 and not tanya_selected(state) and len(gis(state)) > n and gis(state)[n][0]
     tanya = lambda state: state[0] == 1 and tanya_selected(state)
     if case == 'cross-mouse':
-        want = [((40, 60), 'the first GI selected', ok_gi(0)),
-                ((80, 120), "the original's click: the GI moves to Tanya, still selected",
+        want = [((100, 120), 'the first GI selected', ok_gi(0)),
+                ((140, 180), "the original's click: the GI moves to Tanya, still selected",
                  lambda state: ok_gi(0)(state) and gis(state)[0][1] == 2)]
     else:
-        want = [((40, 60), 'the first GI selected', ok_gi(0)),
-                ((80, 100), 'Tanya selected instead', tanya),
-                ((120, 140), 'the second GI selected instead', ok_gi(1)),
-                ((160, 180), 'Tanya selected again', tanya)]
+        want = [((100, 120), 'the first GI selected', ok_gi(0)),
+                ((140, 160), 'Tanya selected instead', tanya),
+                ((180, 200), 'the second GI selected instead', ok_gi(1)),
+                ((220, 240), 'Tanya selected again', tanya)]
     problems = []
     for (lo, hi), what, ok in want:
         frames = [f for f in sorted(k for k in st if k is not None) if lo <= f <= hi]
