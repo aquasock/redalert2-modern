@@ -544,3 +544,33 @@ The remaining fork-only backlog is the optional software-render diagnostic build
 - User Test: N/A
 
 ---
+
+## 18 COMMIT Unreleased 2026-12-19T21:26:56-07:00
+
+#### Coming From:
+
+Unreleased 19ded9b
+
+#### Purpose:
+
+Hand the project to a fresh agent at the end of the 2026-12-19 session, with the live branch, PR, build and test state recorded.
+
+#### Outcome:
+
+Handoff state at the end of 2026-12-19. **Remotes:** local and `fork/main` are at `19ded9b`, 26 ahead of `origin/main` (`19fbd8a`) and never behind; do not push `origin` or `wormeyman` (core.md: only aquasock's repos). **Today's sync:** upstream `origin/main` `19fbd8a` (PRs #36-#39 merged 2026-12-19T20:49Z, plus lastowl's #33/#11 and `572bded`'s Bug fixes enhancement and `19fbd8a`'s lane P111) was merged into `main` as `b96fc2a`; four conflicts were resolved (kept the fork's Scale movies beside upstream's touch/bug-fixes rows in `platform/sdl/enhancements.cpp`, took upstream's bug-fixes-gated WM_TIMER rows in `ra2/fixups.json`, took upstream's `yr/fixups.json` rows and re-appended the fork's P110 row, combined `tests/touch_input.py`'s `attack-move-oneshot` frames with the fork's cross-pan frame counts), and the 11 targeted ctests passed (`/tmp/ctest-merge19fbd8a.log`). **Open upstream PRs from the fork (aquasock), all MERGEABLE/CLEAN with no comments or reviews yet:** #32 `linux-release-tarball` at `e285d18`, rebased onto `19fbd8a` with the 2026-12-19 review items addressed (Mike's `<features.h>`/`__STDC__` block in `platform/linux/dialect_linux.hpp` for glibc 2.35; `libSDL3.so.0` bundled with `RUNPATH $ORIGIN` and its licence, `make_release_linux.sh` checking `$ORIGIN` and the bundled SDL; `tools/host_tools.py` versioned LLVM names; docs/notices to 2.35), awaiting Mike's Ubuntu 22.04 container rebuild (the 2.35 floor is not verified on this glibc 2.43 host, where the trial used `RA2_LINUX_GLIBC=2.43`); #41 `pr/user32-class-casing` (`3c5bdea`, `canonical_class` in `CreateWindowExA`); #42 `pr/user32-click-outside-dialog` (`7345bc1`, drop button messages hitting the main window while a dialog is shown); #43 `pr/listbox-wheel-keys` (`c2e68c8`, wheel via `LB_GETTOPINDEX`/`LB_SETTOPINDEX`, `WM_KEYDOWN` keys); #44 `pr/mouse-move-button-flags` (`0868bdb`, `WM_MOUSEMOVE` wParam `MK_LBUTTON`/`MK_RBUTTON`); #45 `pr/present-throttle` (`33b13e2`, one present per display refresh); #46 `pr/nominal-display-size` (`f0fdbed`, `RB_Nominal_Size`); #47 `pr/focus-default-p110` (`8152786`, focus reports ignored unless the host pauses, plus the lane P110 `Restore_Surface` row); #48 `pr/scale-movies` (`5f1f131`, Scale movies enhancement). Each PR branch is on `fork` and was built and checked with two or three targeted ctests on `build/conv` (`/tmp/ctest-pr-*.log`). **Remaining fork-only on `main` (not yet offered upstream):** the software-render diagnostic option (`CMakeLists.txt` `RA2_NATIVE_SOFTWARE_RENDER` and `host.cpp`), the `RA2_NATIVE_PRESENT_TRACE` block and its `#include <chrono>` in `host.cpp`, the small test fixes (`tests/shell_paths.py` lowercase `ra2.ini`, `tests/menu_movie.py` two consecutive red dumps, `tests/touch_input.py` `CROSS_PAN`), the four YR tests' cosmetic `SETTINGS` refactor, and fork-local docs/tooling (`tools/play_session.sh`, `docs/perf-skirmish.md`, the README Performance section, `docs/linux-port-notes.md` status notes); `yr/glue/yr_twins.cpp`'s extra definitions stay withdrawn (upstream resolves those names by address alias). **Build state:** `build/conv` (Release, clang 21, Ninja, data `/home/vash/Games/.yrcombined`) is rebuilt to `main` `19ded9b` and clean; `dist/RA2-linux-x64.tar.gz` (9,915,510 bytes) is a trial from the PR #32 branch at `e285d18` with the README temporarily saying glibc 2.43 (reverted), not from `main` and not a release. **Test state:** the full Linux-native suite was last passed at 167 tests on `8cdcbb2`; it has not been rerun on the merged tree, by the owner's 2026-12-19 decision that a rebase does not require the full suite: targeted tests per change, and fixup-only PRs are validated by build and generated code only. Nothing is running. The `archived_logs` tar.gz is not to be read without approval. Core-syntax audit passed: `.ai/core.md` is unchanged (SHA-256 fa5120...), entry 18 has the six canonical sections in order with `N/A` stages for a control-only handoff, and the log holds 18 of 100 entries.
+
+#### Next Steps:
+
+Monitor the nine open upstream PRs (#32 and #41-#48) and handle Mike's or Eric's review comments or merge conflicts (the fixup-json PRs #47 and any later fixups tail rows may conflict with each other); await Mike's Ubuntu 22.04 container rebuild on #32; decide whether to offer the remaining small items (software-render diagnostic, PRESENT_TRACE, the test fixes) or leave the diagnostic and fork-local ones on the fork; rerun the full 169-test suite on `build/conv` when wanted.
+
+#### Files Modified:
+
+None.
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---
