@@ -60,7 +60,8 @@ On a Mac with Apple silicon:
 
 **Linux (x86_64) is built and tested by contributors. The maintainer has not tested it.** It is built with clang,
 libc++ and lld, and `packaging/make_release_linux.sh` makes its release tarball (`dist/RA2-linux-x64.tar.gz`, which
-needs glibc 2.38 or later and SDL3; `ra2yr-native --launcher` shows the launcher, the game picker, first). Its
+needs glibc 2.35 or later and carries its own SDL3, so no packages are needed; `ra2yr-native --launcher` shows the
+launcher, the game picker, first). Its
 automated checks reach the menus, play skirmishes and a two-player LAN game, and save and load games. Red Alert 2
 saves have gone both ways between Linux and the Mac and Windows builds, and Yuri's Revenge saves between Linux and
 the Mac. Some Yuri's Revenge checks still fail on Linux; `docs/linux-port-notes.md` lists them.
@@ -94,10 +95,12 @@ their own Apple ID (`docs/PLAYING.md`).
 
 The Linux release is its own script (`packaging/make_release_linux.sh`), because the Linux binaries have to be built
 on Linux and `make_release.sh` packages from a Mac. It builds both games with `./build.sh linux-one`, links libc++ and
-libc++abi into them statically (`-DRA2_LINUX_STATIC_LIBCXX=ON`), writes
+libc++abi into them statically (`-DRA2_LINUX_STATIC_LIBCXX=ON`), bundles `libSDL3.so.0` beside them with
+`RUNPATH $ORIGIN` (built in an Ubuntu 22.04 container, glibc 2.35), writes
 `dist/RA2-linux-x64.tar.gz` with the same licence and source notices, and asserts what the tarball requires: the
-newest `GLIBC_` symbol any of its three files asks for must be no newer than the version it records (2.38 at
-present), and the release README must state that same version and name the desktop installer it carries.
+newest `GLIBC_` symbol any of its files or the bundled SDL asks for must be no newer than the version it records
+(2.35 at present), `$ORIGIN` must be the only run path, and the release README must state the same glibc version and
+name the desktop installer it carries.
 
 ### Building on a Windows PC
 

@@ -133,7 +133,8 @@ menu only after 65 s of its 70 (every frame is dumped); with `--seconds 160` it 
 - A full run of the 163 checks on 0.1.5 (the last was on 0.1.4), and the AddressSanitizer and UBSan builds.
 - Yuri's Revenge saves between Linux and Windows, and LAN games between Linux and the Mac or Windows.
 - Rebuilding the Mac, iOS and Windows targets with these changes.
-- Packaging: the tarball (`packaging/make_release_linux.sh`, `RA2-linux-x64.tar.gz`) is the only format; no AppImage or Flatpak.
+- Packaging: the tarball (`packaging/make_release_linux.sh`, `RA2-linux-x64.tar.gz`, glibc 2.35+, bundled SDL3) is
+  the only format; no AppImage or Flatpak.
 
 ## Prior art
 

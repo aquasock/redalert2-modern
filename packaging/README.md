@@ -14,7 +14,7 @@ app as an unsigned `dist/RA2-ios-unsigned.ipa`, each with the notices, plus the
 release notes and SHA-256 sums. It refuses a signed or provisioned iOS bundle and
 any game data, and runs the asset audits (header of the script). The player guide
 is `docs/PLAYING.md`. The Linux release is `make_release_linux.sh` (runs on Linux):
-`dist/RA2-linux-x64.tar.gz`, the combined `ra2yr-native` with its two engines, the
+`dist/RA2-linux-x64.tar.gz`, the combined `ra2yr-native` with its two engines and the bundled `libSDL3.so.0`, the
 desktop installer `install-desktop.sh`, an icon and the same notices, with the
 glibc floor and game-data checks the script's header lists.
 

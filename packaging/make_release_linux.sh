@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Builds the Linux binary release into dist/:
 #
-#   RA2-linux-x64.tar.gz     ra2yr-native with ra2-engine.so and yr-engine.so (both games in one program), an icon,
+#   RA2-linux-x64.tar.gz     ra2yr-native with ra2-engine.so and yr-engine.so (both games in one program), libSDL3.so.0
+#                            (the SDL3 shared library the three files link, found through RUNPATH $ORIGIN), an icon,
 #                            install-desktop.sh (writes the menu entry for wherever this folder is unpacked), README.txt
-#                            and licenses/ (Linux x86_64, glibc 2.38+)
+#                            and licenses/ (Linux x86_64, glibc 2.35+)
 #   SHA256SUMS-linux.txt     the SHA-256 of the tarball
 #
 #   packaging/make_release_linux.sh [--no-build] [--allow-dirty] [--game-exe <game.exe>] [--yr-exe <gamemd.exe>]
@@ -21,9 +22,11 @@
 # process, and an ended engine's handlers run through its DT_FINI_ARRAY. Yuri's Revenge still needs Red Alert 2's
 # files in the same folder (docs/PLAYING.md, "Yuri's Revenge on Linux"), and the one binary is given that one path.
 #
-# The tarball does not bundle SDL3: the binary is linked against the distribution's. libc++ and libc++abi are linked
-# statically (RA2_LINUX_STATIC_LIBCXX=ON): most desktops do not install the distribution's libc++ runtime. The glibc
-# the binary needs is asserted below so the README's stated requirement cannot drift from the artifact.
+# The tarball bundles SDL3: libSDL3.so.0 sits beside the three binaries, which find it through RUNPATH $ORIGIN
+# (Ubuntu 22.04 and Debian 12, the distributions that carry the glibc floor, do not package SDL3). libc++ and
+# libc++abi are linked statically (RA2_LINUX_STATIC_LIBCXX=ON): most desktops do not install the distribution's libc++
+# runtime. The glibc the binaries and the bundled SDL need is asserted below so the README's stated requirement cannot
+# drift from the artifact.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
@@ -43,15 +46,16 @@ say() { printf '%s\n' "$*" >&2; }
 die() { printf 'make_release_linux: %s\n' "$*" >&2; exit 1; }
 [[ "$(uname -s)" == Linux ]] || die "the Linux release is built on Linux"
 
-# The glibc the artifact requires, as the README states it. The check below fails if any binary needs anything
-# newer, because a reader installing on the stated version would otherwise get a loader error instead of a game.
-# The pthread and sqrtf floors are gone: thread ids use syscall(SYS_gettid), and the units' sqrtf call (clang
-# -frounding-math keeps it a call) is wrapped to the original sqrtf@GLIBC_2.2.5 (port/src/os_linux.cpp and the
-# Linux links' --wrap=sqrtf). What remains is 2.38, for glibc's __isoc23_strtol/__isoc23_sscanf family: headers of
-# glibc 2.38 and later redirect strtol to them when compiled with _GNU_SOURCE (clang defines it for C++ on Linux).
-# Building in an older container (Ubuntu 22.04, glibc 2.35) avoids those symbols and lowers the floor to 2.35; pass
-# RA2_LINUX_GLIBC=2.35 there and update the READMEs to the same version.
-glibc_required="${RA2_LINUX_GLIBC:-2.38}"
+# The glibc the artifact requires, as the README states it. The check below fails if any binary or the bundled SDL
+# needs anything newer, because a reader installing on the stated version would otherwise get a loader error instead
+# of a game. The pthread and sqrtf floors are gone: thread ids use syscall(SYS_gettid), and the units' sqrtf call
+# (clang -frounding-math keeps it a call) is wrapped to the original sqrtf@GLIBC_2.2.5 (port/src/os_linux.cpp and the
+# Linux links' --wrap=sqrtf). The release is built in an Ubuntu 22.04 container (glibc 2.35): its headers avoid
+# the __isoc23_strtol/__isoc23_sscanf family that glibc 2.38+ headers redirect strtol to under _GNU_SOURCE, and
+# platform/linux/dialect_linux.hpp reads <features.h> with __STDC__ for 2.35's <sys/cdefs.h>; the floor that remains
+# is 2.35 (hypotf@GLIBC_2.35 in the engines). Compiled against glibc 2.38+ headers, a local trial asks for 2.38:
+# pass RA2_LINUX_GLIBC=2.38 for that trial, not for the release artifact.
+glibc_required="${RA2_LINUX_GLIBC:-2.35}"
 
 if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
   [[ $allow_dirty == 1 ]] || die "the working tree has uncommitted changes: commit them first (or --allow-dirty for a trial)"
@@ -72,6 +76,17 @@ host_bin="$rb/linux-one/ra2yr-native"
 engines=("$rb/linux-one/ra2-engine.so" "$rb/linux-one/yr-engine.so")
 [[ -x "$host_bin" ]] || die "$host_bin is missing: build it (without --no-build)"
 for e in "${engines[@]}"; do [[ -f "$e" ]] || die "$e is missing: build it (without --no-build)"; done
+
+# The SDL3 the build linked: the release ships it beside the binaries. RA2_SDL_LIB names it explicitly (a source
+# build in a prefix); otherwise the path ldd resolves for the host names the library the link actually used.
+sdl_lib="${RA2_SDL_LIB:-}"
+if [[ -z "$sdl_lib" ]]; then
+  sdl_lib=$(ldd "$host_bin" 2>/dev/null | awk '/libSDL3\.so\.0 =>/{print $3; exit}') || true
+fi
+[[ -n "$sdl_lib" && -f "$sdl_lib" ]] ||
+  die "could not find the libSDL3.so.0 the build linked (set RA2_SDL_LIB to its path)"
+sdl_lib=$(readlink -f "$sdl_lib")
+say "SDL3: bundling $sdl_lib as libSDL3.so.0"
 
 dist="$root/dist"
 stage=$(mktemp -d "${TMPDIR:-/tmp}/ra2-release-linux.XXXXXX")
@@ -128,47 +143,58 @@ app="$stage/RA2"
 mkdir -p "$app/licenses" "$app/share/icons/hicolor/256x256/apps"
 install -m 0755 "$host_bin" "$app/ra2yr-native"
 for e in "${engines[@]}"; do install -m 0644 "$e" "$app/$(basename "$e")"; done
+install -m 0644 "$sdl_lib" "$app/libSDL3.so.0"
 install -m 0644 packaging/icon/ra2-ico-256.png "$app/share/icons/hicolor/256x256/apps/ra2.png"
 # The desktop entry is written by the tarball's own installer, which knows where the folder was unpacked: a fixed
 # Exec=ra2yr-native in the archive does nothing from a menu (lane HOST-012).
 install -m 0755 packaging/install-desktop.sh "$app/install-desktop.sh"
 
-# SDL3's licence ships with the Linux build too: it is linked against the distribution's shared object, so the notice
-# is the same obligation as the Mac's.
-sdl_licence=""
-for f in /usr/share/doc/libsdl3-0/copyright /usr/share/doc/libsdl3-dev/copyright; do
-  [[ -r "$f" ]] && { sdl_licence="$f"; break; }
-done
+# SDL3's licence ships with the Linux build too: the bundled libSDL3.so.0 is the same notice obligation as the Mac's.
+# RA2_SDL_LICENSE may name the SDL source's LICENSE.txt; otherwise the distribution's package copyright is used.
+sdl_licence="${RA2_SDL_LICENSE:-}"
+if [[ -z "$sdl_licence" ]]; then
+  for f in /usr/share/doc/libsdl3-0/copyright /usr/share/doc/libsdl3-dev/copyright; do
+    [[ -r "$f" ]] && { sdl_licence="$f"; break; }
+  done
+fi
 if [[ -n "$sdl_licence" ]]; then
   packaging/notices.sh "$app/licenses" "$sdl_licence"
 else
-  say "WARNING: no SDL3 licence found (libsdl3-0 or libsdl3-dev not installed); packaging/notices.sh needs one"
+  say "WARNING: no SDL3 licence found (RA2_SDL_LICENSE, libsdl3-0 or libsdl3-dev not installed); packaging/notices.sh needs one"
   packaging/notices.sh "$app/licenses" "$root/THIRD_PARTY.md"
 fi
 need_notices "$app/licenses"
 cp "$app/licenses/README.txt" "$app/README.txt"
 
 # The program's glibc floor, asserted against what the README claims. The engines are checked too: a player loads
-# them through ra2yr-native, so a newer requirement there fails just as hard.
-for b in "$app/ra2yr-native" "$app/ra2-engine.so" "$app/yr-engine.so"; do
+# them through ra2yr-native, so a newer requirement there fails just as hard. The bundled SDL is in the loop: its
+# floor is the artifact's floor too.
+for b in "$app/ra2yr-native" "$app/ra2-engine.so" "$app/yr-engine.so" "$app/libSDL3.so.0"; do
   need=$(glibc_needed "$b")
   [[ -n "$need" ]] || die "could not read a GLIBC_ symbol version out of $(basename "$b")"
   ver_le "$need" "$glibc_required" ||
     die "$(basename "$b") needs glibc $need but the release claims $glibc_required (raise RA2_LINUX_GLIBC and the README's, or fix the symbol)"
   say "glibc: $(basename "$b") needs $need (release claims $glibc_required)"
-  # Nothing may come from outside the system's libraries: a build folder's path in an RPATH would not exist for a
-  # player, and any other library would have to be bundled.
-  if readelf -d "$b" | grep -qE 'RPATH|RUNPATH'; then
-    [[ -z "$(readelf -d "$b" | awk '/RPATH|RUNPATH/{print}' | grep -v '\[/usr/lib\|\[/lib')" ]] ||
-      die "$(basename "$b") keeps a run path that is not the system's: $(readelf -d "$b" | grep -E 'RPATH|RUNPATH')"
-  fi
+done
+# The game files find the bundled libSDL3.so.0 through RUNPATH $ORIGIN and nothing else; no other run path is allowed.
+for b in "$app/ra2yr-native" "$app/ra2-engine.so" "$app/yr-engine.so"; do
+  rpath=$(readelf -d "$b" | sed -n 's/.*(RPATH).*\[\(.*\)\].*/\1/p' | paste -sd: -)
+  [[ -z "$rpath" ]] || die "$(basename "$b") has an RPATH ($rpath): only RUNPATH \$ORIGIN is allowed"
+  runpath=$(readelf -d "$b" | sed -n 's/.*(RUNPATH).*\[\(.*\)\].*/\1/p' | paste -sd: -)
+  [[ "$runpath" == '$ORIGIN' ]] ||
+    die "$(basename "$b") RUNPATH is '${runpath:-none}', expected \$ORIGIN"
   missing=$(ldd "$b" | awk '/not found/{print $1}')
   [[ -z "$missing" ]] || die "$(basename "$b") needs libraries this machine lacks: $missing"
+  loaded_sdl=$(ldd "$b" | awk '/libSDL3\.so\.0 =>/{print $3; exit}')
+  [[ "$loaded_sdl" == "$app/libSDL3.so.0" ]] ||
+    die "$(basename "$b") does not load the bundled SDL3: ldd says '${loaded_sdl:-none}'"
   # libc++ and libc++abi must be inside the files (RA2_LINUX_STATIC_LIBCXX=ON), not a desktop package a player lacks.
   if readelf -d "$b" | grep -qE 'NEEDED.*libc\+\+(abi)?\.so'; then
     die "$(basename "$b") needs the shared libc++ runtime: build with -DRA2_LINUX_STATIC_LIBCXX=ON (make_release_linux.sh does)"
   fi
 done
+missing=$(ldd "$app/libSDL3.so.0" | awk '/not found/{print $1}')
+[[ -z "$missing" ]] || die "libSDL3.so.0 needs libraries this machine lacks: $missing"
 
 # The desktop installer is run once into a scratch XDG folder, so the entry it writes in the artifact is checked here:
 # the Exec line is this copy's absolute path and, where desktop-file-validate is installed, the file is valid.
