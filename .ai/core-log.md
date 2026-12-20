@@ -479,3 +479,35 @@ Continue the fork-only PR backlog on `main` one PR per fix: focus default, lane 
 - User Test: N/A
 
 ---
+
+## 16 COMMIT Unreleased 2026-12-19T21:05:15-07:00
+
+#### Coming From:
+
+Unreleased f1cd603
+
+#### Purpose:
+
+Open the next fork-only fix against upstream as its own pull request: the focus-report default (the game no longer pauses when its window loses focus) together with lane P110, which drops `Restore_Surface`'s `GameInFocus` gate in Yuri's Revenge.
+
+#### Outcome:
+
+PR #47 (`pr/focus-default-p110`, branch from upstream `19fbd8a`, one commit `8152786`, three files) is open upstream: `platform/sdl/host.cpp` defaults `ignore_system_focus` to true and derives it in `ra2_install_sdl_host` as `!pause_on_focus_loss`, so a plain launch tells the game nothing about focus and app mode (which pauses on focus loss) still does, with `RA2_NATIVE_IGNORE_FOCUS=1`/`0` overriding and a startup line `host: focus reports ignored|passed on ...` stating the rule; `yr/fixups.json` gains the lane P110 `src/dsurface.cpp` row dropping `if (!WindowedMode && !GameInFocus)` from `Restore_Surface`; `docs/PLAYING.md` no longer tells Linux readers to set `RA2_NATIVE_IGNORE_FOCUS=1`. On the PR branch `build/conv` rebuilt cleanly and the generated `gen-yr/units/dsurface.cpp` carries the P110 comment at line 293; YR startup logs read `host: focus reports ignored: the game plays on unfocused` by default, `host: focus reports passed on: the game stops while another window is in front (RA2_NATIVE_IGNORE_FOCUS)` with `RA2_NATIVE_IGNORE_FOCUS=0`, and `host: focus reports passed on ...` with `RA2_NATIVE_FOCUS_PAUSE=1`; two ctests passed: `yr-native-movie-list` (63.68 s) and `ra2-main-menu-movie` (43.92 s) (`/tmp/ctest-pr-focus.log`). `main` is back on `f1cd603` with `build/conv` rebuilt. Core-syntax audit passed: `.ai/core.md` is unchanged (SHA-256 fa5120...), entry 16 has the six canonical sections in order and the log holds 16 of 100 entries.
+
+#### Next Steps:
+
+Continue the fork-only PR backlog on `main` one PR per fix: Scale movies enhancement, software-renderer option and the test/tooling fixes; monitor PRs #32, #41-#47 and handle review or merge conflicts.
+
+#### Files Modified:
+
+- docs/PLAYING.md
+- platform/sdl/host.cpp
+- yr/fixups.json
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---
