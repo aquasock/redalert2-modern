@@ -511,3 +511,36 @@ Continue the fork-only PR backlog on `main` one PR per fix: Scale movies enhance
 - User Test: N/A
 
 ---
+
+## 17 COMMIT Unreleased 2026-12-19T21:14:38-07:00
+
+#### Coming From:
+
+Unreleased 17ed210
+
+#### Purpose:
+
+Open the next fork-only item against upstream as its own pull request: the Scale movies enhancement that enlarges a playing Bink movie at composite time.
+
+#### Outcome:
+
+PR #48 (`pr/scale-movies`, branch from upstream `19fbd8a`, one commit `5f1f131`, four files) is open upstream: `platform/sdl/enhancements.cpp` adds a `moviescale` (**Scale movies**, off/on, default off) row applied through `ra2_host_set_movie_scale`; `port/src/bink.cpp` and `port/include/ra2port/win32_port.hpp` add `set_movie_scale`/`movie_scale` and `movie_rect`, with `BinkCopyToBuffer` recording the rectangle a full movie was drawn into; `platform/sdl/host.cpp` scales that rectangle at composite time in `present_now`'s `draw_picture` (keeping the aspect, centred, `RA2_NATIVE_MOVIE_SCALE=1|0` test override), keeping the enlargement out of the game's surfaces. On the PR branch `build/conv` rebuilt cleanly; `RA2_NATIVE_ENHANCEMENTS=moviescale=on` logged `... hd vehicles off, movies on`; `tests/menu_movie.py` run both ways at 896x634 (RA2 Movies & Credits -> Play Movies -> Intro Movie, `RA2_NATIVE_WINDOW_DUMP`) passed base (`base_rc=0`, 44 movie frames) and scaled (`RA2_NATIVE_MOVIE_SCALE=1`, `scale_rc=0`, 37 frames), with the movie frame covering ~629x477 window pixels unscaled and ~833x629 scaled; two ctests passed: `ra2-main-menu-movie` (43.98 s) and `yr-native-movie-list` (63.71 s) (`/tmp/ctest-pr-movies.log`). `main` is back on `17ed210` with `build/conv` rebuilt. Core-syntax audit passed: `.ai/core.md` is unchanged (SHA-256 fa5120...), entry 17 has the six canonical sections in order and the log holds 17 of 100 entries.
+
+#### Next Steps:
+
+The remaining fork-only backlog is the optional software-render diagnostic build, the present-trace diagnostic, the small test fixes (`tests/shell_paths.py`, `tests/menu_movie.py`, `tests/touch_input.py`) and fork-local docs/tooling; monitor PRs #32 and #41-#48 and handle review or merge conflicts.
+
+#### Files Modified:
+
+- platform/sdl/enhancements.cpp
+- platform/sdl/host.cpp
+- port/include/ra2port/win32_port.hpp
+- port/src/bink.cpp
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---
