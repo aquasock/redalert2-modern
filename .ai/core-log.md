@@ -328,3 +328,33 @@ Continue the fork-only PR backlog on `main` one PR per fix: click suppression ou
 - User Test: N/A
 
 ---
+
+## 11 COMMIT Unreleased 2026-12-19T20:12:20-07:00
+
+#### Coming From:
+
+Unreleased b303bc1
+
+#### Purpose:
+
+Open the next fork-only fix against upstream as its own pull request: the modeless-dialog click leak that let clicks on the map around an in-game menu give orders once the menu closed.
+
+#### Outcome:
+
+PR #42 (`pr/user32-click-outside-dialog`, branch from upstream `19fbd8a`, one commit `7345bc1`, one file) is open upstream: `port/src/user32.cpp`'s `DispatchMessageA` mouse routing drops a button message (`WM_LBUTTONDOWN`/`UP`/`DBLCLK`, `WM_RBUTTONDOWN`/`UP`, 0x0201-0x0205) whose hit test (`ra2port_window_at`) lands on the main window while any dialog is visible, reproducing what the full-screen 640x480 menu did; clicks on the dialog or its controls and all motion are unchanged, and a `RA2_NATIVE_MSG_LOG` line names a dropped click. On the PR branch `build/conv` rebuilt cleanly and a scripted Red Alert 2 skirmish at 1920x1080 (Escape in-game menu, dialog 1024x768 at 0,0) logged `click msg 0201 at 1217,447: outside the menu, dropped` for the click on the main window while the click at 967,471 on the dialog was delivered; three ctests passed: `yr-native-movie-list` (63.66 s), `ra2-main-controls-modern` (42.95 s) and `ra2-main-menu-movie` (43.84 s) (`/tmp/ctest-pr-click.log`). `main` is back on `b303bc1` with `build/conv` rebuilt. Core-syntax audit passed: `.ai/core.md` is unchanged (SHA-256 fa5120...), entry 11 has the six canonical sections in order and the log holds 11 of 100 entries.
+
+#### Next Steps:
+
+Continue the fork-only PR backlog on `main` one PR per fix: list-box wheel and keyboard, `mouse_move` button flags, present throttle, nominal display size (`RB_Nominal_Size`), focus default, lane P110 `Restore_Surface`, Scale movies, software-renderer option and the test/tooling fixes; monitor PR #32, PR #41 and PR #42 and handle review or merge conflicts.
+
+#### Files Modified:
+
+- port/src/user32.cpp
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---
