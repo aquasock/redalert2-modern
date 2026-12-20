@@ -8,7 +8,8 @@ x86_64 Linux, and both games reach their main menus with the Steam game files.
 
 On a CachyOS desktop (a 1920x1080 display at 1x), every `ra2-quick` and `ra2-main` check passes or skips: 22 of 24
 and 25 of 28 pass. The two routes that need the install's own saves skip (Steam's copy has none), and so do the three
-touch-crossing routes. `ra2-main-lan-pair` passes with `RA2_LAN_PAIR_PORT` set to a port the firewall allows. The
+touch-crossing routes. `ra2-main-lan-pair` passes with `RA2_LAN_PAIR_PORT` set to a port the firewall allows, and so
+do `yr-native-lan-lobby` and `yr-native-lan-pair` (2026-12-19, on 19fbd8a). The
 branch has 163 checks. The last full run (2026-12-11, before the rebase) had 14 failures. Two of them pass now, and
 the other 12 (the Yuri's Revenge and one-game rows) were run again on 0.1.5: 4 pass and 8 still fail (Known issues,
 below).
@@ -122,11 +123,12 @@ faults: their scripted clicks are at 800x600 positions, and they ran at whatever
 26.04 in Docker, x86_64 under emulation, Xvfb). Under emulation `yr-native-zoom-abort` sometimes reached the main
 menu only after 65 s of its 70 (every frame is dumped); with `--seconds 160` it passed (6 dialogs shown).
 
-- `yr-native-lan-lobby`, `yr-native-lan-pair`: the second game never lists the host's game. The test machine's
-  firewall (ufw) drops the default ports, and these scripts have neither the firewall skip nor the
-  `RA2_LAN_PAIR_PORT` setting that `tests/lan_pair.py` has. Giving them both is a follow-up. (Under emulation in
-  Docker the two games do hear each other, but the lobby never stays idle long enough for the scripts' `s2` clicks,
-  so the emulated run tells nothing here.)
+- `yr-native-lan-lobby`, `yr-native-lan-pair`: with no `RA2_LAN_PAIR_PORT` they pick a random UDP port, and a
+  firewall that drops incoming UDP (ufw by default) stops the second game from listing the host's game. Set
+  `RA2_LAN_PAIR_PORT` to the first of 8 ports the firewall lets through, as for `ra2-main-lan-pair`. They do not yet
+  have `tests/lan_pair.py`'s skip when a broadcast never arrives. (Under emulation in Docker the two games do hear
+  each other, but the lobby never stays idle long enough for the scripts' `s2` clicks, so the emulated run tells
+  nothing here.)
 
 ## Not done yet
 
