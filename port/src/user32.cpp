@@ -200,12 +200,33 @@ WORD RegisterClassA(const WNDCLASSA_PORT *wc)
     return (WORD)(classes.size());
 }
 
+// Windows class names match without regard to case, and GetClassNameA answers the canonical
+// spelling, not the caller's: creating a window as "Scrollbar" gives a window whose class reads
+// "ScrollBar". The game relies on that. OwnerDraw::Subclass_Control tells its controls apart with
+// strcmp(GetClassNameA(...), "ScrollBar") and creates the scrollbar as "Scrollbar", and the port
+// kept the caller's spelling, so the scrollbar was never subclassed: no record, Scroll_Bar_Proc
+// never installed, and it painted nothing. A registered class answers the spelling it was
+// registered with, as on Windows.
+static std::string canonical_class(const std::string &name)
+{
+    // The predefined classes' canonical names (winuser.h's class names, as GetClassNameA says).
+    static const char *const predefined[] = {"Button", "ComboBox", "Edit", "ListBox", "MDIClient",
+                                             "ScrollBar", "Static"};
+    for (const char *p : predefined) {
+        size_t n = strlen(p);
+        if (name.size() == n && !strncasecmp(name.c_str(), p, n)) return p;
+    }
+    for (auto &c : classes)     // case-insensitive: the first registration's spelling wins
+        if (c.first.size() == name.size() && !strncasecmp(c.first.c_str(), name.c_str(), name.size())) return c.first;
+    return name;
+}
+
 HWND CreateWindowExA(DWORD exstyle, const char *cls, const char *title, DWORD style, int x, int y, int w, int h,
                      HWND parent, void *menu, HINSTANCE instance, void *param)
 {
     Window *wnd = new Window;
     wnd->kind = H_WINDOW;
-    wnd->cls = cls ? cls : "";
+    wnd->cls = canonical_class(cls ? cls : "");
     wnd->title = title ? title : "";
     wnd->style = (LONG)style;
     wnd->exstyle = (LONG)exstyle;
