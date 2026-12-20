@@ -298,3 +298,33 @@ Await Mike's container rebuild and merge of PR #32; then resume the remaining fo
 - User Test: N/A
 
 ---
+
+## 10 COMMIT Unreleased 2026-12-19T20:03:40-07:00
+
+#### Coming From:
+
+Unreleased 3670258
+
+#### Purpose:
+
+Open the next fork-only fix against upstream as its own pull request: the `GetClassNameA` spelling that left the owner-draw scrollbar unsubclassed and unpainted.
+
+#### Outcome:
+
+PR #41 (`pr/user32-class-casing`, branch from upstream `19fbd8a`, one commit `3c5bdea`, one file) is open upstream: `port/src/user32.cpp` adds `canonical_class()` and stores its answer in `Window::cls` in `CreateWindowExA`, mapping the predefined class names (`Button`, `ComboBox`, `Edit`, `ListBox`, `MDIClient`, `ScrollBar`, `Static`) case-insensitively to their canonical spellings and a registered class to the spelling it was registered with, as Windows' `GetClassNameA` does. The game creates its scrollbar as `CreateWindowExA(..., "Scrollbar", ...)` and its owner-draw `InitializeCtrl` compares `GetClassNameA` with `strcmp` against `"ScrollBar"`; keeping the caller's spelling meant the scrollbar was never subclassed, no owner-draw record was made, and `Scroll_Bar_Proc` was never installed. On the PR branch `build/conv` rebuilt cleanly and three ctests passed: `yr-native-movie-list` (63.59 s), `yr-native-save-dialog` (70.42 s) and `ra2-main-menu-movie` (43.93 s) (`/tmp/ctest-pr-classname.log`); a direct call against `libra2_port.a` confirmed `CreateWindowExA("Scrollbar")` then `GetClassNameA` returns `ScrollBar` (and `"listbox"` returns `ListBox`); the scrollbar's own dialogs were not replayed by hand. `main` is back on `3670258` with `build/conv` rebuilt. Core-syntax audit passed: `.ai/core.md` is unchanged (SHA-256 fa5120...), entry 10 has the six canonical sections in order and the log holds 10 of 100 entries.
+
+#### Next Steps:
+
+Continue the fork-only PR backlog on `main` one PR per fix: click suppression outside modeless dialogs, list-box wheel and keyboard, `mouse_move` button flags, present throttle, nominal display size (`RB_Nominal_Size`), focus default, lane P110 `Restore_Surface`, Scale movies, software-renderer option and the test/tooling fixes; monitor PR #32 and PR #41 and handle review or merge conflicts.
+
+#### Files Modified:
+
+- port/src/user32.cpp
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---
