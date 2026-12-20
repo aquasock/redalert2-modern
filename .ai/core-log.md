@@ -418,3 +418,33 @@ Continue the fork-only PR backlog on `main` one PR per fix: present throttle, no
 - User Test: N/A
 
 ---
+
+## 14 COMMIT Unreleased 2026-12-19T20:40:58-07:00
+
+#### Coming From:
+
+Unreleased 40695ec
+
+#### Purpose:
+
+Open the next fork-only fix against upstream as its own pull request: capping new presents to one per display refresh so pointer motion no longer starves the game's own frame under vsync.
+
+#### Outcome:
+
+PR #45 (`pr/present-throttle`, branch from upstream `19fbd8a`, one commit `33b13e2`, one file) is open upstream: `platform/sdl/host.cpp`'s `present_now` limits a new picture (`pixels != nullptr`) to one present per display refresh, reading the period from the window's current display mode (`refresh_rate_numerator`/`denominator`, else `refresh_rate`, else 60 Hz) and keeping an early request pending through `deferred_pending` rather than dropping it; re-presents of the existing texture (`pixels == nullptr`) are not throttled, and `RA2_NATIVE_PRESENT_COUNT=1` prints presents a second. On the PR branch `build/conv` rebuilt cleanly and a scripted pointer motion over Yuri's Revenge's main menu with `RA2_NATIVE_PRESENT_COUNT=1` on the 1920x1080 60.00 Hz X11 display reported 56.3 and 59.2 presents a second, capped at the display refresh; three ctests passed: `yr-native-movie-list` (63.62 s), `ra2-main-controls-modern` (42.95 s) and `ra2-main-menu-movie` (43.85 s) (`/tmp/ctest-pr-throttle.log`). `main` is back on `40695ec` with `build/conv` rebuilt. Core-syntax audit passed: `.ai/core.md` is unchanged (SHA-256 fa5120...), entry 14 has the six canonical sections in order and the log holds 14 of 100 entries.
+
+#### Next Steps:
+
+Continue the fork-only PR backlog on `main` one PR per fix: nominal display size (`RB_Nominal_Size`), focus default, lane P110 `Restore_Surface`, Scale movies, software-renderer option and the test/tooling fixes; monitor PRs #32, #41, #42, #43, #44 and #45 and handle review or merge conflicts.
+
+#### Files Modified:
+
+- platform/sdl/host.cpp
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---
