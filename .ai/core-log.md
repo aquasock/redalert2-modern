@@ -358,3 +358,33 @@ Continue the fork-only PR backlog on `main` one PR per fix: list-box wheel and k
 - User Test: N/A
 
 ---
+
+## 12 COMMIT Unreleased 2026-12-19T20:21:54-07:00
+
+#### Coming From:
+
+Unreleased 0455cae
+
+#### Purpose:
+
+Open the next fork-only fix against upstream as its own pull request: the list box's wheel and keyboard handling that left the owner-draw lists unscrollable by wheel and unselectable by keys.
+
+#### Outcome:
+
+PR #43 (`pr/listbox-wheel-keys`, branch from upstream `19fbd8a`, one commit `c2e68c8`, one file) is open upstream: `port/src/user32.cpp`'s `listbox_proc` now reads and writes the top index through `LB_GETTOPINDEX`/`LB_SETTOPINDEX` on `WM_MOUSEWHEEL` (clamped to `count - visible`, the rows that fit) instead of its private `w->top` field that `OwnerDraw::List_Proc` does not read, and handles `WM_KEYDOWN` for `VK_UP`/`DOWN`/`PRIOR`/`NEXT`/`HOME`/`END`, moving the selection with `LB_GETCURSEL`, scrolling the top index only as needed to keep it in view, and calling `LB_SETCURSEL` to repaint and notify the owner. On the PR branch a direct call against `libra2_port.a` on a 13-item ListBox (8 rows visible) showed the wheel moving `LB_GETTOPINDEX` 0 -> 1 and clamping at 5, `VK_DOWN` moving `LB_GETCURSEL` 5 -> 6 with top kept at 5, and `VK_END` selecting 12 keeping top 5; in Yuri's Revenge through the menus to Options > Sound's theme list, pressing Down logged `WM_KEYDOWN 0x28` on the list box followed by `LB_GETCURSEL` (4), `LB_GETTOPINDEX` (0) and `LB_SETCURSEL` 5, so the selection moved. `build/conv` rebuilt cleanly and three ctests passed: `yr-native-movie-list` (63.57 s), `yr-native-save-dialog` (70.42 s) and `ra2-main-menu-movie` (44.05 s) (`/tmp/ctest-pr-listbox.log`). `main` is back on `0455cae` with `build/conv` rebuilt. Core-syntax audit passed: `.ai/core.md` is unchanged (SHA-256 fa5120...), entry 12 has the six canonical sections in order and the log holds 12 of 100 entries.
+
+#### Next Steps:
+
+Continue the fork-only PR backlog on `main` one PR per fix: `mouse_move` button flags, present throttle, nominal display size (`RB_Nominal_Size`), focus default, lane P110 `Restore_Surface`, Scale movies, software-renderer option and the test/tooling fixes; monitor PR #32, #41, #42 and #43 and handle review or merge conflicts.
+
+#### Files Modified:
+
+- port/src/user32.cpp
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---
