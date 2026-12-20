@@ -225,3 +225,36 @@ None.
 - User Test: N/A
 
 ---
+
+## 8 COMMIT Unreleased 2026-12-19T19:34:30-07:00
+
+#### Coming From:
+
+Unreleased 2feed8f
+
+#### Purpose:
+
+Sync the local repository with its online upstream by merging `origin/main` (`19fbd8a`) into the fork's `main` with the affected tests rerun.
+
+#### Outcome:
+
+Upstream `origin/main` at `19fbd8a` (21 commits: the merges of PRs #11, #33, #36, #37, #38 and #39, plus `572bded` and `19fbd8a`) was merged into `main` with the fork's 16 commits as the first parent. Four conflicts were resolved. `platform/sdl/enhancements.cpp` keeps both the fork's `ra2_host_set_movie_scale` call and log field and upstream's touch hold, one-shot orders and bug fixes settings. `ra2/fixups.json` takes upstream's Bug fixes enhancement rows for `src/ownrdraw.cpp` (the fork's PR #39 row is superseded by the enhancement-gated form). `yr/fixups.json` takes upstream's rows including `ldprgmgr.cpp` (`PR #38`) and re-appends the fork's lane P110 `Restore_Surface` row, which upstream does not carry. `tests/touch_input.py` combines upstream's `attack-move-oneshot` frame map and cross-case frames with the fork's cross-pan frame counts (240/240/180). `build/conv` rebuilt cleanly; the generated units show the bug-fixes gate in `gen/units/ownrdraw.cpp:5637` and `gen-yr/units/ownrdraw.cpp:5655` and lane P110 in `gen-yr/units/dsurface.cpp:293`. Eleven targeted Linux-native ctests passed, 4 in parallel (`/tmp/ctest-merge19fbd8a.log`): `ra2-native-resolution` (172.13 s), `ra2-native-window-resize` (70.85 s), `yr-native-window-resize`, `ra2-main-hd-vehicles` (44.88 s), `yr-native-skirmish-smoke`, `ra2-main-controls-modern` (43.03 s), `ra2-main-touch-cross-classic` (16.03 s), `ra2-main-touch-cross-modern` (16.10 s), `ra2-main-touch-cross-mouse` (14.11 s), `ra2-main-touch-attack-move` and `ra2-main-touch-attack-move-oneshot` (38.14 s). The full 169-test suite was not rerun, by the owner's decision that a rebase does not require it; the remaining fork-only fixes (user32 class-name casing, click suppression outside dialogs, list box wheel and keyboard, mouse_move flags, present throttle, nominal display size, Scale movies, software-renderer, test fixes) are still not offered upstream. Core-syntax audit passed: `.ai/core.md` is unchanged (SHA-256 fa5120...), entry 8 has the six canonical sections in order, and the log holds 8 of 100 entries.
+
+#### Next Steps:
+
+Update PR #32 (`linux-release-tarball`) off the synced `main`: add Mike's `<features.h>`/`__STDC__` fix to `platform/linux/dialect_linux.hpp` for Ubuntu 22.04 (glibc 2.35 floor), bundle `libSDL3.so.0` with its licence and `RUNPATH $ORIGIN` in the tarball, allow `$ORIGIN` as the only RUNPATH in `make_release_linux.sh`, update the docs to glibc 2.35, build and run the two-game menu smoke test, and reply to the PR. Then resume the remaining fork-only PR backlog one PR per fix.
+
+#### Files Modified:
+
+- platform/sdl/enhancements.cpp
+- ra2/fixups.json
+- tests/touch_input.py
+- yr/fixups.json
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---
