@@ -388,3 +388,33 @@ Continue the fork-only PR backlog on `main` one PR per fix: `mouse_move` button 
 - User Test: N/A
 
 ---
+
+## 13 COMMIT Unreleased 2026-12-19T20:33:36-07:00
+
+#### Coming From:
+
+Unreleased c49e883
+
+#### Purpose:
+
+Open the next fork-only fix against upstream as its own pull request: WM_MOUSEMOVE carrying the held-button flags that the game's trackbar subclass reads to keep a drag alive.
+
+#### Outcome:
+
+PR #44 (`pr/mouse-move-button-flags`, branch from upstream `19fbd8a`, one commit `0868bdb`, one file) is open upstream: `platform/sdl/host.cpp`'s `mouse_move` now posts `WM_MOUSEMOVE` with `wParam` carrying `MK_LBUTTON`/`MK_RBUTTON` from `button_down[0..1]`, as Windows sends it, instead of a bare 0; `OwnerDraw::Trackbar_Proc` otherwise falls from its move case into its `WM_LBUTTONUP` case when bit 0 is clear and ends every slider drag at the first motion. On the PR branch `build/conv` rebuilt cleanly and a scripted drag on Yuri's Revenge's Options Difficulty trackbar with `RA2_NATIVE_MSG_LOG=2` showed the control receiving `WM_MOUSEMOVE` with `wParam 0` before the press, `wParam 1` (`MK_LBUTTON`) for the drag motions after `WM_LBUTTONDOWN`, then `WM_LBUTTONUP`; three ctests passed: `yr-native-movie-list` (63.62 s), `ra2-main-controls-modern` (43.23 s) and `ra2-main-menu-movie` (44.29 s) (`/tmp/ctest-pr-mousemove.log`). `main` is back on `c49e883` with `build/conv` rebuilt. Core-syntax audit passed: `.ai/core.md` is unchanged (SHA-256 fa5120...), entry 13 has the six canonical sections in order and the log holds 13 of 100 entries.
+
+#### Next Steps:
+
+Continue the fork-only PR backlog on `main` one PR per fix: present throttle, nominal display size (`RB_Nominal_Size`), focus default, lane P110 `Restore_Surface`, Scale movies, software-renderer option and the test/tooling fixes; monitor PRs #32, #41, #42, #43 and #44 and handle review or merge conflicts.
+
+#### Files Modified:
+
+- platform/sdl/host.cpp
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---
