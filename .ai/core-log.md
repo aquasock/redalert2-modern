@@ -258,3 +258,43 @@ Update PR #32 (`linux-release-tarball`) off the synced `main`: add Mike's `<feat
 - User Test: N/A
 
 ---
+
+## 9 COMMIT Unreleased 2026-12-19T19:41:05-07:00
+
+#### Coming From:
+
+Unreleased b96fc2a
+
+#### Purpose:
+
+Address Mike's and Eric's 2026-12-19 review of PR #32 (`linux-release-tarball`): build on Ubuntu 22.04 (glibc 2.35 floor), bundle SDL3 with `RUNPATH $ORIGIN`, and update the docs and notices.
+
+#### Outcome:
+
+PR #32's branch was rebased onto `origin/main` `19fbd8a` and a commit `e285d18` added and force-pushed to `fork` (branch now `linux-release-tarball` at `e285d18`). `platform/linux/dialect_linux.hpp` gained Mike's `<features.h>` block (define `__STDC__` for one include, then undefine it) before the final `#endif`, so glibc 2.35's `<sys/cdefs.h>` accepts clang's MS mode; `packaging/make_release_linux.sh`'s default floor and `README.md`, `docs/PLAYING.md`, `packaging/release/README.txt` and `docs/linux-port-notes.md` now say glibc 2.35. SDL3 is bundled: `packaging/make_release_linux.sh` installs `libSDL3.so.0` beside the three binaries, takes its licence from `RA2_SDL_LICENSE` or `/usr/share/doc/libsdl3-0/copyright`, asserts the glibc floor and missing libraries for it too, requires `RUNPATH` `$ORIGIN` with no `RPATH` and that `ldd` resolves the bundled copy; `yr/combined.cmake` sets `SKIP_BUILD_RPATH` and `LINKER:-rpath,$ORIGIN` on `ra2yr-native`, `ra2-engine` and `yr-engine` on Linux. `tools/host_tools.py` tries versioned LLVM names (`llvm-nm-21`, `llvm-cxxfilt-21`, `clang++-21`, down to 18). `packaging/notices.sh`'s SOURCE.txt and `THIRD_PARTY.md`, `packaging/README.md` describe the bundled SDL. Verified locally on Ubuntu 26.04 (clang 21, glibc 2.43; no container available): `build.sh linux-one` rebuilt cleanly; a trial `packaging/make_release_linux.sh --allow-dirty` with `RA2_LINUX_GLIBC=2.43`, `RA2_SDL_LIB` at an SDL 3.4.2 built from `toolchains/SDL3-3.4.2` (NEEDED only `libm`/`libc`, dlopen backends) and `RA2_SDL_LICENSE=toolchains/SDL3-3.4.2/LICENSE.txt` wrote `dist/RA2-linux-x64.tar.gz` (9.5 MB), all three binaries with `RUNPATH [$ORIGIN]`; `ldd` in the extracted tarball resolved `libSDL3.so.0` to `RA2/libSDL3.so.0`; Red Alert 2 (`--run-to=menu --run-seconds=60`) reached the menu at 13.96 s and Yuri's Revenge (`--game=yr`) at 18.16 s, both exit 0; the glibc guard failed as intended with `RA2_LINUX_GLIBC=2.40` naming `libSDL3.so.0` needing 2.43. The committed 2.35 floor itself is not verified on this machine: the host is glibc 2.43 and the trial README was temporarily set to 2.43; 2.35 depends on Mike's Ubuntu 22.04 container rebuild. The PR body was updated and a reply comment posted (`issuecomment-7879164580`); the Dockerfile was left for a follow-up. Core-syntax audit passed: `.ai/core.md` is unchanged (SHA-256 fa5120...), entry 9 has the six canonical sections in order and the log holds 9 of 100 entries.
+
+#### Next Steps:
+
+Await Mike's container rebuild and merge of PR #32; then resume the remaining fork-only PR backlog on `main` one PR per fix (start with the `user32` class-name casing in `port/src/user32.cpp`), and handle review or merge conflicts on the open PR.
+
+#### Files Modified:
+
+- README.md
+- THIRD_PARTY.md
+- docs/PLAYING.md
+- docs/linux-port-notes.md
+- packaging/README.md
+- packaging/make_release_linux.sh
+- packaging/notices.sh
+- packaging/release/README.txt
+- platform/linux/dialect_linux.hpp
+- tools/host_tools.py
+- yr/combined.cmake
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---
