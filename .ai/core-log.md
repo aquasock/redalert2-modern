@@ -448,3 +448,34 @@ Continue the fork-only PR backlog on `main` one PR per fix: nominal display size
 - User Test: N/A
 
 ---
+
+## 15 COMMIT Unreleased 2026-12-19T20:52:23-07:00
+
+#### Coming From:
+
+Unreleased 465332d
+
+#### Purpose:
+
+Open the next fork-only fix against upstream as its own pull request: the display-mode list offering the render-scaled screen size instead of the player's nominal mode while Zoom gestures are on.
+
+#### Outcome:
+
+PR #46 (`pr/nominal-display-size`, branch from upstream `19fbd8a`, one commit `f0fdbed`, two files) is open upstream: `ra2/glue/zoom_native.inc`'s `RB_Render_Size` records `nominal_height` beside `nominal_width` and adds `extern "C" void RB_Nominal_Size(int *w, int *h)`, which answers the player's mode from the recorded nominal size (falling back to `(w-168)/scale+168`, `(h-32)/scale+32`) and leaves the size unchanged at scale 1; `port/src/ddraw_dsound.cpp` adds a weak identity `RB_Nominal_Size` for builds without Zoom gestures and `EnumDisplayModes` calls it on `display_width`/`display_height` before adding the current mode, so Options' Set Game Resolution lists `1024x768` rather than the `1880x1504` scaled screen. On the PR branch `build/conv` rebuilt cleanly and a Red Alert 2 run at `RA2.INI` `1024x768` with `RA2_NATIVE_ENHANCEMENTS=zoomgestures=on`, Options opened through the menus, logged `zoom: render scale 2: the game's screen 1880x1504 for 1024x768` and `ddraw: display modes: 640x480 800x600 1024x768 1280x720 ...` with no `1880x1504` entry; two ctests passed: `ra2-native-resolution` (172.13 s) and `ra2-main-menu-movie` (43.98 s) (`/tmp/ctest-pr-nominal.log`). `main` is back on `465332d` with `build/conv` rebuilt. Core-syntax audit passed: `.ai/core.md` is unchanged (SHA-256 fa5120...), entry 15 has the six canonical sections in order and the log holds 15 of 100 entries.
+
+#### Next Steps:
+
+Continue the fork-only PR backlog on `main` one PR per fix: focus default, lane P110 `Restore_Surface`, Scale movies, software-renderer option and the test/tooling fixes; monitor PRs #32, #41, #42, #43, #44, #45 and #46 and handle review or merge conflicts.
+
+#### Files Modified:
+
+- port/src/ddraw_dsound.cpp
+- ra2/glue/zoom_native.inc
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---
