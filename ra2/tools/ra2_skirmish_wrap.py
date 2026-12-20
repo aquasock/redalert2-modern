@@ -19,6 +19,7 @@ Differences from main's harness, which a test may notice: the map is the setup's
 are resolved in the game as in main's port (harness_input_native.inc).
 """
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -47,8 +48,8 @@ def main():
     # for iOS (the menus then run at render scale 2 and the menu clicks miss); a test that wants them says so.
     if 'zoomgestures=' not in env.get('RA2_NATIVE_ENHANCEMENTS', ''):
         env['RA2_NATIVE_ENHANCEMENTS'] = ','.join(x for x in (env.get('RA2_NATIVE_ENHANCEMENTS', ''), 'zoomgestures=off') if x)
+    pin_screen(out)
     if skirmish:
-        pin_screen(out)
         # Main's harness keeps RA2.INI's [Options] GameSpeed (3 in the user's install); the setup dialog stores its slider (0).
         env.setdefault('RA2_NATIVE_SKIRMISH_SPEED', '3')
         dx, dy = (428, 368) if 'zoomgestures=on' in env.get('RA2_NATIVE_ENHANCEMENTS', '') else (0, 0)
@@ -90,7 +91,8 @@ def pin_screen(args):
     The game takes its mode from RA2.INI in the run's write folder, else the install's, and without either it starts
     at 640x480, where the second click misses Skirmish and the run waits at the menu until its time limit. So the
     run's RA2.INI gets [Video] ScreenWidth=1024 and ScreenHeight=768, its other lines kept (copied from the install's
-    when the run has none yet): the tests no longer depend on the install's screen size (#30 did this for YR)."""
+    when the run has none yet): the tests no longer depend on the install's screen size (#30 did this for YR). Every
+    run through the wrapper (the shell tests click the menus at the same places); a size the test wrote itself is kept."""
     write_dir = next((a.split('=', 1)[1] for a in args if a.startswith('--write-dir=')), None)
     data_dir = next((args[i + 1] for i, a in enumerate(args[:-1]) if a == '--data-dir'), None)
     if not write_dir:
@@ -101,6 +103,8 @@ def pin_screen(args):
     source = path or next((os.path.join(data_dir, f) for f in os.listdir(data_dir) if f.lower() == 'ra2.ini'), None) \
         if data_dir and os.path.isdir(data_dir) else path
     lines = open(source, errors='replace').read().splitlines() if source else []
+    if path and re.search(r'^\s*ScreenWidth\s*=\s*\d', '\n'.join(lines), re.M | re.I):
+        return   # the test chose its own size
     out, video, done = [], False, False
     for line in lines:
         if line.startswith('['):
