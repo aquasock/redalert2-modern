@@ -191,7 +191,8 @@ struct Ini {
     }
 };
 
-// A path below a mod's folder (either slash; any case, as the game's own lookups), or "" when it is missing.
+// A path below a mod's folder (either slash; any case, as the game's own lookups), or "" when it is missing or would
+// leave the folder (a "." or ".." part, or a drive's ':').
 std::string mod_file_in(const char *root, const std::string &rel)
 {
     if (!root || !*root || rel.empty()) return std::string();
@@ -199,6 +200,7 @@ std::string mod_file_in(const char *root, const std::string &rel)
     std::string p = rel;
     for (char &c : p) if (c == '\\') c = '/';
     for (const std::string &part : split(p, '/')) {
+        if (part == "." || part == ".." || part.find(':') != std::string::npos) return std::string();
         std::string found;
         if (DIR *d = opendir(at.c_str())) {
             while (struct dirent *e = readdir(d))

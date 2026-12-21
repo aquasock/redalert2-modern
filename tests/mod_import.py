@@ -15,7 +15,8 @@ Into a scratch Mods folder it puts
     vendor/libarchive; the bytes below, base64): symbolic and hard links, folders, one top folder kept as a RAR keeps
     it (no "/"), UTF-16 (Unicode) names;
 then runs mod-import-check (mods::import_zips) on it and checks the files that come out, byte for byte, that every
-link was skipped, nothing landed outside the folder, and that a second run unpacks nothing again.
+link was skipped, nothing landed outside the folder, and that a second run unpacks nothing again. Then a mod.ini's
+[Renames] and [Sources] (mod-import-check --names): names with '/', '\\', '..' or ':' on either side are refused.
 """
 import base64
 import os
@@ -101,10 +102,10 @@ def main():
             return wine.SKIP
         prefix = wine.Prefix(found, os.path.join(os.path.dirname(os.path.abspath(tool)), 'mod-import-wine'))
 
-    def checker(mods):
+    def checker(*args):
         if prefix is None:
-            return subprocess.run([tool, mods], capture_output=True, text=True)
-        return subprocess.run(prefix.command([tool, mods]), env=prefix.env(), capture_output=True, text=True,
+            return subprocess.run([tool, *args], capture_output=True, text=True)
+        return subprocess.run(prefix.command([tool, *args]), env=prefix.env(), capture_output=True, text=True,
                               encoding='utf-8', errors='replace')
     problems = []
     try:
@@ -166,9 +167,21 @@ def run_checks(checker, problems):
         check(not os.path.exists(os.path.join(scratch, 'escaped.txt')), 'Climb.zip wrote outside the Mods folder', problems)
         again = checker(mods)
         check(again.stdout.strip() == '0', 'a second run unpacked %r' % again.stdout.strip(), problems)
+        # [Renames] and [Sources]: only plain file names in the mod's folder.
+        named = os.path.join(scratch, 'Named')
+        os.mkdir(named)
+        with open(os.path.join(named, 'mod.ini'), 'w') as f:
+            f.write('[Renames]\nRULESMD.INI=RULESMO.INI\nEXPANDMD##.MIX=EXPANDMO##.MIX\nRA2MD.INI=../RA2MD.INI\n'
+                    'A.INI=..\\A.INI\nB.INI=C:B.INI\nD.INI=/tmp/D.INI\n../E.INI=E.INI\nF.INI=sub\\F.INI\n'
+                    '[Sources]\nTHEME.INI=MO.MIX\nG.INI=..\\G.MIX\n')
+        names = checker('--names', named)
+        got = names.stdout.split('\n')
+        got = sorted(l for l in got if l)
+        want = sorted(['Renames RULESMD.INI=RULESMO.INI', 'Renames EXPANDMD##.MIX=EXPANDMO##.MIX', 'Sources THEME.INI=MO.MIX'])
+        check(got == want, 'mod.ini names read as %r, not %r' % (got, want), problems)
     for p in problems:
         print('mod_import: ' + p)
-    print('mod_import: %s' % ('ok: a .zip and RAR4/RAR5 .rar files unpacked, links skipped, ../ refused'
+    print('mod_import: %s' % ('ok: a .zip and RAR4/RAR5 .rar files unpacked, links skipped, ../ refused; mod.ini names outside the folder refused'
                               if not problems else '%d problem(s)' % len(problems)))
     return 1 if problems else 0
 
