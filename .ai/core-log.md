@@ -664,3 +664,34 @@ None.
 - User Test: N/A
 
 ---
+
+## 22 COMMIT Unreleased 2026-12-21T08:35:09-07:00
+
+#### Coming From:
+
+Unreleased 3e55c90
+
+#### Purpose:
+
+Sync the fork's `main` with upstream 0.1.9 (`aac05be`: lane P116 and PRs #32, #34, #40, #41, #43, #44, #46, #49 and #52) and verify the merged tree builds and runs its Linux checks.
+
+#### Outcome:
+
+Upstream `origin/main` at `aac05be` (Version 0.1.9, tag `v0.1.9-preview`, 37 commits since `db926de`: lane P116, the fork's PR #32 the Linux release tarball, #34 Linux touch controls, #40 YR LAN port variable, #41, #43, #44 and #46 the fork's own class-name casing, list-box keys, `WM_MOUSEMOVE` button flags and nominal display size, #49 the spawn-manager and vector out-of-range crash fixes, #52 Menu fill on wide screens) was merged into `main` with the fork's 31 commits as the first parent. Two conflicts were resolved: `yr/yr.cmake` takes upstream's `ra2_yr_linux_link` options, keeping both `LINKER:--no-dependent-libraries` and `LINKER:--wrap=sqrtf` (the fork's `77cf79c` duplicate is dropped); `yr/fixups.json` takes upstream's rows (including `src/spawnmanager.cpp` `KillNodes`, `src/taction.cpp` ChemLauncher guard and `hdr/vector.h` `Out_Of_Range`) and re-appends the fork's lane P110 `Restore_Surface` row at the tail (325 rows). The fork's remaining changes stay in the merged sources: Scale movies enhancement, click-outside-dialog routing, present throttle, focus default with P110, the test fixes and fork-local docs. Upstream's Bug fixes enhancement is unchanged in 0.1.9 and still holds one item, the `src/ownrdraw.cpp` `WM_TIMER` row in both games (off by default and in the Original preset, on in the Enhanced preset); PR #49's crash fixes stay always on, not behind it. `build/conv` rebuilt cleanly (zero warnings; 443 RA2 units and 467 YR units, link closure 62 RA2 and 54 YR undefined, 270 and 281 initialiser sections deferred), the generated units show the bug-fix gate at `gen/units/ownrdraw.cpp:5637` and `gen-yr/units/ownrdraw.cpp:6149`, P110 at `gen-yr/units/dsurface.cpp:310`, the `KillNodes` guard at `gen-yr/units/spawnmanager.cpp:144`, `Out_Of_Range` in `gen/hdr/vector.h:84` and `gen-yr/hdr/vector.h:28`, and the chem guard at `gen-yr/units/taction.cpp:2024`. Nineteen targeted Linux-native ctests ran 4 in parallel (`/tmp/ctest-merge-aac05be.log`): 18 passed, including `ra2-native-reload`, `yr-native-lan-lobby` and `yr-native-lan-pair` with `RA2_LAN_PAIR_PORT=1744`, `ra2-main-touch-auto` and `ra2-main-touch-auto-off`, `yr-native-movie-list`, `yr-native-save-dialog`, `yr-native-save`, `yr-native-skirmish-smoke`, `yr-native-original-layouts`, `ra2-native-window-resize`, `yr-native-window-resize`, `ra2-main-hd-vehicles`, `ra2-main-menu-movie` and the YR won replays `all01`, `all04`, `all05` and `sov02`. `ra2-native-resolution` failed on its first run at `wide-resize-ref` with `no reference picture`: its log showed the window reporting `937x1046 points` for one layout right after menu settle before returning to `1280x720`, so the scripted Options click missed and the reference run never opened its second dialog; an isolated rerun of the same test passed in 172.13 s with the normal layout (`/tmp/ctest-resolution-rerun.log`), so the failure is a transient window-size event on this X11 session, not a merge regression. The full 171-test suite was not rerun, by the owner's standing decision that a rebase does not require it. Open aquasock PRs #42, #45, #47 and #48 carry Mike's review comments of 2026-12-21: #42 asks that the click routing be gated behind the Bug fixes enhancement so the original behaviour stays when it is off (defaults stay original, non-crash fixes of the original's bugs behind Bug fixes, crash fixes always on), #45 asks the present cap to apply only with vsync on and the display period to be re-read on display or mode change, #47 asks the focus-loss pause to remain the default from a terminal and the fork tracking ids removed, and #48 asks for the `moviescale` value in both presets and refreshed comments. Core-syntax audit passed: `.ai/core.md` is unchanged (SHA-256 fa51201808ab3fafbc49f70878aa3e46a49eeff377e8c50cd6ef4baa62515b36), entry 22 has the six canonical sections in order, and the log holds 22 of 100 entries.
+
+#### Next Steps:
+
+Address Mike's review on PRs #42 (gate the click routing behind the Bug fixes setting), #45 (vsync-only present cap and a refreshed display period), #47 (keep the focus-loss pause default from a terminal, drop the fork tracking ids) and #48 (`moviescale` in the Original and Enhanced presets, refreshed comments); fix the P103 refused-load cleanup (clear the scenario before `Load_Game` returns false, or null-guard `TechnoClass::RemoveSight`'s `House->Class`, and extend `ra2-native-reload` to start a game after the refusal); decide on the remaining fork-only backlog (software-render diagnostic option, `RA2_NATIVE_PRESENT_TRACE`, the small test fixes, fork-local docs/tooling); rerun the full suite on `build/conv` when wanted.
+
+#### Files Modified:
+
+- yr/fixups.json
+- yr/yr.cmake
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---
