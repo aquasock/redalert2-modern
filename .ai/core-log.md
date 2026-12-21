@@ -634,3 +634,33 @@ None.
 - User Test: N/A
 
 ---
+
+## 21 COMMIT Unreleased 2026-12-21T00:30:34-07:00
+
+#### Coming From:
+
+Unreleased f354235
+
+#### Purpose:
+
+Hand the project to a fresh agent at the end of the 2026-12-20 session, with the live branch, PR, build, test and owner-session state recorded.
+
+#### Outcome:
+
+Handoff state at the end of 2026-12-20. **Remotes:** local and `fork/main` are at `f354235`, 30 ahead of `origin/main` and never behind before this session's last fetch; `origin/main` has since moved from `db926de` to `bf85882` (lane P116: the last five YR won replays re-recorded on the `3b739e32` pin, all nine run again; commit `c1b6e7b` adds the same `--no-dependent-libraries` fix to `yr/yr.cmake` that this fork's `77cf79c` added, so the next merge has a small conflict or duplicate to resolve in `yr/yr.cmake`); do not push `origin` or `wormeyman` (core.md: only aquasock's repos). **This session:** `ca3ba92` merged upstream 0.1.8 (`db926de`: lanes P113-P115) into `main`, resolving `yr/glue/yr_twins.cpp` (upstream's version) and `yr/fixups.json` (upstream's 320 rows plus the fork's P110 `Restore_Surface` row); `77cf79c` added `LINKER:--no-dependent-libraries` to `ra2_yr_linux_link` because the new pin's `data.cpp` and `dsurface.cpp` carry `#pragma comment(lib, "dxguid.lib")`; `build/conv` rebuilt cleanly and 11 targeted ctests passed; core-log entry 19 recorded it. **Owner test session:** YR was launched from `build/conv/yr-native` and played for a few campaign missions; the owner's report is that the session "worked good" but `~/.config/RA2Native/settings` has no `enh_bugfixes` line and neither the YR log nor the RA2 log contains an `enhancements: accepted` line (both read `enhancements: bug fixes off` at startup), so whether the Bug fixes row was actually toggled is unverified by the log. RA2 was launched from `build/conv/ra2-native`; the owner tried an old corrupted save and then started the first campaign mission, which ended in SIGSEGV. The log showed the P103 refusal first (`load: refused: 650 ids announced by two objects`), then `Start_Scenario` -> `Read_Scenario_INI` -> `Clear_Scenario` -> `Delete_All_Objects` -> `UnitClass::~UnitClass` -> `FootClass::Limbo` -> `TechnoClass::Limbo` -> `TechnoClass::RemoveSight` faulting at `House->Class == NULL` (`cmpb $0, 0x1de(%rax)` at `0x5f2778`): the refused load left its half-loaded objects in the game's lists, the duplicate-id House's `Class` pointer was nulled by `ra2port_original_swizzle_pointer`, and the next scenario clear dereferenced it. This is a port-side gap in lane P103 (the refusal path never clears the scenario, and the reload ctest never starts a game after a refusal); it is not fixed and no source was changed. The owner chose to delete the old saves: 19 top-level saves in `/home/vash/Games/.yrcombined/`, all 14 in `~/.local/share/RA2Native/Game/YR/`, and `SAVE0029.SAV`/`SAVE5E41.SAV` in `/home/vash/Games/RedAlert2/` were deleted; the ctest fixtures `ALL01T.sav` and `ALL02S.sav` symlinks and `corrupt-saves-quarantine/` (15 files) were kept; fresh saves are unaffected because the id table is reset every load. A VirtualBox `WindowsXP` VM was tested for a retail-original check: the Allied ISO is attached at IDE port 1 unit 0, `VBoxManage startvm` returned `NS_ERROR_FAILURE`, a foreground `VirtualBox --startvm` exited with no window, and the VM is powered off. Open aquasock PRs on `meastes/redalert2-modern` are unchanged: #32 and #41-#48, no comments or reviews since 2026-12-20T04:14Z. Core-syntax audit passed: `.ai/core.md` is unchanged (SHA-256 fa51201808ab3fafbc49f70878aa3e46a49eeff377e8c50cd6ef4baa62515b36), entry 21 has the six canonical sections in order with `N/A` stages for a control-only handoff, and the log holds 21 of 100 entries.
+
+#### Next Steps:
+
+Merge `origin/main` `bf85882` (lane P116) into `main`, reconciling the `yr/yr.cmake` `--no-dependent-libraries` change with `c1b6e7b`; fix the P103 refused-load cleanup (clear the scenario before `Load_Game` returns false, or null-guard `TechnoClass::RemoveSight`'s `House->Class`, and extend `ra2-native-reload` to start a game after the refusal); decide on the remaining fork-only backlog (software-render diagnostic option, `RA2_NATIVE_PRESENT_TRACE`, the small test fixes, fork-local docs/tooling); monitor PRs #32 and #41-#48.
+
+#### Files Modified:
+
+None.
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---
