@@ -786,3 +786,33 @@ Monitor PRs #42 and #45 for Mike's re-review; address the remaining review items
 - User Test: N/A
 
 ---
+
+## 26 COMMIT Unreleased 2026-12-21T11:32:55-07:00
+
+#### Coming From:
+
+Unreleased f5ceb02
+
+#### Purpose:
+
+Record the owner's play-test result on the merged main (the game aborted on winning an Allied mission) and the reproduction attempts.
+
+#### Outcome:
+
+The owner played `build/conv/ra2-native` from `main` at `f5ceb02` (0.1.9 merge plus PR #45's vsync-gated present cap and PR #42's Bug fixes click gate) and the game closed on winning an Allied mission. The play log (`/tmp/ra2-play.log`) and the apport entry (pid 135287, signal 6 at 10:57:29) show glibc's `corrupted size vs. prev_size` abort immediately after `game-over: player wins at frame 53763`; apport ignored the executable (not from a package and core limit 0), so no backtrace or core exists. The session's settings at the crash were Zoom gestures on (render scale 2, game screen 3672x2128 for the 1920x1080 mode), HD vehicles 2x, Scale movies on, vsync on, queue five on and Bug fixes on, changed in the Enhancements page during the session; the save files show the mission was Allied 3 (`ALL03U.sav`, the mission-start autosave at 10:38:40, and the owner's `SAVE3E8D.SAV` at 10:38:57 in `/home/vash/Games/.yrcombined`), loaded after the owner aborted and enabled Zoom gestures, and played about 18 minutes before the win. An earlier mission in the same process was won at frame 20199 with Zoom gestures off and no fault. Reproduction attempts on the merged `build/conv`, all at 1920x1080 with `zoomgestures=on,hdvehicles=2,moviescale=on,vsync=on,queuefive=on,bugfixes=on`, did not crash: a forced win at frame 500 of the ALL03U save loaded with `--load-save=/home/vash/Games/.yrcombined/SAVE3E8D.SAV` (the win movie and the score dialog ran), a forced win at frame 300 of mission 1, and the recorded `all03.replay` win at tick 39041 with the same enhancements except `zoomgestures=off` (the replay's click coordinates need render scale 1). The zoom ctests `ra2-native-menu-zoom` (164.36 s), `ra2-main-zoom-menu` (34.53 s), `ra2-main-zoom-score` (24.51 s) and `ra2-main-zoom-abort` (23.50 s) passed (`/tmp/ctest-zoom-after-merge.log`). So the win sequence alone does not reproduce the heap corruption; it likely builds up during play at render scale 2 with HD vehicles on, or needs the trigger-driven win, and the cause is not yet known. Core-syntax audit passed: `.ai/core.md` is unchanged (SHA-256 fa51201808ab3fafbc49f70878aa3e46a49eeff377e8c50cd6ef4baa62515b36), entry 26 has the six canonical sections in order, and the log holds 26 of 100 entries.
+
+#### Next Steps:
+
+Reproduce the win crash under instrumentation: an AddressSanitizer build (`-DRA2_NATIVE_ASAN=ON` in a separate build folder) or a launch under gdb with a SIGABRT backtrace, replaying from `/home/vash/Games/.yrcombined/SAVE3E8D.SAV` (Allied 3) with Zoom gestures and HD vehicles 2x on; keep `SAVE3E8D.SAV` and `ALL03U.sav` in place. Once the overwrite is located, fix it. The other pending work is unchanged: PRs #42 and #45 await Mike's re-review, PRs #47 and #48 review items, the P103 refused-load cleanup, the fork-only backlog, and the upstream `one-game-mod-restart` Linux path gap.
+
+#### Files Modified:
+
+None.
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: FAIL
+
+---
