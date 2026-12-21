@@ -669,6 +669,15 @@ if(NOT WIN32)
     # Lane P95 re-recorded Allied 1 (won at 32,608), Allied 5 (132,330), Allied 3 (28,362), Soviet 7 (174,227) and
     # Allied 4 (72,717); Soviet 1 and Soviet 3 not won in its box (docs/yr-port-notes.md, lane P95) and stay disabled.
     # Lane P97 re-recorded Soviet 1 (won at 66,933) and Soviet 3 (50,790); all nine run.
+    # Lane P114 (2026-12-19): on the 3b739e32 pin bullet.cpp's below-ground test uses LEVEL_LEPTON_H (104, as gamemd.exe
+    # computes into 0x0089DE70 at startup) where the e6d7bf2b pin read that global unset (0), so all nine recordings part
+    # from the simulation (all04 at frame 12,052: a dog's leap explodes a frame later; sov07 lost at tick 23,465 on both
+    # this pin and the old pin with only that value set to 104) and wait for re-recording; each comes back once it wins.
+    # Lane P115 re-recorded Allied 1 (won at 35,723), Allied 4 (67,185), Allied 5 (155,058) and Soviet 2 (10,482); the
+    # rest not won in its box (docs/yr-port-notes.md, lane P115) and stay disabled.
+    if(yr_won_name MATCHES "^(all03|sov01|sov03|sov06|sov07)$")
+      set_tests_properties(yr-native-campaign-won-${yr_won_name} PROPERTIES DISABLED TRUE)
+    endif()
   endforeach()
   # ctest yr-native-campaign-crash-all05 (lane P55, a survive replay of lane P52's Allied 5 crash: the sold tank bunker's
   # tank) retired by lane P95: on the e6d7bf2b pin the recording parts at frame 640 and never reaches Yuri's bunker sale,
