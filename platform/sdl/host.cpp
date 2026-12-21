@@ -982,6 +982,7 @@ void quit()
 
 void play_timed();
 void present_now(const void *pixels, int width, int height, int pitch);
+void forget_present_period();
 // A present asked for off the main thread (the game's mouse timer thread:
 // WWMouseClass::Low_Hide_Mouse unlocks the primary surface) is deferred to the
 // main thread: SDL's renderer (Metal) is not thread-safe, and two threads
@@ -2037,6 +2038,10 @@ void pump_events()
             layout_dirty = true;
             redraw();
             break;
+        case SDL_EVENT_WINDOW_DISPLAY_CHANGED:          // the window moved to another display
+        case SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED:    // the display's mode (refresh rate) changed
+            forget_present_period();
+            break;
         case SDL_EVENT_WINDOW_ENTER_FULLSCREEN: case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
             fullscreen_latched = e.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN;
             drop_picture_textures();
@@ -2610,6 +2615,17 @@ void hd_update(const void *pixels, int width, int height, int pitch)
 }
 
 bool presents_frozen = false;   // the combined app's swap (lane Y5): the last frame stays
+// The display refresh period the present throttle reads (see present_now). Kept until the
+// window's display or that display's current mode changes (pump_events resets it on
+// SDL_EVENT_WINDOW_DISPLAY_CHANGED and SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED), so a move
+// to a display with another refresh rate does not leave a stale period behind.
+Uint64 present_period_ns = 0;
+SDL_DisplayID present_period_display = 0;
+void forget_present_period()
+{
+    present_period_ns = 0;
+    present_period_display = 0;
+}
 void present_now(const void *pixels, int width, int height, int pitch)
 {
     // Diagnostic (RA2_NATIVE_PRESENT_TRACE=1, at most once a second): is a present being ASKED for,
@@ -2659,35 +2675,38 @@ void present_now(const void *pixels, int width, int height, int pitch)
     }
     if (in_background || !renderer) return;     // iOS: no drawing in the background
     if (presents_frozen) return;
-    // One present a display refresh at most (Scout1249, the user's judder: "it only stutters
-    // when I move the mouse in the game window"). The game draws its own cursor, and as the
-    // pointer moves it redraws it and unlocks the primary, which reaches the host as another
-    // blit wanting a present. With vsync on every present waits for the next vblank, so
+    // One present a display refresh at most, with vsync on (Scout1249, the user's judder: "it
+    // only stutters when I move the mouse in the game window"). The game draws its own cursor,
+    // and as the pointer moves it redraws it and unlocks the primary, which reaches the host as
+    // another blit wanting a present. With vsync on every present waits for the next vblank, so
     // presents asked for faster than the display can show take their slot from the game's own
     // frame. Measured on the user's machine, wiggling the mouse in play: 60 presents a second
     // and 14.7 game frames a second -- four presents for every frame, the animation stopping
     // while the pointer moved, and the same run with the mouse still gave 60.7 frames. The
     // surface holds the newest picture, so a present that arrives early loses nothing by
     // waiting: the next one shows the cursor where it is by then.
+    // Only with vsync on: with it off the renderer does not wait for the display, so presents
+    // are not limited to the refresh rate and the host keeps presenting as it did before.
     // Only a new picture from the game (pixels) is throttled: a re-present of the picture
     // already in the texture (pixels == nullptr: redraw after a layout change, the step
     // server's screenshot) draws nothing new and must not be held back, or a screenshot
     // taken right after a frame would wait for the next present that never comes.
-    if (pixels) {
-        static Uint64 last_drawn_ns = 0, period_ns = 0;
-        if (!period_ns) {
+    if (pixels && picture_vsync) {
+        static Uint64 last_drawn_ns = 0;
+        SDL_DisplayID id = window ? SDL_GetDisplayForWindow(window) : SDL_GetPrimaryDisplay();
+        if (!present_period_ns || id != present_period_display) {
             double hz = 60.0;
-            SDL_DisplayID id = window ? SDL_GetDisplayForWindow(window) : SDL_GetPrimaryDisplay();
             const SDL_DisplayMode *mode = id ? SDL_GetCurrentDisplayMode(id) : nullptr;
             if (mode && mode->refresh_rate_numerator > 0 && mode->refresh_rate_denominator > 0)
                 hz = (double)mode->refresh_rate_numerator / (double)mode->refresh_rate_denominator;
             else if (mode && mode->refresh_rate > 1.0f)
                 hz = (double)mode->refresh_rate;
             if (hz < 1.0) hz = 60.0;
-            period_ns = (Uint64)(1e9 / hz);
+            present_period_ns = (Uint64)(1e9 / hz);
+            present_period_display = id;
         }
         Uint64 now_ns = SDL_GetTicksNS();
-        if (last_drawn_ns && now_ns - last_drawn_ns < period_ns) {
+        if (last_drawn_ns && now_ns - last_drawn_ns < present_period_ns) {
             // Too soon for the display to show another: keep the request for a later pump.
             deferred_pending = true;
             return;

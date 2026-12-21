@@ -725,3 +725,33 @@ Monitor PR #42 for Mike's re-review; address the remaining review items on PRs #
 - User Test: N/A
 
 ---
+
+## 24 COMMIT Unreleased 2026-12-21T10:01:03-07:00
+
+#### Coming From:
+
+Unreleased a384826
+
+#### Purpose:
+
+Address Mike's 2026-12-21 review of PR #45 by limiting the present throttle to vsync-on runs and re-reading the display refresh period when the display or its mode changes, rebasing the branch onto upstream 0.1.9.
+
+#### Outcome:
+
+PR #45 (`pr/present-throttle`) was rebased from `19fbd8a` onto upstream `aac05be` and its commit rewritten as `f503c4b` (force-pushed to `fork`): `platform/sdl/host.cpp`'s `present_now` now caps a new picture to one present per display refresh only when vsync is on (`picture_vsync`), leaving presents unlimited with vsync off; the refresh period is stored in `present_period_ns`/`present_period_display` and re-read when the window's display changes (also checked by display id each present) and when `pump_events` receives `SDL_EVENT_WINDOW_DISPLAY_CHANGED` or `SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED` (`forget_present_period()`), so the cached period is not left stale. The code comment, the PR body and a reply to Mike's review comment (`issuecomment-7919823496`) were updated. Verified on Linux with `build/conv` (clang 21; X11, 1920x1080 60.00 Hz), scripted pointer motion over Yuri's Revenge's main menu with `RA2_NATIVE_PRESENT_COUNT=1`: with vsync off (default) presents ran at 106.5-117.0 a second, above the display rate; with `RA2_NATIVE_ENHANCEMENTS=vsync=on` they ran at 55.7-59.3 a second, capped at the 60 Hz refresh; the same probe on rebuilt `main` read 112.0-116.5 a second off and 56.0-59.3 a second on. The display/mode-change re-read was not separately exercised on this single-display host. On the PR branch `build/conv` rebuilt cleanly and ctests `ra2-native-window-resize` (71.30 s), `yr-native-movie-list` (63.68 s), `ra2-main-controls-modern` (42.94 s) and `ra2-main-menu-movie` (43.93 s) passed (`/tmp/ctest-pr45.log`). `main` now carries the same `host.cpp` change and rebuilt cleanly; `yr-native-movie-list` (63.70 s) and `ra2-main-menu-movie` (45.39 s) passed on it (`/tmp/ctest-main-pr45.log`); `.ai/core-reference.md` HOST-003 and its fast-index line were revised for the vsync gate and period re-read. Core-syntax audit passed: `.ai/core.md` is unchanged (SHA-256 fa51201808ab3fafbc49f70878aa3e46a49eeff377e8c50cd6ef4baa62515b36), entry 24 has the six canonical sections in order, and the log holds 24 of 100 entries.
+
+#### Next Steps:
+
+Monitor PRs #42 and #45 for Mike's re-review; address the remaining review items on PRs #47 (focus-loss pause default from a terminal, fork tracking ids removed) and #48 (`moviescale` in both presets, refreshed comments); then fix the P103 refused-load cleanup and extend `ra2-native-reload` to start a game after the refusal; decide on the remaining fork-only backlog (software-render diagnostic option, `RA2_NATIVE_PRESENT_TRACE`, the small test fixes, fork-local docs/tooling).
+
+#### Files Modified:
+
+- platform/sdl/host.cpp
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---
