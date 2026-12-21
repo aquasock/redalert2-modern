@@ -427,7 +427,8 @@ int gather_map_pack(const std::string &pack_dir)
 
 namespace {
 // A mod.ini section's <name>=<value> lines (any case for the file and section names). file_names: both sides are
-// file names (no '/', neither empty).
+// file names in the mod's folder: neither empty, and none with a slash or backslash, "..", or a drive's ':' (a
+// name that could reach outside the folder is refused, logged).
 std::vector<std::pair<std::string, std::string>> ini_pairs(const std::string &mod_dir, const char *section, bool file_names)
 {
     std::vector<std::pair<std::string, std::string>> out;
@@ -450,7 +451,17 @@ std::vector<std::pair<std::string, std::string>> ini_pairs(const std::string &mo
         if (!in || eq == std::string::npos) continue;
         std::string from = trim(l.substr(0, eq)), to = trim(l.substr(eq + 1));
         if (from.empty()) continue;
-        if (file_names && (to.empty() || from.find('/') != std::string::npos || to.find('/') != std::string::npos)) continue;
+        if (file_names) {
+            auto outside = [](const std::string &n) {
+                return n.find_first_of("/\\:") != std::string::npos || n.find("..") != std::string::npos;
+            };
+            if (to.empty()) continue;
+            if (outside(from) || outside(to)) {
+                fprintf(stderr, "mod: [%s] %s=%s refused: a file name in the mod's folder has no '/', '\\', '..' or ':'\n",
+                        section, from.c_str(), to.c_str());
+                continue;
+            }
+        }
         out.push_back({from, to});
     }
     fclose(f);

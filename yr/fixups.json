@@ -1849,8 +1849,8 @@
   },
   {
    "file": "src/netdlg2.cpp",
-   "old": "FUN_005E3010(window, 1);",
-   "new": "FUN_005E3010(window, 1);\n\t\t{ void Yr_Mod_Lobby_Notice(HWND window); Yr_Mod_Lobby_Notice(window); }   // NATIVE (lane C16): glue/yr_game_mode.cpp",
+   "old": "DisplayGameopts(window, 1);",
+   "new": "DisplayGameopts(window, 1);\n\t\t{ void Yr_Mod_Lobby_Notice(HWND window); Yr_Mod_Lobby_Notice(window); }   // NATIVE (lane C16): glue/yr_game_mode.cpp",
    "why": "Native addition (lane C16, mod game modes; not original behaviour): the network game setup screens (Options_Dialog_Proc's set-up, which the host screen's procedure passes on, and MPlayer_Guest_Dialog_Proc's) show a notice in their message list when the running mod merges a game mode into the maps: each computer merges its own choice (Options > Enhancements > Mod settings) and nothing sends it to the other players, so different choices go out of sync. The notice names this computer's mode and options and asks every player to choose the same. Unchanged without a mod with game modes, and in a skirmish."
   },
   {

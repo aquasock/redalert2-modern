@@ -120,7 +120,7 @@ void Yr_Mod_Add_Maps(DynamicVectorClass<MultiMission *> &scenarios)
 // players, so different choices make the game go out of sync. When the screen opens with a mod whose maps are merged
 // (ra2port_game_modes_active) a notice in its message list says which mode this computer uses and that every
 // player must choose the same. From Options_Dialog_Proc's and the guest screen's set-up (yr/fixups.json,
-// FUN_005E3010(window, 1)); once per screen.
+// DisplayGameopts(window, 1)); once per screen.
 extern "C" const char *ra2port_game_mode_summary(void);
 
 void Yr_Mod_Lobby_Notice(HWND window)
