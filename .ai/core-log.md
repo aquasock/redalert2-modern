@@ -604,3 +604,33 @@ Monitor PRs #32 and #41-#48 on `meastes/redalert2-modern` for review or merge co
 - User Test: N/A
 
 ---
+
+## 20 COMMIT Unreleased 2026-12-20T21:47:09-07:00
+
+#### Coming From:
+
+Unreleased 77cf79c
+
+#### Purpose:
+
+Investigate whether the Skirmish setup status line that stops typing while a country drop list is open is original game behaviour, and record the finding behind the Bug fixes enhancement.
+
+#### Outcome:
+
+The owner reported after the 0.1.8 merge that wiggling the mouse was needed again for the Skirmish setup's country description to finish typing, and asked whether the original games had the bug. The fix is present in this build but gated: upstream commit `572bded` (2026-12-19, the owner's review of PR #39) put the `src/ownrdraw.cpp` `WM_TIMER` row behind the **Bug fixes** enhancement in both games, off by default and in the Original preset and on in the Enhanced preset; `~/.config/RA2Native/settings` has no `enh_bugfixes` line, so the launch log read `enhancements: bug fixes off`. Mike's merge note on PR #39 (comment 7874478862) says the line the fix removes is the original game's own code, so the frozen status line is most likely how the original behaved. The retail `gamemd.exe` was disassembled to check that directly: `OwnerDraw::DefaultHandler` at `0x00610CA0` compares the message with `0x49b` (`OD_GETTIPTEXT`), `0x113` (`WM_TIMER`) and `0x4ad` (`OD_GETCELLTIP`) at `0x610FBB`-`0x610FD0` and clears `forward` (`xor edi, edi`), then `0x610FD2`-`0x610FE6` returns 0 when `allow` and `forward` are both zero, so the shipped binary itself drops `WM_TIMER` for the status static (id 0x695) while a combo drop list is open. The mouse-move recovery is in the original too: the drop list's `WM_MOUSEMOVE` (case `0x200`, `vendor/ra2-decomp/src/ownrdraw.cpp:5385-5403`) sends `0x4b2` to static `0x695`, `0x4b2` in `DefaultHandler` (`:6411-6424`) kills the reveal timer and sends `0x4ee` (`WM_USER + 238`) to re-arm it, and each `WM_PAINT` advances `StaticTextRevealStep` (3). The port adds no drop of its own: `port/src/user32.cpp`'s `fire_timers` posts `WM_TIMER` (`0x0113`) to the timer's window and `invalidate()` marks the dialog and its children dirty. The only fix behind the Bug fixes row today is that `WM_TIMER` row in `ra2/fixups.json` and `yr/fixups.json` (the generated `gen/units/ownrdraw.cpp:5637` and `gen-yr/units/ownrdraw.cpp:6149` call `ra2_enh_bug_fixes()`/`Yr_Bug_Fixes()`), and `platform/sdl/enhancements.cpp:479` is the gate; other bug-looking fixup rows remain unconditional. Visibility on original Windows was not confirmed: the owner could not spot the symptom in YouTube gameplay footage, and a VirtualBox Windows XP VM did not start the game (`VBoxManage startvm` returned NS_ERROR_FAILURE and a foreground launch exited without a window); the owner's recollection is that the retail game did not show it. `.ai/core-reference.md` GAME-017 and its fast-index line were revised: the disassembly confirmation, the enhancement gate, and line citations moved to the `3b739e32` vendor pin. Core-syntax audit passed: `.ai/core.md` is unchanged (SHA-256 fa51201808ab3fafbc49f70878aa3e46a49eeff377e8c50cd6ef4baa62515b36), entry 20 has the six canonical sections in order, and the log holds 20 of 100 entries.
+
+#### Next Steps:
+
+Settle whether the symptom was visible on retail Windows (a retail-Windows check or gameplay footage showing the status line while a drop list is open) before deciding whether the Bug fixes row stays a single-item bucket or gains more; the gating itself is the accepted solution for now. No source change was made this cycle; the remaining fork-only backlog (software-render diagnostic option, `RA2_NATIVE_PRESENT_TRACE`, the small test fixes and fork-local docs/tooling) and the open upstream PRs #32 and #41-#48 are unchanged.
+
+#### Files Modified:
+
+None.
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---
