@@ -574,3 +574,33 @@ None.
 - User Test: N/A
 
 ---
+
+## 19 COMMIT Unreleased 2026-12-20T20:13:34-07:00
+
+#### Coming From:
+
+Unreleased b4b5a09
+
+#### Purpose:
+
+Sync the fork's `main` with upstream 0.1.8 (`db926de`: lanes P113-P115, YR vendor pin `3b739e32`) and verify the merged tree builds and runs its Linux checks.
+
+#### Outcome:
+
+Upstream `origin/main` at `db926de` (Version 0.1.8; 10 commits: lane P113 moved the YR vendor pin `gibbo101/ra2-decomp` from `e6d7bf2b` to `3b739e32` and retired 54 fixup rows and the glue upstream now defines, lane P114 disabled the nine YR won replays pending re-recording on the new pin's `LEVEL_LEPTON_H`, lane P115 re-recorded Allied 1, 4, 5 and Soviet 2, with all03, sov01, sov03, sov06 and sov07 still disabled) was merged into `main` as `ca3ba92` with the fork's commits as first parent. Two conflicts were resolved. `yr/glue/yr_twins.cpp` takes upstream's version: the `3b739e32` tree now defines the `SystemTimerClass` operators (`stimer.cpp`, lane P113), `NukeFlash::IsFadingIn`, `ChronoScreenEffect::Active`, `PsyDom::Active` and `HouseClass::IonSensitivesShouldBeOffline` (`ion.cpp`), `WideToCharString` (`uicmnds2.cpp`) and `CCINIClass::Get_TechnoType` (`ccini.cpp`, the function the fork's `INIClass::GetTechnoType` supplied), so the fork's twins are removed and the file keeps only its header and a lane P113 comment. `yr/fixups.json` takes upstream's 320 rows and re-appends the fork's lane P110 `Restore_Surface` row at the tail (321 rows; the first 320 match upstream exactly). The merged tree's first build failed at the YR link: the `3b739e32` vendor sources `data.cpp` and `dsurface.cpp` carry `#pragma comment(lib, "dxguid.lib")`, which clang emits as an ELF `.deplibs` entry and lld refused with `unable to find library from dependent library specifier: dxguid.lib`, so `yr/yr.cmake`'s `ra2_yr_linux_link` gained `LINKER:--no-dependent-libraries` (one line plus its comment); upstream has no handling for it and its Mac/Windows links do not hit this. `build/conv` rebuilt cleanly (485 YR objects, 444 RA2 objects, link closure 54 YR undefined and 62 RA2 undefined, 281 and 270 initialiser sections deferred), the generated `gen-yr/units/dsurface.cpp` carries the P110 comment at line 310, and the fork's Scale movies, nominal display size, focus default, class-name casing, click suppression, list box keys and present throttle are intact in the merged sources. Eleven targeted Linux-native ctests passed, 4 in parallel (`/tmp/ctest-merge-db926de.log`): `yr-native-movie-list` (63.58 s), `yr-native-skirmish-smoke` (75.36 s), `yr-native-save` (90.00 s), `yr-native-skirmish-layout` (46.17 s), `yr-native-original-layouts` (41.84 s), `yr-native-controls` (241.16 s), `yr-native-campaign-won-all05` (169.88 s), `yr-native-campaign-won-all04` (76.30 s), `yr-native-campaign-won-all01` (40.08 s), `yr-native-campaign-won-sov02` (37.66 s) and `ra2-main-menu-movie` (45.77 s). The full 169-test suite was not rerun, by the owner's standing decision that a rebase does not require it. Core-syntax audit passed: `.ai/core.md` is unchanged (SHA-256 fa51201808ab3fafbc49f70878aa3e46a49eeff377e8c50cd6ef4baa62515b36), entry 19 has the six canonical sections in order, and the log holds 19 of 100 entries.
+
+#### Next Steps:
+
+Monitor PRs #32 and #41-#48 on `meastes/redalert2-modern` for review or merge conflicts; the remaining fork-only backlog is the software-render diagnostic option, the `RA2_NATIVE_PRESENT_TRACE` block, the small test fixes (`tests/shell_paths.py`, `tests/menu_movie.py`, `tests/touch_input.py`) and the fork-local docs/tooling; the full Linux-native suite can be rerun on `build/conv` when wanted.
+
+#### Files Modified:
+
+- yr/yr.cmake
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---

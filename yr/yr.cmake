@@ -264,9 +264,11 @@ if(ra2_yr_linux)
   # link order (--allow-multiple-definition, as VC6's COMDATs and the RA2 game's link), the address aliases are
   # --defsym lines in <alias_list> (link_closure.py --target linux) read as lld's response file (-Wl,@: cmake/linux.cmake). <target> is yr-native or
   # an engine (yr/combined.cmake: Red Alert 2's with the rebuild's list). zlib: the host's mod import
-  # (platform/sdl/mod_import.cpp).
+  # (platform/sdl/mod_import.cpp). --no-dependent-libraries drops the #pragma comment(lib, ...) names
+  # the 3b739e32 vendor sources carry (data.cpp and dsurface.cpp name dxguid.lib); they are MSVC
+  # linker directives and have no meaning on ELF, where lld would otherwise look for the named file.
   function(ra2_yr_linux_link target alias_list)
-    target_link_options(${target} PRIVATE -fuse-ld=lld "LINKER:--allow-multiple-definition" "-Wl,@${alias_list}")
+    target_link_options(${target} PRIVATE -fuse-ld=lld "LINKER:--allow-multiple-definition" "LINKER:--no-dependent-libraries" "-Wl,@${alias_list}")
     set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS "${alias_list}")
     target_link_libraries(${target} PRIVATE z ${CMAKE_DL_LIBS})
   endfunction()
