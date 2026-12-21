@@ -755,3 +755,34 @@ Monitor PRs #42 and #45 for Mike's re-review; address the remaining review items
 - User Test: N/A
 
 ---
+
+## 25 COMMIT Unreleased 2026-12-21T10:19:01-07:00
+
+#### Coming From:
+
+Unreleased 20e6e52
+
+#### Purpose:
+
+Merge the new upstream `main` (`74c4271`: PRs #50, #27 and #31) into the fork's `main`, reconcile the host and YR fixup conflicts with the PR #45 review changes, and rebase PR #45 onto that upstream.
+
+#### Outcome:
+
+Upstream `origin/main` at `74c4271` (26 commits since `aac05be`: PR #50 the HD-vehicle and host upload performance work, PR #27 the Enhancements Mod row and Mod settings page with mod.ini keys, map packs and game modes, PR #31 the iOS mod restart and .rar map packs, and vendor/zlib) was merged into `main` with the fork's commits as the first parent. Two conflicts were resolved: `platform/sdl/host.cpp` keeps upstream's mod splash functions beside the fork's present-period cache and vsync-gated throttle; `yr/fixups.json` keeps upstream's 341 rows (including the voxlib shadow-lock rows) and re-appends the fork's lane P110 `Restore_Surface` row at the tail (342 rows). PR #45 (`pr/present-throttle`) was also rebased from `f503c4b` onto `74c4271` because GitHub reported it conflicting with then-current upstream: the same host.cpp conflict was resolved and the branch force-pushed as `6470208`. `build/conv` rebuilt cleanly on both the PR branch and `main`. On the PR branch, the present-count probe read 106.4-117.1 presents a second with vsync off and 55.8-59.2 with `vsync=on` (capped at the 60 Hz display), and ctests `ra2-native-window-resize` (71.18 s), `yr-native-movie-list` (63.62 s), `ra2-main-controls-modern` (42.87 s) and `ra2-main-menu-movie` (43.85 s) passed (`/tmp/ctest-pr45-rebase.log`). On merged `main`, the PR #45 probe read 107.5-116.5 a second with vsync off and 55.8-59.2 with vsync on, and the PR #42 probe still showed the outside click delivered with Bug fixes off and dropped with `bugfixes=on` (`/tmp/pr45-probe-main-merge.txt`, `/tmp/pr42-probe-main-merge.txt`); ten targeted ctests passed: `mod-import-build`, `mod-import`, `yr-native-mod-keys`, `yr-native-movie-list`, `yr-native-hd-vehicles`, `yr-native-window-resize`, `ra2-native-window-resize`, `ra2-main-hd-vehicles`, `ra2-main-controls-modern` and `ra2-main-menu-movie` (`/tmp/ctest-main-merge-74c4271.log`). `one-game-mod-restart` failed its final check because upstream's test expects the macOS `~/Library/Application Support/RA2Native` path and upstream's `gather_map_pack` is compiled under `__APPLE__` only, so on Linux the app stores the pack under `~/.config/RA2Native` and leaves the .zip unpacked; the restart steps themselves passed, and this is an upstream Linux gap, not a merge regression. Core-syntax audit passed: `.ai/core.md` is unchanged (SHA-256 fa51201808ab3fafbc49f70878aa3e46a49eeff377e8c50cd6ef4baa62515b36), entry 25 has the six canonical sections in order, and the log holds 25 of 100 entries.
+
+#### Next Steps:
+
+Monitor PRs #42 and #45 for Mike's re-review; address the remaining review items on PRs #47 (focus-loss pause default from a terminal, fork tracking ids removed) and #48 (`moviescale` in both presets, refreshed comments); fix the P103 refused-load cleanup and extend `ra2-native-reload` to start a game after the refusal; decide on the remaining fork-only backlog (software-render diagnostic option, `RA2_NATIVE_PRESENT_TRACE`, the small test fixes, fork-local docs/tooling); report the upstream `one-game-mod-restart` Linux path and `gather_map_pack` __APPLE__-only gap.
+
+#### Files Modified:
+
+- platform/sdl/host.cpp
+- yr/fixups.json
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---
