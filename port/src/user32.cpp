@@ -145,6 +145,9 @@ void fire_timers()
 }  // namespace
 namespace { extern HWND toggle_menu; void place_toggle(HWND menu); }   // the game toggle (lane Y5), below
 namespace ra2port { void toggle_watch_report(); }                       // the game toggle watch (lane C23), below
+// The Bug fixes enhancement (platform/sdl/enhancements.cpp, the Enhancements page's Bug fixes row):
+// fixes of the original games' own non-crash bugs. Weak default: the original behaviour.
+extern "C" __attribute__((weak)) int ra2_enh_bug_fixes(void) { return 0; }
 
 namespace ra2port {
 HWND main_window() { return main_hwnd; }
@@ -1031,18 +1034,19 @@ LRESULT DispatchMessageA(const MSG *msg)
         // hit-tests no window then.
         if (!capture_hwnd && msg->message <= 0x0209 && at && win(at) && win(at)->is_dialog)
             SendMessageA(at, 0x0084, 0, (LPARAM)((((int)p.y) & 0xFFFF) << 16 | (((int)p.x) & 0xFFFF)));
-        // A press or release outside every shown dialog does not reach the game (Scout1250, the
-        // user: at a higher resolution the in-game menu is drawn in a box smaller than the
-        // screen, and clicks on the map around it selected units and gave them orders; at
-        // 640x480, where the menu fills the screen, there is no such area and the original never
-        // had the fault). The game's dialogs are modeless (CreateDialogIndirectParam with the game
-        // window as owner, the owner never disabled), so on Windows such a click does go to the
-        // game window, which is why the port delivered it: it queued it as a map click and acted
-        // on it once the menu closed. Dropping it is what the menu covering the whole screen did.
-        // The map's own input cannot run meanwhile -- Ingame_Menu_Dialog blocks the main loop and
-        // Map.Input is gated on SpecialDialog -- so this only ever suppressed clicks that would
-        // have been replayed after the menu closed.
-        if (at == main_hwnd && !dialog_windows.empty() &&
+        // A press or release outside every shown dialog, with the Bug fixes enhancement on, does
+        // not reach the game (Scout1250, the user: at a higher resolution the in-game menu is drawn
+        // in a box smaller than the screen, and clicks on the map around it selected units and gave
+        // them orders; at 640x480, where the menu fills the screen, there is no such area). The
+        // game's dialogs are modeless (CreateDialogIndirectParam with the game window as owner, the
+        // owner never disabled), so in the original the click does go to the game window: it is
+        // queued as a map click and acted on once the menu closes. That is the original's behaviour,
+        // so it stays when Bug fixes is off (the default and the Original preset); the Bug fixes
+        // row turns the drop on (the Enhanced preset), which is what the menu covering the whole
+        // screen did. The map's own input cannot run meanwhile -- Ingame_Menu_Dialog blocks the
+        // main loop and Map.Input is gated on SpecialDialog -- so only clicks that would have been
+        // replayed after the menu closed are affected.
+        if (ra2_enh_bug_fixes() && at == main_hwnd && !dialog_windows.empty() &&
             (msg->message == 0x0201 || msg->message == 0x0202 || msg->message == 0x0203 ||
              msg->message == 0x0204 || msg->message == 0x0205)) {
             bool dialog_up = false;

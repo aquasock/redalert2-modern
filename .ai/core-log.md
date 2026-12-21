@@ -695,3 +695,33 @@ Address Mike's review on PRs #42 (gate the click routing behind the Bug fixes se
 - User Test: N/A
 
 ---
+
+## 23 COMMIT Unreleased 2026-12-21T09:33:42-07:00
+
+#### Coming From:
+
+Unreleased 9162050
+
+#### Purpose:
+
+Address Mike's 2026-12-21 review of PR #42 by gating the click routing outside shown dialogs behind the Bug fixes enhancement and rebasing the branch onto upstream 0.1.9.
+
+#### Outcome:
+
+PR #42 (`pr/user32-click-outside-dialog`) was rebased from `19fbd8a` onto upstream `aac05be` and its commit rewritten as `45e2902` (force-pushed to `fork`): `port/src/user32.cpp` adds a weak `ra2_enh_bug_fixes()` default returning 0 and gates the drop behind it, so a click outside every shown dialog reaches the game window when Bug fixes is off (the default and the Original preset) and is dropped when it is on (the Enhanced preset), per Mike's rule that defaults stay original and fixes of the original's own non-crash bugs go behind Bug fixes. The code comment and the PR body were updated and a reply posted to Mike's review comment (`issuecomment-7919084708`). Verified on Linux with `build/conv`: a scripted Red Alert 2 skirmish at 1366x768 with Escape's in-game menu (in-play dialog box 1024x768) and an outside click at 1150,400 logged the click delivered (`click 1150,400 -> 0x114 id 0`) with no drop under the default `bugfixes=off`, and logged `enhancements: bug fixes on` and `click msg 0201 at 1150,400: outside the menu, dropped` with `RA2_NATIVE_ENHANCEMENTS=bugfixes=on`; the same probe passed on the rebuilt `main`. `build/conv` rebuilt cleanly on both the PR branch and `main`; on the PR branch ctests `yr-native-movie-list` (63.56 s), `ra2-main-controls-modern` (42.90 s) and `ra2-main-menu-movie` (43.84 s) passed (`/tmp/ctest-pr42-gated.log`). `main` carries the gated `port/src/user32.cpp`; `.ai/core-reference.md` HOST-005 and its fast-index line were revised for the gate. Core-syntax audit passed: `.ai/core.md` is unchanged (SHA-256 fa51201808ab3fafbc49f70878aa3e46a49eeff377e8c50cd6ef4baa62515b36), entry 23 has the six canonical sections in order, and the log holds 23 of 100 entries.
+
+#### Next Steps:
+
+Monitor PR #42 for Mike's re-review; address the remaining review items on PRs #45 (vsync-only present cap and a refreshed display period), #47 (focus-loss pause default from a terminal, fork tracking ids removed) and #48 (`moviescale` in both presets, refreshed comments); then fix the P103 refused-load cleanup and extend `ra2-native-reload` to start a game after the refusal; decide on the remaining fork-only backlog (software-render diagnostic option, `RA2_NATIVE_PRESENT_TRACE`, the small test fixes, fork-local docs/tooling).
+
+#### Files Modified:
+
+- port/src/user32.cpp
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---
