@@ -159,10 +159,11 @@ A mod is a folder of game files read ahead of the installation: `Mods/<name>` in
 app's RA2 folder) or in the game folder, or `--mod=<folder>` for a test run. Each game has its own choice, under
 **Options → Enhancements → Mod**; its **Settings...** entry opens the Mod settings page: the mod, its game mode and
 options (Yuri's Revenge), the map packs (`MapPacks/<name>`, folders of maps, each on or off) and Add (a folder, or a
-.zip or .rar unpacked, copied in; a mod or a map pack by what it holds). A new mod or map pack list restarts the app; a game mode is
-used from the next game. A game mode is merged on each computer from its own choice: in a LAN game every player must
-choose the same (the setup screen says so). A mod with a CnCNet client's maps list (its `MPMapsPath=`) offers those
-maps in the skirmish and network map list in place of the game's own. A mod's own `game.exe` or `gamemd.exe` is never
+.zip or .rar unpacked, copied in; a mod or a map pack by what it holds; a map pack may hold its maps in a .zip or
+.rar). A new mod or map pack list restarts the app (on iOS the game ends at its main menu and starts again in the
+same app); a game mode is used from the next game. A game mode is merged on each computer from its own choice: in a
+LAN game every player must choose the same (the setup screen says so). A mod with a CnCNet client's maps list (its
+`MPMapsPath=`) offers those maps in the skirmish and network map list in place of the game's own. A mod's own `game.exe` or `gamemd.exe` is never
 read. A mod made for Ares (Yuri's Revenge's engine extension, which this app doesn't include) breaks without it, so it
 isn't offered: Add refuses it (and keeps nothing of it), the Mod settings page says how many such mods it leaves out,
 and one chosen before starts the game with no mod. Each game lists only its own mods: a mod

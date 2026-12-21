@@ -69,6 +69,7 @@ void ra2_sdl_host_options(bool app, bool fullscreen, void (*on_quit)());
 bool ra2_sdl_host_fullscreen();
 void ra2_sdl_host_use_window(SDL_Window *window);
 void ra2_sdl_host_touch_options(int checkpoint_seconds);
+void ra2_sdl_host_main_menu_handler(void (*idle)());
 #endif
 extern "C" int ra2port_initterm_last(int *units);
 extern "C" void ra2port_run_to(const char *target, int seconds);
@@ -90,6 +91,11 @@ extern "C" void ra2port_set_frames(int frames);
 #endif
 
 #ifdef RA2_APP_MODE
+// The combined app (RA2_NATIVE_ENGINE): the game ends through its main menu's Exit Game and its engine starts again in
+// the same process (the Mod settings page's restart where the app cannot relaunch: iOS); false where it cannot (not
+// at the main menu, or not an engine).
+bool engine_restart_same_game();
+bool engine_restart_possible();     // the same: an engine (it can end and start again), wherever the menu is
 namespace {
 app::Settings app_settings;
 SDL_Window *app_window = nullptr;     // iOS: the window made before the game (setup_imported)
@@ -160,22 +166,33 @@ void save_and_restart()
     save_app_settings();
     restart_if_wanted();
 }
-// The Mod row's choice: saved, then the app starts again with it (where it can; iOS: at the next start).
-void switch_mod(const char *name)
+// A restart for the mod chosen waits for the main menu (the in-process restart: main_menu_idle).
+bool restart_pending = false;
+// The Mod row's choice: saved, then the game starts again with it: the app relaunched (the Mac), or the game ended and
+// started again in the same process once the main menu shows (the combined app's engines: iOS; on the Mac with
+// RA2_NATIVE_TEST_ENGINE_RESTART=1, tests), else from the next start. True when the restart waits for the main menu.
+bool switch_mod(const char *name)
 {
     app_settings.values[kModKey] = name ? name : "";
     app_settings.save();
-    if (hostos::relaunch_supported()) {
+    bool in_process = engine_restart_possible() && (!hostos::relaunch_supported() || getenv("RA2_NATIVE_TEST_ENGINE_RESTART"));
+    if (!in_process && hostos::relaunch_supported()) {
         restart_wanted = true;
         SDL_Event quit = {};
         quit.type = SDL_EVENT_QUIT;
         SDL_PushEvent(&quit);
         fprintf(stderr, "app: mod %s chosen: restarting\n", name && *name ? name : "none");
-    } else {
-        fprintf(stderr, "app: mod %s chosen: used at the next start\n", name && *name ? name : "none");
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Mod",
-                                 "The mod or map packs you chose are used the next time you open RA2.", app_window);
+        return false;
     }
+    if (in_process) {
+        restart_pending = true;
+        fprintf(stderr, "app: mod %s chosen: the game starts again at the main menu\n", name && *name ? name : "none");
+        return true;
+    }
+    fprintf(stderr, "app: mod %s chosen: used at the next start\n", name && *name ? name : "none");
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Mod",
+                             "The mod or map packs you chose are used the next time you open RA2.", app_window);
+    return false;
 }
 void enhancement_set(const char *key, const char *value)
 {
@@ -183,6 +200,10 @@ void enhancement_set(const char *key, const char *value)
     app_settings.save();
 }
 }
+#endif
+#if defined(RA2_APP_MODE) && !defined(RA2_NATIVE_ENGINE)
+bool engine_restart_same_game() { return false; }   // a whole app: it relaunches instead (or not at all)
+bool engine_restart_possible() { return false; }
 #endif
 #ifdef RA2_NATIVE_GAME
 #include <string>
@@ -379,6 +400,13 @@ modsettings::Lists mods_load()
 {
     const char *data = mods_data_dir.empty() ? nullptr : mods_data_dir.c_str();
     std::vector<std::string> roots = mod_roots(data);
+    // An archive put in a Mods or MapPacks folder while the game runs (the Files app on iOS) is unpacked when the page
+    // reads the lists, as at start.
+    for (const std::string &root : roots)
+        for (const char *kind : {"Mods", "MapPacks"}) {
+            std::string dir = child_any_case(root, kind);
+            if (!dir.empty()) mods::import_zips(dir);
+        }
     modsettings::Lists lists;
     for (const std::string &name : mods_in(roots, "Mods")) {
         modsettings::Mod e;
@@ -433,7 +461,7 @@ void save_game_mode(const modsettings::Mod &m)
     std::string mode = strcasecmp(m.mode.c_str(), m.modes[0].name.c_str()) ? m.mode : std::string();
     std::string list;
     for (size_t i = 0; i < m.options.size() && i < m.option_values.size(); ++i)
-        if (m.option_values[i] != m.options[i].def) list += (list.empty() ? "" : ",") + m.options[i].name + "=" + m.option_values[i];
+        if (!m.option_values[i].empty() && m.option_values[i] != m.options[i].def) list += (list.empty() ? "" : ",") + m.options[i].name + "=" + m.option_values[i];
     auto put = [](const std::string &key, const std::string &v) {
         if (v.empty()) app_settings.values.erase(key);
         else app_settings.values[key] = v;
@@ -446,7 +474,9 @@ void save_game_mode(const modsettings::Mod &m)
                 list.empty() ? "" : ", options ", list.c_str());
     if (m.folder == running_mod) use_game_mode_setting(m.folder);
 }
-void mods_apply(const std::string &mod, const std::vector<std::string> &packs, const std::vector<modsettings::Mod> &edited)
+// Ok on the Enhancements page: each mod's game mode saved, the map packs and the mod; the game starts again when the
+// mod or the packs differ from what runs. True when that restart waits for the main menu (the in-process restart).
+bool mods_apply(const std::string &mod, const std::vector<std::string> &packs, const std::vector<modsettings::Mod> &edited)
 {
     for (const modsettings::Mod &m : edited) save_game_mode(m);
     std::string list;
@@ -458,15 +488,14 @@ void mods_apply(const std::string &mod, const std::vector<std::string> &packs, c
     if (packs_changed) fprintf(stderr, "app: map packs: %s\n", list.empty() ? "none" : list.c_str());
     app_settings.values[kPacksKey] = list;
     app_settings.save();
-    if (mod != running_mod || packs_changed) {
-        fprintf(stderr, "enhancements: mod %s chosen (running %s)\n", mod.empty() ? "none" : mod.c_str(),
-                running_mod.empty() ? "none" : running_mod.c_str());
-        switch_mod(mod.c_str());     // saves it, then starts the game again (or says when it applies)
-    }
+    if (mod == running_mod && !packs_changed) return false;
+    fprintf(stderr, "enhancements: mod %s chosen (running %s)%s\n", mod.empty() ? "none" : mod.c_str(),
+            running_mod.empty() ? "none" : running_mod.c_str(), packs_changed ? ", map packs changed" : "");
+    return switch_mod(mod.c_str());     // saves it, then starts the game again (or says when it applies)
 }
 
 // Add (the Mod settings page): a folder, or a .zip or .rar unpacked, copied into the app's Mods folder, or MapPacks when it holds maps
-// and no game files. Mac and Windows: the system's open dialog (SDL's, as the first run's game folder); iOS: the
+// and no game files (or as a test asks). Mac and Windows: the system's open dialog (SDL's, as the first run's game folder); iOS: the
 // Files picker (a folder, a .zip or a .rar).
 void count_kinds(const std::string &dir, int depth, int *maps, int *game_files)
 {
@@ -481,7 +510,8 @@ void count_kinds(const std::string &dir, int depth, int *maps, int *game_files)
         if (map_file_name(e->d_name)) ++*maps;
         else if (!strcasecmp(e->d_name, "mod.ini") ||
                  (dot && (!strcasecmp(dot, ".mix") || !strcasecmp(dot, ".csf") || !strcasecmp(dot, ".shp") ||
-                          !strcasecmp(dot, ".vxl") || !strcasecmp(dot, ".pal") || !strcasecmp(dot, ".bik"))))
+                          !strcasecmp(dot, ".vxl") || !strcasecmp(dot, ".pal") || !strcasecmp(dot, ".bik") ||
+                          !strcasecmp(dot, ".dll"))))
             ++*game_files;
     }
     closedir(d);
@@ -507,12 +537,12 @@ bool copy_tree(const std::string &from, const std::string &to)
     closedir(d);
     return ok;
 }
-// Moves a staged folder into Mods or MapPacks (by what it holds) under a free name.
-void place_added(const std::string &staged, std::string name)
+// Moves a staged folder into Mods or MapPacks (kind; null: by what it holds) under a free name.
+void place_added(const std::string &staged, std::string name, const char *kind)
 {
     int maps = 0, game_files = 0;
     count_kinds(staged, 0, &maps, &game_files);
-    bool pack = maps > 0 && game_files == 0;
+    bool pack = kind ? !strcmp(kind, "MapPacks") : maps > 0 && game_files == 0;
     // A mod that needs Ares, not in this app: not kept (only what this Add unpacked or copied goes), and said on the page.
     // Either game's Add: a mod for Ares is a Yuri's Revenge mod, which no game here can run, so it is never kept.
     if (!pack && mods::needs_ares(staged)) {
@@ -536,8 +566,11 @@ void place_added(const std::string &staged, std::string name)
     ra2_enhancements_mods_notice("");
     ra2_enhancements_mods_changed();
 }
-void add_picked(std::string path)
+// A folder or archive put into Mods or MapPacks (kind; null: by what it holds): Add once a path is picked, and tests
+// (modsettings::Host::add_path, RA2_NATIVE_TEST_MODS_IMPORT).
+void add_path(const std::string &picked, const char *kind)
 {
+    std::string path = picked;
     if (path.empty()) return;
     while (path.size() > 1 && path.back() == '/') path.pop_back();
     std::string base = path.substr(path.find_last_of('/') + 1);
@@ -552,19 +585,20 @@ void add_picked(std::string path)
             gamefiles::remove_tree(staging);
             return;
         }
-        place_added(staging + "/" + name, name);
+        place_added(staging + "/" + name, name, kind);
     } else if (is_dir(path)) {
         if (!copy_tree(path, staging + "/" + base)) {
             fprintf(stderr, "mods: %s could not be copied\n", path.c_str());
             gamefiles::remove_tree(staging);
             return;
         }
-        place_added(staging + "/" + base, base);
+        place_added(staging + "/" + base, base, kind);
     } else {
         fprintf(stderr, "mods: %s is neither a folder nor a .zip or .rar\n", path.c_str());
     }
     gamefiles::remove_tree(staging);
 }
+void add_picked(std::string path) { add_path(path, nullptr); }
 void add_picked_cb(void *, const char *path) { add_picked(path ? path : ""); }
 void mods_add(int which)
 {
@@ -584,6 +618,22 @@ void mods_add(int which)
         std::string path = app::wait_pick(p);
         fprintf(stderr, "app: file chosen: %s\n", path.empty() ? "(cancelled)" : path.c_str());
         add_picked(path);
+    }
+}
+// At the main menu (host.cpp, each idle step there): a restart for the mod chosen waiting for it; and the tests'
+// RA2_NATIVE_TEST_OPEN_MODS=1, which opens Options (then Enhancements, then the Mod settings page) once.
+void main_menu_idle()
+{
+    if (restart_pending && engine_restart_same_game()) {
+        restart_pending = false;
+        fprintf(stderr, "app: the game starts again for the mod chosen\n");
+    }
+    static bool test_opened = false;
+    const char *test = getenv("RA2_NATIVE_TEST_OPEN_MODS");
+    if (!test_opened && test && *test == '1' && !restart_pending) {
+        test_opened = true;
+        fprintf(stderr, "mods: test: the main menu's Options\n");
+        ra2port::press_main_menu(0x55C);     // Options (YR's and RA2's main menu)
     }
 }
 }
@@ -608,6 +658,21 @@ void engine_toggle_clicked()
     ra2port::request_game_exit();
 }
 }
+#ifdef RA2_APP_MODE
+bool engine_restart_possible() { return engine != nullptr; }
+// The Mod settings page's restart (iOS): this game ends through its main menu's Exit Game, as the toggle ends it, and
+// the thin host starts the same game again (swap 2), which reads the mod and map packs saved.
+bool engine_restart_same_game()
+{
+    if (!engine || !ra2port::main_menu_shown()) return false;
+    fprintf(stderr, "engine: restart: ending this game to start it again\n");
+    fflush(stderr);
+    engine->swap = 2;
+    ra2_sdl_host_freeze(true);
+    ra2port::request_game_exit();
+    return true;
+}
+#endif
 static int host_main(int argc, char **argv);
 #ifdef _WIN32
 #define RA2_ENGINE_EXPORT __declspec(dllexport)   // the engine DLL's one export (lane Y16)
@@ -844,6 +909,9 @@ int main(int argc, char **argv)
         migrate_yr_mod();
         // Map packs (Options > Enhancements > Mod settings): the packs turned on ("|" between names), each
         // MapPacks/<name> in the app's folders or the game folder, read after the mod and ahead of the installation.
+        // (Each start sets these afresh: the combined app's in-process restart runs this again.)
+        running_packs.clear();
+        running_mod.clear();
         {
             std::vector<std::string> packs;
             for (const std::string &name : split_bars(app_settings.get(kPacksKey))) {
@@ -860,6 +928,7 @@ int main(int argc, char **argv)
             ra2port::set_pack_dirs(packs);
         }
         static std::string saved_mod, mod_found, mod_name;
+        mod_name.clear();
         if (!mod || !*mod) {
             saved_mod = app_settings.get(kModKey);
             mod = saved_mod.c_str();
@@ -887,22 +956,28 @@ int main(int argc, char **argv)
             host.load = mods_load;
             host.running = mod_name;
             host.packs_running = running_packs;
-            host.restarts = hostos::relaunch_supported();
+            host.restarts = hostos::relaunch_supported() || engine_restart_possible();
 #ifdef RA2_NATIVE_YR
             host.game_modes = true;
 #endif
             host.apply = mods_apply;
             host.add = mods_add;
+            host.add_path = add_path;
             if (hostos::imports_game_files()) {
                 host.add_label[0] = "Add...";          // the Files picker: a folder, a .zip or a .rar
+                host.where = "the Files app's Mods and MapPacks";
             } else {
                 host.add_label[0] = "Add folder...";
 #ifdef __APPLE__
                 host.add_label[1] = "Add .zip/.rar..."; // unpacked with zlib and libarchive (Apple platforms)
 #endif
+                host.where = mod_roots(nullptr).back();
+                if (const char *home = getenv("HOME"))
+                    if (*home && host.where.compare(0, strlen(home), home) == 0) host.where = "~" + host.where.substr(strlen(home));
             }
             ra2_enhancements_mods(host);
         }
+        ra2_sdl_host_main_menu_handler(main_menu_idle);
         atexit(restart_if_wanted);
         // Writes (RA2.INI, saved games) beside the settings, never into the installation; a
         // mod's in Mods/<name> below them.

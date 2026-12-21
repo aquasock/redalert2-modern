@@ -13,8 +13,8 @@ int import_zips(const std::string &mods_dir);
 // The mod's mod.ini [Mod] Name= and Description= (each left as it is when absent); false without one.
 bool manifest(const std::string &mod_dir, std::string *name, std::string *description);
 // A map pack's folder made one the game reads (Options > Enhancements > Mod settings): the game lists maps only at
-// the top of a folder, so a .zip inside it (or a self-extracting .exe that is a zip, such as Westwood's official
-// packs: read, never run) is unpacked, and every map file (.mmx, .yro, .mpr, .yrm, .map) found in a subfolder or
+// the top of a folder, so a .zip or .rar inside it (or a self-extracting .exe that is a zip, such as Westwood's
+// official packs: read, never run) is unpacked, and every map file (.mmx, .yro, .mpr, .yrm, .map) found in a subfolder or
 // an archive is moved up to the top. An archive done is not unpacked again (a ".unpacked-<name>" marker). Apple
 // platforms. Returns how many map files were moved up.
 int gather_map_pack(const std::string &pack_dir);

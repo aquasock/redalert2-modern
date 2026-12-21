@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Mod import (platform/sdl/mod_import.cpp, the Mac's build of it): archives put in a Mods folder come out as folders.
+"""Mod import (platform/sdl/mod_import.cpp, the Mac's, Linux's or Windows' build of it): archives put in a Mods folder
+come out as folders.
 
-    python3 tests/mod_import.py <mod-import-check>
+    python3 tests/mod_import.py <mod-import-check> [--wine <wine>]
+
+The Windows build's mod-import-check.exe runs under Wine (--wine, else $RA2_NATIVE_WINE or `wine` on PATH: tests/wine.py)
+in a prefix of its own; without a Wine the test is skipped (77).
 
 Into a scratch Mods folder it puts
   * a .zip made here (deflated, one top folder that is stripped, a Finder __MACOSX/ entry, a symbolic link entry);
@@ -21,6 +25,9 @@ import sys
 import tempfile
 import unicodedata
 import zipfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import wine  # noqa: E402  (tests/wine.py: the Windows build's checker under Wine)
 
 # test_read_format_rar5_symlink.rar.uu: file.txt, symlink.txt -> file.txt, dirlink -> dir, dir
 RAR5_LINKS = base64.b64decode(
@@ -78,11 +85,37 @@ def tree(root):
 
 
 def main():
-    if len(sys.argv) != 2:
-        print(__doc__.strip().split('\n')[2].strip(), file=sys.stderr)
+    args = sys.argv[1:]
+    wine_path = ''
+    if len(args) == 3 and args[1] == '--wine':
+        wine_path = args[2]
+        args = args[:1]
+    if len(args) != 1:
+        print(__doc__.strip().split('\n')[3].strip(), file=sys.stderr)
         return 64
-    tool = sys.argv[1]
+    tool = args[0]
+    prefix = None
+    if tool.lower().endswith('.exe'):
+        found = wine.find_wine(wine_path)
+        if not found:
+            print('mod_import: skipped: no Wine for the Windows build\'s %s' % os.path.basename(tool))
+            return wine.SKIP
+        prefix = wine.Prefix(found, os.path.join(os.path.dirname(os.path.abspath(tool)), 'mod-import-wine'))
+
+    def checker(*args):
+        if prefix is None:
+            return subprocess.run([tool, *args], capture_output=True, text=True)
+        return subprocess.run(prefix.command([tool, *args]), env=prefix.env(), capture_output=True, text=True,
+                              encoding='utf-8', errors='replace')
     problems = []
+    try:
+        return run_checks(checker, problems)
+    finally:
+        if prefix is not None:
+            prefix.close()
+
+
+def run_checks(checker, problems):
     with tempfile.TemporaryDirectory(prefix='mod-import-') as scratch:
         mods = os.path.join(scratch, 'Mods')
         os.mkdir(mods)
@@ -103,7 +136,7 @@ def main():
                            ('Rar4.RAR', RAR4), ('Unicode.rar', RAR4_UNICODE)):
             with open(os.path.join(mods, name), 'wb') as f:
                 f.write(data)
-        run = subprocess.run([tool, mods], capture_output=True, text=True)
+        run = checker(mods)
         sys.stderr.write(run.stderr)
         check(run.returncode == 0 and run.stdout.strip() == '6', 'unpacked %r archives, not 6' % run.stdout.strip(),
               problems)
@@ -132,7 +165,7 @@ def main():
         left = sorted(n for n in os.listdir(mods) if not n.endswith(('.zip', '.rar', '.RAR')) and n not in want)
         check(not left, 'unexpected in Mods: %s (Climb.zip must not be unpacked)' % left, problems)
         check(not os.path.exists(os.path.join(scratch, 'escaped.txt')), 'Climb.zip wrote outside the Mods folder', problems)
-        again = subprocess.run([tool, mods], capture_output=True, text=True)
+        again = checker(mods)
         check(again.stdout.strip() == '0', 'a second run unpacked %r' % again.stdout.strip(), problems)
         # [Renames] and [Sources]: only plain file names in the mod's folder.
         named = os.path.join(scratch, 'Named')
@@ -141,7 +174,7 @@ def main():
             f.write('[Renames]\nRULESMD.INI=RULESMO.INI\nEXPANDMD##.MIX=EXPANDMO##.MIX\nRA2MD.INI=../RA2MD.INI\n'
                     'A.INI=..\\A.INI\nB.INI=C:B.INI\nD.INI=/tmp/D.INI\n../E.INI=E.INI\nF.INI=sub\\F.INI\n'
                     '[Sources]\nTHEME.INI=MO.MIX\nG.INI=..\\G.MIX\n')
-        names = subprocess.run([tool, '--names', named], capture_output=True, text=True)
+        names = checker('--names', named)
         got = names.stdout.split('\n')
         got = sorted(l for l in got if l)
         want = sorted(['Renames RULESMD.INI=RULESMO.INI', 'Renames EXPANDMD##.MIX=EXPANDMO##.MIX', 'Sources THEME.INI=MO.MIX'])

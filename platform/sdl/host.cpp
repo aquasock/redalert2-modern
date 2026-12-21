@@ -490,6 +490,9 @@ void toolbar_tapped(int i);
 void pencil_squeezed(int phase, bool hovering, double wx, double wy);
 void keys_button_tapped();
 void show_controls();
+// The main menu's idle step for the app (main.cpp, ra2_sdl_host_main_menu_handler): a restart for a mod chosen on the
+// Mod settings page waits for the main menu, the one screen the game can end from.
+void (*main_menu_idle)() = nullptr;
 void press_escape();
 void set_attack_move(bool on);
 void sync_toolbar();
@@ -1744,10 +1747,16 @@ void keys_screen_changed()
         sync_toolbar();
     }
 }
+// The main menu shown, no movie and no dialog over it: the app's idle step there (main_menu_idle).
+void main_menu_watch()
+{
+    if (main_menu_idle && !ra2port::movie_playing() && ra2port_menu_shown() && ra2port::main_menu_shown()) main_menu_idle();
+}
 // The touch controls follow the game (lane C10): the toolbar in play, the Keys button in the
 // menus, the Skip button during a cutscene (Controls).
 void show_controls()
 {
+    main_menu_watch();
     if (!touch_ui) return;
     Controls want = ra2port::movie_playing() ? Controls::movie
                     : ra2port_menu_shown()   ? Controls::menu
@@ -3850,6 +3859,11 @@ void ra2_sdl_host_options(bool app, bool fullscreen, void (*on_quit)())
     want_fullscreen = fullscreen;
     before_exit = on_quit;
     pause_on_focus_loss = app;
+}
+// The app's step at the main menu (main.cpp: a restart waiting for it, tests).
+void ra2_sdl_host_main_menu_handler(void (*idle)())
+{
+    main_menu_idle = idle;
 }
 // The touch app (iOS, main.cpp; Scout1248): checkpoints when it goes to the background and
 // every `checkpoint_seconds` of play.
