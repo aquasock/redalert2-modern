@@ -678,9 +678,8 @@ if(NOT WIN32)
     # this pin and the old pin with only that value set to 104) and wait for re-recording; each comes back once it wins.
     # Lane P115 re-recorded Allied 1 (won at 35,723), Allied 4 (67,185), Allied 5 (155,058) and Soviet 2 (10,482); the
     # rest not won in its box (docs/yr-port-notes.md, lane P115) and stay disabled.
-    if(yr_won_name MATCHES "^(all03|sov01|sov03|sov06|sov07)$")
-      set_tests_properties(yr-native-campaign-won-${yr_won_name} PROPERTIES DISABLED TRUE)
-    endif()
+    # Lane P116 re-recorded Allied 3 (won at 17,806), Soviet 1 (69,551), Soviet 3 (39,414), Soviet 6 (67,951) and
+    # Soviet 7 (173,986); all nine run.
   endforeach()
   # ctest yr-native-campaign-crash-all05 (lane P55, a survive replay of lane P52's Allied 5 crash: the sold tank bunker's
   # tank) retired by lane P95: on the e6d7bf2b pin the recording parts at frame 640 and never reaches Yuri's bunker sale,
