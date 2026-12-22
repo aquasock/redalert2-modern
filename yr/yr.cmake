@@ -279,7 +279,10 @@ if(ra2_yr_linux)
     # --wrap=sqrtf: the units' sqrtf call (clang -frounding-math keeps it a call) binds to glibc's original
     # sqrtf@GLIBC_2.2.5 (port/src/os_linux.cpp, __wrap_sqrtf), not the GLIBC_2.43 version (cmake/linux.cmake).
     target_link_options(${target} PRIVATE -fuse-ld=lld "LINKER:--allow-multiple-definition" "LINKER:--no-dependent-libraries"
-                        "LINKER:--wrap=sqrtf" "-Wl,@${alias_list}")
+                        "-Wl,@${alias_list}")
+    if(NOT RA2_ANDROID)   # Android (lane A1): bionic's sqrtf has no versions to choose between
+      target_link_options(${target} PRIVATE "LINKER:--wrap=sqrtf")
+    endif()
     set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS "${alias_list}")
     target_link_libraries(${target} PRIVATE z ${CMAKE_DL_LIBS})
   endfunction()

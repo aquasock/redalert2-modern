@@ -76,6 +76,9 @@ find_package(ZLIB REQUIRED)
 # --wrap=sqrtf: binds the YR units' sqrtf call (clang -frounding-math keeps it a call) to glibc's
 # original sqrtf@GLIBC_2.2.5 (port/src/os_linux.cpp, __wrap_sqrtf), not the GLIBC_2.43 version.
 function(ra2_linux_game_link target alias_list)
-  target_link_options(${target} PRIVATE -fuse-ld=lld "LINKER:--allow-multiple-definition" "LINKER:--wrap=sqrtf" "-Wl,@${alias_list}")
+  target_link_options(${target} PRIVATE -fuse-ld=lld "LINKER:--allow-multiple-definition" "-Wl,@${alias_list}")
+  if(NOT RA2_ANDROID)   # Android (lane A1): bionic's sqrtf has no versions to choose between
+    target_link_options(${target} PRIVATE "LINKER:--wrap=sqrtf")
+  endif()
   target_link_libraries(${target} PRIVATE ZLIB::ZLIB)
 endfunction()
