@@ -2827,6 +2827,9 @@ void draw_splash(const SDL_FRect &area)
 // to a display with another refresh rate does not leave a stale period behind.
 Uint64 present_period_ns = 0;
 SDL_DisplayID present_period_display = 0;
+// The game's Main_Loop frame number (frame() below), so present_now can tell the extra presents
+// within one game frame (the cursor redraw) from the next frame's own picture.
+int present_loop_frame = 0;
 void forget_present_period()
 {
     present_period_ns = 0;
@@ -2897,8 +2900,14 @@ void present_now(const void *pixels, int width, int height, int pitch)
     // already in the texture (pixels == nullptr: redraw after a layout change, the step
     // server's screenshot) draws nothing new and must not be held back, or a screenshot
     // taken right after a frame would wait for the next present that never comes.
+    // Only extra presents within the same game frame are held back: a game frame's own picture
+    // goes out even when it arrives a little before one display period has passed, and vsync
+    // makes it wait for the next vblank. Deferring that frame instead let the loop fall back
+    // to its own 62.5 fps timer and miss refreshes with the mouse still (Mike's measurement on
+    // the Mac, 60 Hz: 62.5 game frames a second, about 57 presents, before this).
     if (pixels && picture_vsync) {
         static Uint64 last_drawn_ns = 0;
+        static int last_drawn_frame = -1;
         SDL_DisplayID id = window ? SDL_GetDisplayForWindow(window) : SDL_GetPrimaryDisplay();
         if (!present_period_ns || id != present_period_display) {
             double hz = 60.0;
@@ -2912,12 +2921,14 @@ void present_now(const void *pixels, int width, int height, int pitch)
             present_period_display = id;
         }
         Uint64 now_ns = SDL_GetTicksNS();
-        if (last_drawn_ns && now_ns - last_drawn_ns < present_period_ns) {
-            // Too soon for the display to show another: keep the request for a later pump.
+        if (last_drawn_ns && present_loop_frame == last_drawn_frame && now_ns - last_drawn_ns < present_period_ns) {
+            // Too soon for the display to show another in this game frame: keep the request
+            // for a later pump.
             deferred_pending = true;
             return;
         }
         last_drawn_ns = now_ns;
+        last_drawn_frame = present_loop_frame;
     }
     last_present_ms = SDL_GetTicks();
     // RA2_NATIVE_PRESENT_COUNT=1 (diagnostics, Scout1249): presents a second against the game's
@@ -3539,6 +3550,7 @@ std::vector<size_t> timed;      // indices of timed events, in order
 size_t timed_next = 0;
 void frame(int number)
 {
+    present_loop_frame = number;
     release_held_buttons();
     // Every 30 s of play, the frame rate and (iOS) memory and thermal state in the log
     // (Scout1248).

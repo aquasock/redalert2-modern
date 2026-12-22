@@ -846,3 +846,33 @@ None.
 - User Test: N/A
 
 ---
+
+## 28 COMMIT Unreleased 2026-12-22T16:32:09-07:00
+
+#### Coming From:
+
+Unreleased 9db8e6a
+
+#### Purpose:
+
+Address Mike's 2026-12-22 review of PR #45 by holding back only extra presents within one game frame, and reply to the PR with the branch rebased onto upstream 0.1.10.
+
+#### Outcome:
+
+PR #45 (`pr/present-throttle`) was rebased from `6470208` onto upstream `c9ec43d` (0.1.10), its commit rewritten as `c11b4b7` and force-pushed to `fork`: `platform/sdl/host.cpp`'s `frame(int)` now stores the game's Main_Loop frame number in `present_loop_frame`, and `present_now` defers an early present only when `present_loop_frame == last_drawn_frame` and less than one display period has passed since `last_drawn_ns`, so a new game frame's picture goes out even when it arrives early (vsync makes it wait for the vblank) while extra presents within the same game frame (the cursor redraw) are still deferred with `deferred_pending`. A reply was posted on PR #45 (`issuecomment-7971738021`). Verified on Linux with `build/conv` (clang 21; X11, 1920x1080 at 60.00 Hz) on a RA2 skirmish (`#5`, game speed 0, 6000 frames, `RA2_NATIVE_PRESENT_COUNT=1`) with the pointer still for the first 3000 frames and moved every frame for the last 3000: with vsync on the previous commit gave 62.5 game frames a second and 31.2 presents a second with the pointer still or moving, `c11b4b7` gave 60.0 presents a second still and 59.9-60.0 moving (62.3-62.4 game frames a second still: SDL's X11/GLX present does not wait for the vblank on this host, so the loop keeps its 16 ms floor and the present rate shows the display cap); with vsync off it was unchanged at 62.5 presents a second still and about 123 moving; YR's main menu with scripted pointer motion read 55.9-59.1 presents a second with vsync on and 107.1-127.2 with it off (`/tmp/pr45probe/F1.log`, `F2.log`, `Base.log`, `M1.log`, `M2.log`). On the PR branch `build/conv` rebuilt cleanly and ctests `ra2-native-window-resize` (71.16 s), `ra2-main-controls-modern` (42.82 s), `ra2-main-menu-movie` (43.85 s) and `yr-native-movie-list` (63.64 s) passed (`/tmp/pr45probe/ctest.log`). `main` now carries the same `host.cpp` game-frame rule and rebuilt cleanly; the skirmish probe on it read 60.0 presents a second with the pointer still and moving (`/tmp/pr45probe/Main.log`), `ra2-main-menu-movie` (45.54 s) and `yr-native-movie-list` (63.56 s) passed (`/tmp/pr45probe/ctest-main.log`), and `.ai/core-reference.md` HOST-003 and its fast-index line were revised for the game-frame rule. Core-syntax audit passed: `.ai/core.md` is unchanged (SHA-256 fa51201808ab3fafbc49f70878aa3e46a49eeff377e8c50cd6ef4baa62515b36), entry 28 has the six canonical sections in order, and the log holds 28 of 100 entries.
+
+#### Next Steps:
+
+Await Mike's merge of PR #45; the next item is the rest of the approved plan: rebase PR #47 onto upstream and fix its two review items (keep the focus-loss pause default from a terminal, drop the fork tracking ids), apply PR #48's two review items (`moviescale` in the Original and Enhanced presets, refreshed comments), then merge upstream 0.1.10 (`c9ec43d`) into `main` and continue with the P103 refused-load cleanup and the remaining fork-only backlog.
+
+#### Files Modified:
+
+- platform/sdl/host.cpp
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---
