@@ -816,3 +816,33 @@ None.
 - User Test: FAIL
 
 ---
+
+## 27 COMMIT Unreleased 2026-12-21T21:56:59-07:00
+
+#### Coming From:
+
+Unreleased db4cda4
+
+#### Purpose:
+
+Hand the project to a fresh agent at the end of the 2026-12-21 session, with the live branch, PR, build, test and owner-session state recorded.
+
+#### Outcome:
+
+Handoff state at the end of 2026-12-21. **Remotes:** local `main` and `fork/main` are at `db4cda4`, 36 ahead of `origin/main` (`74c4271`) and never behind; `origin/main` has since moved to `c9ec43d` (Version 0.1.10, tag `v0.1.10-preview`; its only change after `74c4271` is the version line in `CMakeLists.txt`, so the next merge is trivial); do not push `origin` or `wormeyman` (core.md: only aquasock's repos). **This session:** `9162050` merged upstream 0.1.9 (`aac05be`), then `a384826` gated PR #42's outside-click drop behind the Bug fixes enhancement (`port/src/user32.cpp`, weak `ra2_enh_bug_fixes` default; PR branch `pr/user32-click-outside-dialog` at `45e2902`, rebased onto `aac05be`), `20e6e52` addressed PR #45's review (present cap only with `picture_vsync`, display period re-read on `SDL_EVENT_WINDOW_DISPLAY_CHANGED`/`SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED`; PR branch `pr/present-throttle` at `6470208`, rebased onto `74c4271`), `f5ceb02` merged upstream `74c4271` (PRs #50, #27, #31 and vendor/zlib; conflicts in `platform/sdl/host.cpp` and `yr/fixups.json`, which keeps upstream's 341 rows plus the fork's lane P110 `Restore_Surface` row), and `db4cda4` recorded the owner's Allied 3 win crash (`corrupted size vs. prev_size`, SIGABRT, apport pid 135287, no core; not reproduced by a forced win from `/home/vash/Games/.yrcombined/SAVE3E8D.SAV` or `all03.replay` at 1080p with zoom gestures on, HD vehicles 2x, Scale movies, vsync and Bug fixes on). **Owner play sessions:** in the evening session (`/tmp/ra2-play.log`, 441 lines, ended 21:55:55, no fault or crash lines) with HD vehicles 2x and Zoom gestures on (render scale 2, screen 3672x2128) the game was laggy (frames/s dipped to 22-29 against the campaign's 31.25 cap; the 2.5-16 readings were while an in-play dialog was open, when `Main_Loop` does not run; the 31.2 fps ceiling is the campaign's `FrameTimer = 2`), one mission was won at frame 32181 and one aborted at frame 42641; the owner turned **HD vehicles off** and **Zoom gestures off** in the Enhancements page and reloaded the save, after which the log shows `hd-vehicles: off for this game` and `zoom: render scale 2 -> 1`, two missions were won (frames 65707 and 89585), one was aborted (frame 150116), the game exited cleanly, frames/s read 31.2 throughout play, and the owner reported no issues. The settings file now has `enh_vsync=on`, `enh_hdvehicles=off`, `enh_zoomgestures=off`, `enh_moviescale=on`, `enh_bugfixes=on`, `enh_queuefive=on`, `enh_controls=classic`. The owner's view of the earlier crash is that they may have caused it somehow and will watch whether it recurs. **Open upstream PRs from the fork (aquasock):** #42 and #45, both MERGEABLE with a reply posted to Mike's 2026-12-21 review (no re-review yet); #47 (`pr/focus-default-p110`, `8152786`) and #48 (`pr/scale-movies`, `5f1f131`), still awaiting their review items (keep the focus-loss pause default from a terminal and drop the fork tracking ids; add `moviescale` to the Original and Enhanced presets and refresh the stale comments). **Build state:** `build/conv` (Release, clang 21, Ninja, data `/home/vash/Games/.yrcombined`) is rebuilt from `main` sources at `db4cda4` (last log `/tmp/main-merge-74c4271-build.log`) and clean. **Test state:** on the merged `main`, 10 of 11 targeted ctests passed (`/tmp/ctest-main-merge-74c4271.log`); `one-game-mod-restart` failed on an upstream Linux gap (its test hardcodes the macOS `~/Library/Application Support/RA2Native` path and upstream's `gather_map_pack` is `__APPLE__`-only, so the map-pack .zip stays unpacked under `~/.config/RA2Native`), not a merge regression; the zoom ctests passed (`/tmp/ctest-zoom-after-merge.log`); the full 175-test suite was not rerun, by the owner's standing decision that a rebase does not require it. `build/conv` has no AddressSanitizer build configured. Core-syntax audit passed: `.ai/core.md` is unchanged (SHA-256 fa51201808ab3fafbc49f70878aa3e46a49eeff377e8c50cd6ef4baa62515b36), entry 27 has the six canonical sections in order with `N/A` stages for a control-only handoff, and the log holds 27 of 100 entries.
+
+#### Next Steps:
+
+Monitor PRs #42 and #45 for Mike's re-review; address the review items on PRs #47 and #48 (then rebase both onto current upstream); merge upstream 0.1.10 (`c9ec43d`, a version-line change only); fix the P103 refused-load cleanup and extend `ra2-native-reload` to start a game after the refusal; report the upstream `one-game-mod-restart` Linux path and `gather_map_pack` gap; decide on the remaining fork-only backlog (software-render diagnostic option, `RA2_NATIVE_PRESENT_TRACE`, the small test fixes, fork-local docs/tooling); if the Allied 3 win crash recurs, reproduce it under an AddressSanitizer build (`-DRA2_NATIVE_ASAN=ON` in a separate folder) or gdb from `SAVE3E8D.SAV`, keeping `SAVE3E8D.SAV` and `ALL03U.sav` in place.
+
+#### Files Modified:
+
+None.
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---
