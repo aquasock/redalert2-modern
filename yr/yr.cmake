@@ -274,7 +274,12 @@ if(ra2_yr_linux)
   # an engine (yr/combined.cmake: Red Alert 2's with the rebuild's list). zlib: the host's mod import
   # (platform/sdl/mod_import.cpp).
   function(ra2_yr_linux_link target alias_list)
-    target_link_options(${target} PRIVATE -fuse-ld=lld "LINKER:--allow-multiple-definition" "-Wl,@${alias_list}")
+    # --no-dependent-libraries: ra2-decomp 3b739e32's data.cpp and dsurface.cpp carry #pragma comment(lib, "dxguid.lib"),
+    # which ELF lld would otherwise look for (the IIDs are defined in yr/data/globals.tsv).
+    # --wrap=sqrtf: the units' sqrtf call (clang -frounding-math keeps it a call) binds to glibc's original
+    # sqrtf@GLIBC_2.2.5 (port/src/os_linux.cpp, __wrap_sqrtf), not the GLIBC_2.43 version (cmake/linux.cmake).
+    target_link_options(${target} PRIVATE -fuse-ld=lld "LINKER:--allow-multiple-definition" "LINKER:--no-dependent-libraries"
+                        "LINKER:--wrap=sqrtf" "-Wl,@${alias_list}")
     set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS "${alias_list}")
     target_link_libraries(${target} PRIVATE z ${CMAKE_DL_LIBS})
   endfunction()
@@ -319,6 +324,12 @@ add_test(NAME yr-native-skirmish-smoke COMMAND "${Python3_EXECUTABLE}" -B "${CMA
          --binary $<TARGET_FILE:yr-native> --data-dir "${RA2_NATIVE_YR_DATA_DIR}"
          --work "${CMAKE_CURRENT_BINARY_DIR}/yr-skirmish-smoke")
 set_tests_properties(yr-native-skirmish-smoke PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+# ctest yr-native-mod-keys (lane C16): a synthetic mod made at test time (mod.ini [Renames], [Sources], [Game Modes]
+# and a map pack folder) in a skirmish; each seen in the log (yr/tests/yr_mod_keys.py).
+add_test(NAME yr-native-mod-keys COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/yr/tests/yr_mod_keys.py"
+         --binary $<TARGET_FILE:yr-native> --data-dir "${RA2_NATIVE_YR_DATA_DIR}"
+         --work "${CMAKE_CURRENT_BINARY_DIR}/yr-mod-keys")
+set_tests_properties(yr-native-mod-keys PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
 # ctest yr-native-window-resize (lane P48, codex1's Windows recheck: a black map after a window size change): a
 # skirmish, the window maximised, minimised and resized through SDL with the game's cursor left on an edge as the
 # pointer leaves for the window's controls; the map area stays lit (tests/window_resize.py).
@@ -354,6 +365,16 @@ add_test(NAME yr-native-skirmish-long COMMAND "${Python3_EXECUTABLE}" -B "${CMAK
          --binary $<TARGET_FILE:yr-native> --data-dir "${RA2_NATIVE_YR_DATA_DIR}"
          --work "${CMAKE_CURRENT_BINARY_DIR}/yr-skirmish-long" --seconds 600 --opponents 3 --difficulty hard)
 set_tests_properties(yr-native-skirmish-long PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
+
+# ctest yr-native-skirmish-ffa (lane P111): a minute of a Free For All skirmish (game mode 2, a MultiplayerGameMode
+# subclass that keeps the base class's vt_entry_04/vt_entry_08, false in gamemd.exe; yr/fixups.json) against one
+# computer opponent, through the loading screen that once read a null co-op entry there, without a trap, a fault
+# or an early end (yr/tests/yr_skirmish_long.py --no-score).
+add_test(NAME yr-native-skirmish-ffa COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/yr/tests/yr_skirmish_long.py"
+         --binary $<TARGET_FILE:yr-native> --data-dir "${RA2_NATIVE_YR_DATA_DIR}"
+         --work "${CMAKE_CURRENT_BINARY_DIR}/yr-skirmish-ffa" --seconds 60 --opponents 1 --difficulty easy
+         --game-mode 2 --no-score)
+set_tests_properties(yr-native-skirmish-ffa PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 
 # ctest yr-native-original-layouts (lane Y10): every type in yr/data/original_save_types.txt has an i686
 # layout of gamemd.exe's size whose members all pair with the arm64 layout, and every vtable owner's name
@@ -667,6 +688,14 @@ if(NOT WIN32)
     # Lane P95 re-recorded Allied 1 (won at 32,608), Allied 5 (132,330), Allied 3 (28,362), Soviet 7 (174,227) and
     # Allied 4 (72,717); Soviet 1 and Soviet 3 not won in its box (docs/yr-port-notes.md, lane P95) and stay disabled.
     # Lane P97 re-recorded Soviet 1 (won at 66,933) and Soviet 3 (50,790); all nine run.
+    # Lane P114 (2026-12-19): on the 3b739e32 pin bullet.cpp's below-ground test uses LEVEL_LEPTON_H (104, as gamemd.exe
+    # computes into 0x0089DE70 at startup) where the e6d7bf2b pin read that global unset (0), so all nine recordings part
+    # from the simulation (all04 at frame 12,052: a dog's leap explodes a frame later; sov07 lost at tick 23,465 on both
+    # this pin and the old pin with only that value set to 104) and wait for re-recording; each comes back once it wins.
+    # Lane P115 re-recorded Allied 1 (won at 35,723), Allied 4 (67,185), Allied 5 (155,058) and Soviet 2 (10,482); the
+    # rest not won in its box (docs/yr-port-notes.md, lane P115) and stay disabled.
+    # Lane P116 re-recorded Allied 3 (won at 17,806), Soviet 1 (69,551), Soviet 3 (39,414), Soviet 6 (67,951) and
+    # Soviet 7 (173,986); all nine run.
   endforeach()
   # ctest yr-native-campaign-crash-all05 (lane P55, a survive replay of lane P52's Allied 5 crash: the sold tank bunker's
   # tank) retired by lane P95: on the e6d7bf2b pin the recording parts at frame 640 and never reaches Yuri's bunker sale,

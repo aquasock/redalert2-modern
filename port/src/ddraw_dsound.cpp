@@ -24,6 +24,8 @@ using namespace ra2port;
 namespace {
 
 const HRESULT DD_OK = 0, E_NOTIMPL = (HRESULT)0x80004001u, DDERR_INVALIDPARAMS = (HRESULT)0x80070057u;
+// A surface with no pixel buffer: its Lock fails as a lost surface does, rather than handing out a pointer.
+const HRESULT DDERR_SURFACELOST = (HRESULT)0x887601C2u;
 
 struct DDCOLORKEY { DWORD lo, hi; };
 struct DDPIXELFORMAT { DWORD dwSize, dwFlags, dwFourCC, dwRGBBitCount, dwRBitMask, dwGBitMask, dwBBitMask, dwRGBAlphaBitMask; };
@@ -44,6 +46,9 @@ const DWORD DDSCAPS_PRIMARYSURFACE = 0x200, DDSD_PIXELFORMAT = 0x1000, DDSD_PITC
 
 int display_width = 800, display_height = 600, display_bits = 16;
 int play_mode_width = 0, play_mode_height = 0;   // the host's in-game size (ra2port_set_play_mode)
+// The player's mode behind a render-scaled screen size (ra2/glue/zoom_native.inc). Weak: a build
+// without Zoom gestures has no scaled sizes, and identity is right there.
+extern "C" __attribute__((weak)) void RB_Nominal_Size(int *w, int *h) { (void)w; (void)h; }
 int host_modes[16][2];                            // the host's own mode list (ra2port_set_display_modes)
 int host_mode_count = 0;
 
@@ -113,6 +118,16 @@ struct Surface {
     virtual HRESULT Lock(RECT *r, DDSURFACEDESC *d, DWORD, void *)
     {
         describe(d);
+        // NATIVE (lane P106): a surface with no pixel buffer fails the lock as a lost surface, as DirectDraw would,
+        // rather than answering DD_OK. describe() sets lpSurface from pixels.data(), which is null for an empty
+        // buffer, so this used to return DD_OK with a null base and DSurface::Lock then handed the caller
+        // null + a pixel offset -- a small non-null address that every blit accepted as valid. The game already
+        // handles a failed lock: DSurface::Lock returns NULL and XSurface::Prep_For_Blit gives up.
+        if (pixels.empty()) {
+            if (getenv("RA2_NATIVE_LOCK_LOG")) fprintf(stderr, "ddraw: lock on an empty %dx%d surface refused\n", (int)width, (int)height);
+            d->lpSurface = nullptr;
+            return DDERR_SURFACELOST;
+        }
         if (r) d->lpSurface = pixels.data() + (size_t)r->top * pitch + (size_t)r->left * bytes;
         return DD_OK;
     }
@@ -325,7 +340,12 @@ struct DirectDraw {
         } else {
             for (auto &m : usual) add(m[0], m[1]);
         }
-        add(display_width, display_height);
+        // The current mode as the player's own size, not the screen a render scale made of it
+        // (see RB_Nominal_Size): listing the scaled size let Options ask for it again, and each
+        // pick doubled the surfaces until the picture broke and the game aborted (Scout1250).
+        int nom_w = display_width, nom_h = display_height;
+        RB_Nominal_Size(&nom_w, &nom_h);
+        add(nom_w, nom_h);
         add(play_mode_width, play_mode_height);
         {
             // The list in the log (the Options dialog's Set Game Resolution; tests/resolution_change.py reads it).

@@ -65,6 +65,9 @@ bool imports_game_files();
 // folder is readable (inside the picker's security scope), on the main thread.
 // False when no picker can be shown (macOS uses SDL's dialogs).
 bool pick_import_folder(void *native_window, void (*done)(void *user, const char *path), void *user);
+// The Mod settings page's Add on iOS: the Files picker for a folder or a .zip (a mod or a map pack), the callback
+// as pick_import_folder's. False where there is none (macOS and Windows use SDL's dialogs).
+bool pick_mod_source(void *native_window, void (*done)(void *user, const char *path), void *user);
 // The part of the window the game may draw in and take touches from, in window
 // points (Scout1248). iOS: the whole window (lane C13: the safe-area insets and
 // reserved regions the Simulator reports are not the iPhone Duo's, which has no
@@ -105,6 +108,11 @@ void skip_button_show(bool show);
 void keys_button_create(void *native_window, void (*tapped)());
 void keys_button_show(bool show);
 void keys_button_set(bool on);
+// Apple Pencil Pro squeezes (iOS 17.5+, UIPencilInteraction on the game view): `squeezed` gets the
+// phase (0 began, 1 changed, 2 ended, 3 cancelled) and, while the pencil hovers, its window point
+// (points), on the main thread. A second call (the one-game app after a swap) replaces the callback.
+// Nothing elsewhere.
+void pencil_squeeze_watch(void *native_window, void (*squeezed)(int, bool, double, double));
 // The Keys button's place in window points (lane C12; the host decides it clear of the menu's
 // art: host.cpp keys_rect). Narrower than the full capsule, it shows its symbol alone.
 void keys_button_place(Rect r);

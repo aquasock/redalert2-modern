@@ -176,6 +176,7 @@ bool post_system_keys(void *native_window, const char *text)
 }
 
 bool pick_import_folder(void *, void (*)(void *, const char *), void *) { return false; }
+bool pick_mod_source(void *, void (*)(void *, const char *), void *) { return false; }
 bool imports_game_files() { return false; }
 bool usable_rect(void *, Rect *) { return false; }
 void watch_audio_interruptions(void (*)(bool)) {}
@@ -188,6 +189,7 @@ void toolbar_show(bool) {}
 void skip_button_create(void *, void (*)()) {}
 void skip_button_show(bool) {}
 void keys_button_create(void *, void (*)()) {}
+void pencil_squeeze_watch(void *, void (*)(int, bool, double, double)) {}
 void keys_button_show(bool) {}
 void keys_button_set(bool) {}
 void keys_button_place(Rect) {}
@@ -401,6 +403,26 @@ UIVisualEffectView *glass_view(BOOL capsule)
 }  // namespace
 
 @implementation RA2Toolbar
+// The items in as many rows as the usable width needs (the fourteen items are wider than the Duo's
+// inner display, about 594 points): the capsule grows down a row at a time beside the "…" button.
+- (void)layoutItemsForWidth:(CGFloat)width
+{
+    int count = (int)self.buttons.count;
+    if (count == 0) return;
+    int per_row = (int)floor((width - 16 - kBar - kGap - 16) / kItem);
+    per_row = per_row < 1 ? 1 : per_row > count ? count : per_row;
+    int rows = (count + per_row - 1) / per_row;
+    CGFloat row = kBar - 4;
+    for (int i = 0; i < count; ++i)
+        self.buttons[i].frame = CGRectMake(8 + (i % per_row) * kItem, 2 + (i / per_row) * row, kItem, row);
+    CGFloat w = per_row * kItem + 16, h = rows * row + 4;
+    // bounds and centre, not frame: the capsule may be mid-way through its open or close transform.
+    self.pill.bounds = CGRectMake(0, 0, w, h);
+    self.pill.center = CGPointMake(kBar + kGap + w / 2, h / 2);
+    CGRect f = self.holder.frame;
+    f.size = CGSizeMake(kBar + kGap + w, h > kBar ? h : kBar);
+    self.holder.frame = f;
+}
 - (void)toggleOpen
 {
     self.open = !self.open;
@@ -425,7 +447,40 @@ UIVisualEffectView *glass_view(BOOL capsule)
 }
 @end
 
+// Apple Pencil Pro squeezes (hostos::pencil_squeeze_watch): each phase to the host, with the hover
+// point while the pencil is over the screen.
+@interface RA2PencilWatch : NSObject <UIPencilInteractionDelegate>
+@property(nonatomic) void (*squeezed)(int, bool, double, double);
+@property(nonatomic, strong) UIPencilInteraction *interaction API_AVAILABLE(ios(12.1));
+@end
+@implementation RA2PencilWatch
+- (void)pencilInteraction:(UIPencilInteraction *)interaction didReceiveSqueeze:(UIPencilInteractionSqueeze *)squeeze API_AVAILABLE(ios(17.5))
+{
+    if (!self.squeezed) return;
+    int phase = squeeze.phase == UIPencilInteractionPhaseBegan ? 0 : squeeze.phase == UIPencilInteractionPhaseChanged ? 1 :
+                squeeze.phase == UIPencilInteractionPhaseEnded ? 2 : 3;
+    UIPencilHoverPose *pose = squeeze.hoverPose;
+    CGPoint p = pose ? pose.location : CGPointZero;
+    self.squeezed(phase, pose != nil, p.x, p.y);
+}
+@end
+static RA2PencilWatch *pencil_watch = nil;
+
 namespace hostos {
+
+void pencil_squeeze_watch(void *native_window, void (*squeezed)(int, bool, double, double))
+{
+    if (pencil_watch) { pencil_watch.squeezed = squeezed; return; }     // a later engine's
+    if (@available(iOS 17.5, *)) {
+        UIWindow *window = (__bridge UIWindow *)native_window;
+        UIView *view = window.rootViewController.view;
+        if (!view) return;
+        pencil_watch = [RA2PencilWatch new];
+        pencil_watch.squeezed = squeezed;
+        pencil_watch.interaction = [[UIPencilInteraction alloc] initWithDelegate:pencil_watch];
+        [view addInteraction:pencil_watch.interaction];
+    }
+}
 
 bool toolbar_create(void *native_window, ToolbarItem const *items, int count, void (*tapped)(int))
 {
@@ -483,6 +538,7 @@ bool toolbar_create(void *native_window, ToolbarItem const *items, int count, vo
         [t.buttons addObject:b];
     }
     [t.holder addSubview:t.pill];
+    [t layoutItemsForWidth:view.bounds.size.width];
     t.pill.hidden = YES;
     t.pill.alpha = 0;
     t.open = NO;
@@ -543,6 +599,7 @@ void toolbar_place(Rect usable)
     UIView *view = toolbar.holder.superview;
     CGRect in_view = view ? [view convertRect:CGRectMake(usable.x, usable.y, usable.w, usable.h) fromView:nil] : CGRectZero;
     toolbar.usable = in_view;
+    [toolbar layoutItemsForWidth:in_view.size.width];
     CGRect f = toolbar.holder.frame;
     f.origin = CGPointMake(in_view.origin.x + 8, in_view.origin.y + 8);
     toolbar.holder.frame = f;
@@ -715,7 +772,8 @@ double background_time_remaining()
     return t >= 1e6 ? -1 : (double)t;     // DBL_MAX while in the foreground
 }
 
-bool pick_import_folder(void *native_window, void (*done)(void *, const char *), void *user)
+namespace {
+bool present_picker(void *native_window, NSArray<UTType *> *types, void (*done)(void *, const char *), void *user)
 {
     UIWindow *window = (__bridge UIWindow *)native_window;
     UIViewController *parent = window.rootViewController;
@@ -724,7 +782,7 @@ bool pick_import_folder(void *native_window, void (*done)(void *, const char *),
     RA2ImportPicker *picker = [RA2ImportPicker new];
     picker.done = done;
     picker.user = user;
-    picker.controller = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeFolder] asCopy:NO];
+    picker.controller = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:types asCopy:NO];
     picker.controller.delegate = picker;
     picker.controller.allowsMultipleSelection = NO;
     // SDL's view stays attached under the picker (Outpost 2's iOS host found the
@@ -733,6 +791,21 @@ bool pick_import_folder(void *native_window, void (*done)(void *, const char *),
     active_picker = picker;
     [parent presentViewController:picker.controller animated:YES completion:nil];
     return true;
+}
+}  // namespace
+
+bool pick_import_folder(void *native_window, void (*done)(void *, const char *), void *user)
+{
+    return present_picker(native_window, @[UTTypeFolder], done, user);
+}
+bool pick_mod_source(void *native_window, void (*done)(void *, const char *), void *user)
+{
+    NSMutableArray<UTType *> *types = [NSMutableArray arrayWithObjects:UTTypeFolder, UTTypeZIP, nil];
+    // .rar (mod_import.cpp, libarchive): RARLAB's type (declared in Info.plist) and the extension's, for a file the
+    // Files app typed otherwise.
+    if (UTType *rar = [UTType typeWithIdentifier:@"com.rarlab.rar-archive"]) [types addObject:rar];
+    if (UTType *rar = [UTType typeWithFilenameExtension:@"rar"]) [types addObject:rar];
+    return present_picker(native_window, types, done, user);
 }
 
 #endif

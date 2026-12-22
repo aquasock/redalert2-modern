@@ -2253,6 +2253,101 @@
    "old": "\tint minimum = _vegetation_min[map_type];\n\tint maximum = _vegetation_max[map_type];",
    "new": "\tTypeList<int> const & minimums = RandomMapGen.RMGVegetationMinimums;\n\tTypeList<int> const & maximums = RandomMapGen.RMGVegetationMaximums;\n\tint minimum = map_type < minimums.Count() ? minimums[map_type] : 60;\n\tint maximum = map_type < maximums.Count() ? maximums[map_type] : 100;",
    "why": "In game.exe, Randomize_For_Map_Type reads 0xA6FFF0 and 0xA7000C. These are RandomMapGen (0xA6FD68) + 0x288 and + 0x2A4, the vector pointers of the lists Read_RMG_INI fills at +0x284 and +0x2A0. Use the stock RMG.INI values for missing entries and keep the original clamps and random draw."
+  },
+  {
+   "file": "src/ownrdraw.cpp",
+   "prepend": "extern \"C\" int ra2_enh_bug_fixes(void);   /* native: platform/sdl/enhancements.cpp */",
+   "why": "The Bug fixes enhancement (owner review of PR 39): declaration for the WM_TIMER row below (at the top: this unit has a later #include, after Control_Proc)."
+  },
+  {
+   "file": "src/ownrdraw.cpp",
+   "old": "\t\tif (message == OD_GETTIPTEXT || message == WM_TIMER || message == OD_GETCELLTIP) {\n\t\t\tforward = FALSE;\n\t\t}",
+   "new": "\t\tif (message == OD_GETTIPTEXT || (message == WM_TIMER && !ra2_enh_bug_fixes()) || message == OD_GETCELLTIP) {\n\t\t\tforward = FALSE;\n\t\t}",
+   "why": "The skirmish setup's bottom status line (control 0x695) stopped typing while a country combo's drop list was open: Control_Proc (the owner-draw DefaultHandler in the RA2 tree) drops WM_TIMER for every window not under the open drop list (hwndarray), so the 0x695 static's 15 ms reveal timer was swallowed and the text advanced only on mouse moves over the list. WM_TIMER is no longer forced to forward = FALSE, so the typewriter's own timer reaches the static handler and the line finishes on its own. Found by the owner in the native build; same code and fix in the YR tree. Behind the Bug fixes enhancement (off by default and in the Original preset, on in the Enhanced preset): with it off the original drop stays (owner review of PR 39)."
+  },
+  {
+   "file": "src/movies.cpp",
+   "old": "\tstrcpy(ext, \".VQA\");\n\tif (CCFileClass(buffer).Is_Available()) {",
+   "new": "\tstrcpy(ext, \".VQA\");\n\tif (sizeof(void *) > 4 && CCFileClass(buffer).Is_Available()) {   /* NATIVE (P64): the VQA player keeps pointers in 32 bits */\n\t\tfprintf(stderr, \"movie: %s skipped: VQA movies are not played natively (no .BIK of that name)\\n\", buffer);\n\t\treturn(false);\n\t}\n\tif (sizeof(void *) == 4 && CCFileClass(buffer).Is_Available()) {",
+   "why": "P64 guard: the VQA movie player (vqalib) is 32-bit throughout (VQA_Memory_Handler returns malloc as RA2_LONG, the loader keeps chunk pointers in RA2_LONG), so natively a .VQA would crash it. Movie_Find_Movie_File tries NAME.BIK first and the .VQA only without one; the stock data ships Bink only (2026-12-18 scan of its MIX files). Natively a .VQA alone is now logged and skipped (as a missing movie); the graphic menu's VQA backdrop falls through to its .BIK or .PCX. 32-bit Windows builds are unchanged."
+  },
+  {
+   "file": "src/grphmenu.cpp",
+   "old": "if (CCFileClass(vqa).Is_Available(false)) {",
+   "new": "if (sizeof(void *) == 4 && CCFileClass(vqa).Is_Available(false)) {   /* NATIVE (P64): no VQA natively; the .BIK, then the .PCX below */",
+   "why": "P64 guard: the VQA movie player (vqalib) is 32-bit throughout (VQA_Memory_Handler returns malloc as RA2_LONG, the loader keeps chunk pointers in RA2_LONG), so natively a .VQA would crash it. Movie_Find_Movie_File tries NAME.BIK first and the .VQA only without one; the stock data ships Bink only (2026-12-18 scan of its MIX files). Natively a .VQA alone is now logged and skipped (as a missing movie); the graphic menu's VQA backdrop falls through to its .BIK or .PCX. 32-bit Windows builds are unchanged."
+  },
+  {
+   "file": "hdr/ownrdraw.h",
+   "old": "extern bool __fastcall Focus_Next_Tab_Item(long lparam, bool flag); // RA2: 0x005DEF80",
+   "new": "extern bool __fastcall Focus_Next_Tab_Item(HWND window, unsigned int previous); // RA2: 0x005DEF80 (native: ownrdraw.cpp's definition)",
+   "why": "P64 (2026-12-18 ABI audit): the header declared Focus_Next_Tab_Item(long, bool) but only (HWND, unsigned) is defined (ownrdraw.cpp), so the OD_TABFOCUS calls (Tab in an edit control, mainopt.cpp and netdlg2.cpp) bound to a link-closure trap (ra2_trap_00033) that aborts the game."
+  },
+  {
+   "file": "src/netdlg2.cpp",
+   "old": "bool __fastcall Focus_Next_Tab_Item(long lparam, bool flag); // RA2: 0x005DEF80, message 0x4DB",
+   "new": "bool __fastcall Focus_Next_Tab_Item(HWND window, unsigned int previous); // RA2: 0x005DEF80, message 0x4DB",
+   "why": "P64 (2026-12-18 ABI audit): as the header row: the defined signature."
+  },
+  {
+   "file": "src/netdlg2.cpp",
+   "old": "Focus_Next_Tab_Item(lparam, wparam != 0);",
+   "new": "Focus_Next_Tab_Item((HWND)lparam, wparam != 0);",
+   "why": "P64 (2026-12-18 ABI audit): the window handle the message carries."
+  },
+  {
+   "file": "src/mainopt.cpp",
+   "old": "Focus_Next_Tab_Item(lparam, wparam != 0);",
+   "new": "Focus_Next_Tab_Item((HWND)lparam, wparam != 0);",
+   "why": "P64 (2026-12-18 ABI audit): the window handle the message carries."
+  },
+  {
+   "file": "src/spawnmanager.cpp",
+   "old": "void SpawnManagerClass::KillNodes(void)\n{\n",
+   "new": "void SpawnManagerClass::KillNodes(void)\n{\n\tif (!GameActive) {\n\t\tfor (int index = SpawnedNodes.Count() - 1; index >= 0; index--) {\n\t\t\tSpawnedNodes[index]->Status = 7;\n\t\t\tSpawnedNodes[index]->Unit = NULL;\n\t\t}\n\t\treturn;\n\t}\n",
+   "why": "Native fix (as yr/fixups.json's KillNodes row; the user's iPad, 2026-12-20: Yuri's Revenge crashed leaving a game for the launcher): at the game's end Prog_End clears GameActive and then deletes the objects left from the last game; a carrier's deletion reaches KillNodes through Detach, which sends its airborne aircraft to Kamikazes.Add and so a crash landing whose landing-zone search reads the map already freed. ~SpawnManagerClass already skips KillNodes once GameActive is false; this gives the other route the same rule: the nodes are only marked dead (7), and the aircraft are deleted with every other object. In play (GameActive true) nothing changes."
+  },
+  {
+   "file": "hdr/vector.h",
+   "old": "\t\tT & operator[](int index) {return(Vector[index]);};\n\t\tT const & operator[](int index) const {return(Vector[index]);};\n",
+   "new": "\t\t/* native: an index outside the vector (a type looked up by a name nothing defines: From_Name's -1) gives an\n\t\t   empty element, not the memory before or after it; AnimClass already ends itself for a NULL type */\n\t\tT & operator[](int index) {if ((unsigned)index >= (unsigned)VectorMax) return(Out_Of_Range(index, VectorMax)); return(Vector[index]);};\n\t\tT const & operator[](int index) const {if ((unsigned)index >= (unsigned)VectorMax) return(Out_Of_Range(index, VectorMax)); return(Vector[index]);};\n\t\tstatic T & Out_Of_Range(int index, int count) {\n\t\t\tstatic bool told = false;   /* once per element type: the log shows it, the game goes on; &list[0] of an empty list (a loop over none: hashtable.h) is no miss */\n\t\t\tif (!told && !(index == 0 && count == 0)) { told = true; fprintf(stderr, \"vector: index %d outside a list of %d (%s): an empty element used\\n\", index, count, __PRETTY_FUNCTION__); }\n\t\t\tstatic T none; none = T(); return(none);\n\t\t};\n",
+   "why": "Native fix (2026-12-20; the user's iPad crashed when a Mental Omega pulse cannon fired): the game looks up some types by a fixed name and indexes its type lists with the result (AnimTypes[Anim_From_Name(\"PULSBALL\")]); a name the rules do not define answers -1, and the original read the pointer stored before the list, a junk type that crashed. Mods leave out names the code expects (Mental Omega: PULSBALL, DROPLAND, CARYLAND; Red Resurrection: METSMALL), and the original rules themselves comment out METLARGE and METSMALL (the meteor shower) and FIRE3. Out of range now gives an empty element (NULL for the type lists), and AnimClass's constructor already deletes an animation whose type is NULL, so a missing animation is simply not shown. Within range nothing changes."
+  },
+  {
+   "file": "hdr/vector.h",
+   "old": "#include <cstring>\n#include <new.h>\n",
+   "new": "#include <cstring>\n#include <cstdio>   /* native: VectorClass::Out_Of_Range's log line */\n#include <new.h>\n",
+   "why": "Native: fprintf for the out-of-range row below."
+  },
+  {
+   "file": "src/voxlib.cpp",
+   "old": "\tif (surface) {\n\t\tfor (y = 0; y < state->YSize; y++) {\n",
+   "new": "\tif (surface) {\n\t\t// NATIVE: the shadow surface locked once for the whole draw (shadow_pixel), not twice a voxel column.\n\t\tunsigned char * shadow_base = (unsigned char *)surface->Lock();\n\t\tint shadow_stride = shadow_base != NULL ? surface->Stride() : 0;\n\t\tint shadow_bpp = shadow_base != NULL ? surface->Bytes_Per_Pixel() : 0;\n\t\tfor (y = 0; y < state->YSize; y++) {\n",
+   "why": "Native change (performance; same pixels): _voxel_draw_shadow read its surface with Get_Pixel, a Lock and an Unlock (virtual calls; DSurface's locks the DirectDraw surface each time) for every pixel it read, two a voxel column. It now locks the surface once and reads the pixel where Lock(point) would point (the surface's start, point.Y * Stride() + point.X * Bytes_Per_Pixel(): BSurface's and DSurface's Lock); where Lock gives no pointer (XSurface's, a DSurface that cannot lock) it reads through Get_Pixel as before. The reads stay inside the surface (lane P35's clip, above). With HD vehicles on, which draws every shadow again for its sub-pixel passes, these calls are a large part of the game's time on a phone (Yuri's Revenge's measurement: yr/fixups.json)."
+  },
+  {
+   "file": "src/voxlib.cpp",
+   "old": "surface->Get_Pixel(Point2D(screen_x, screen_y)) : 0;\n",
+   "new": "(shadow_base != NULL ? shadow_pixel(shadow_base, shadow_stride, shadow_bpp, screen_x, screen_y) : surface->Get_Pixel(Point2D(screen_x, screen_y))) : 0;\n",
+   "why": "Native change (performance; same pixels): _voxel_draw_shadow's first read, from the surface locked once (above)."
+  },
+  {
+   "file": "src/voxlib.cpp",
+   "old": "surface->Get_Pixel(Point2D(screen_x + 1, screen_y)) : 0;",
+   "new": "(shadow_base != NULL ? shadow_pixel(shadow_base, shadow_stride, shadow_bpp, screen_x + 1, screen_y) : surface->Get_Pixel(Point2D(screen_x + 1, screen_y))) : 0;",
+   "why": "Native change (performance; same pixels): _voxel_draw_shadow's second read, from the surface locked once (above)."
+  },
+  {
+   "file": "src/voxlib.cpp",
+   "old": "\t\t\tstate->StartIndex = state->StrideY + base_index;\n\t\t}\n\t} else {\n",
+   "new": "\t\t\tstate->StartIndex = state->StrideY + base_index;\n\t\t}\n\t\tif (shadow_base != NULL) surface->Unlock();\n\t} else {\n",
+   "why": "Native change (performance; same pixels): the shadow surface's one lock (above) released after the draw."
+  },
+  {
+   "file": "src/voxlib.cpp",
+   "old": "inline void _voxel_draw_shadow(VoxelFuncArgumentStruct * state, Surface * surface, int left, int top) // RA2: samples the surface\n",
+   "new": "// NATIVE: a pixel of a locked surface, where Lock(Point2D(x, y)) points (_voxel_draw_shadow).\nstatic inline int shadow_pixel(unsigned char const * base, int stride, int bpp, int x, int y)\n{\n\tunsigned char const * pointer = base + y * stride + x * bpp;\n\treturn(bpp == 2 ? *(unsigned short const *)pointer : *pointer);\n}\n\ninline void _voxel_draw_shadow(VoxelFuncArgumentStruct * state, Surface * surface, int left, int top) // RA2: samples the surface\n",
+   "why": "Native change (performance; same pixels): _voxel_draw_shadow's read of the shadow surface locked once."
   }
  ]
 }

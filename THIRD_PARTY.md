@@ -64,13 +64,14 @@ linked here.
 ## Vendored Yuri's Revenge tree: `vendor/ra2-decomp` and `vendor/tibsun`
 
 The Yuri's Revenge port (`yr/`) builds from the tree the decompilation repository pinned for it (`yr/` of
-redalert2-decomp, here copied from its commit `a753f4febd` (ports lane P91, 2026-12-02; earlier `a500da135f` by P90, `c768a31a42` by P64) by `tools/update_yr_vendor.sh`, unchanged; each folder's
+redalert2-decomp, here copied from its commit `e0e2c5e2f7` (ports lane P113, 2026-12-19, branch lane-p113; the PINs take the landed hash if the owner's merge changes it; earlier `a753f4febd` by P91, `a500da135f` by P90, `c768a31a42` by P64) by `tools/update_yr_vendor.sh`, unchanged; each folder's
 `PIN` holds the upstream commit, the redalert2-decomp commit and the SHA-256 of every file, and `tools/check_tree.py`
 fails when a file differs):
 
-- `vendor/ra2-decomp`: **ra2-decomp** (gibbo101/ra2-decomp) at commit `e6d7bf2bf5739863a9d14d08c6d606805f0934fc` (2026-12-02, "Match ListBoxHandler, the last unmatched
-  function": every function matched or reconstructed; earlier `5d9f1c00ea`, `cb43f59e09`, `ac45ee9ec1`, `8719494727`),
-  copied whole (`src/` with its `src/ra2asm/` MASM text, `include/`, `data/`, `COPYING.md`, `LICENSE`, `README.md`). Game source GPL-3.0-or-later,
+- `vendor/ra2-decomp`: **ra2-decomp** (gibbo101/ra2-decomp) at commit `3b739e32a621c535ecd3353657958deb3a0e8954` (2026-12-19, "Merge PR #1319": every function matched or
+  reconstructed, data placed at the original addresses from source; earlier `e6d7bf2bf5`, `5d9f1c00ea`, `cb43f59e09`,
+  `ac45ee9ec1`, `8719494727`), copied whole (`src/` with its `src/ra2asm/` MASM text and `src/resources/` resource
+  script, `include/`, `data/`, `COPYING.md`, `LICENSE`, `README.md`). Game source GPL-3.0-or-later,
   Copyright 2026 ra2-decomp contributors, with Electronic Arts' section 7 terms on files that carry Electronic Arts or
   OpenTS material (`COPYING.md`); its `data/` (the function map, manifest and names the YR tools read) MIT (`LICENSE`).
 - `vendor/tibsun`: the **TibSun reconstruction** (OpenTS-Developers/TibSun) at commit
@@ -91,26 +92,41 @@ run time as it reads `game.exe`.
 - `vendor/libarchive`: **libarchive** 3.8.11 (libarchive/libarchive), the library's C sources (`libarchive/*.c`,
   `*.h`) and `COPYING` from the release `libarchive-3.8.11.tar.xz` (SHA-256 in `PIN`), unchanged; no tests,
   tools or docs. BSD-2-Clause (a few files also UC Regents 3-clause, public domain, or CC0/OpenSSL/Apache-2.0, as
-  `COPYING` lists): GPL-compatible. Only the reading part is built, on the Mac, iOS and Linux into the app's host code
+  `COPYING` lists): GPL-compatible. Only the reading part is built, on the Mac, iOS, Linux and Windows into the app's host code
   (CMakeLists.txt `ra2_libarchive_sources`: the read core and the RAR, RAR5 and zip readers; no writer, disk
   writer or external-program filter) with the port's `platform/sdl/libarchive/config.h` (zlib only; Linux:
-  `platform/sdl/libarchive/linux/config.h`, from libarchive's own configure on Linux with the same options); mod import
+  `platform/sdl/libarchive/linux/config.h`, from libarchive's own configure on Linux with the same options; Windows:
+  `platform/sdl/libarchive/windows/config.h`, from the same configure cross-compiling with llvm-mingw; Windows also
+  builds its Win32 layer, random source and reader options); mod import
   reads `.rar` (RAR4 and RAR5) with it (`platform/sdl/mod_import.cpp`). `tools/update_libarchive_vendor.sh`
   re-vendors it and writes `PIN` from the release tarball. The release signature was not checked (its key was
   not at hand).
+
+## Vendored compression library: `vendor/zlib`
+
+- `vendor/zlib`: **zlib** 1.4 (madler/zlib), the library's C sources (the release's top-level `*.c`, `*.h`) and
+  `LICENSE` from the release `zlib-1.4.tar.xz` (SHA-256 in `PIN`, which matched the digest GitHub lists for the
+  release asset), unchanged; no tests, examples, contrib or docs. zlib licence: GPL-compatible. Built only on Windows,
+  which has no system zlib (the Mac, iOS and Linux link the system's): only inflating (`adler32.c`, `crc32.c`,
+  `inffast.c`, `inflate.c`, `inftrees.c`, `zutil.c`; CMakeLists.txt `ra2_zlib_sources`), for libarchive and mod
+  import's own `.zip` reader (`platform/sdl/mod_import.cpp`). `tools/update_zlib_vendor.sh` re-vendors it and writes
+  `PIN` from the release tarball. The release signature was not checked (its key was not at hand).
 
 ## Linked libraries
 
 | Library | Version | Licence | Use |
 | --- | --- | --- | --- |
-| SDL3 | 3.4.2, built from source (iOS statically; Windows and the Mac as a library beside the app); Homebrew's on the Mac with `RA2_MAC_SDL=system` | zlib | window, input, audio, texture upload |
+| SDL3 | 3.4.2, built from source (iOS statically; Windows and the Mac as a library beside the app; the Linux release tarball as `libSDL3.so.0` beside the binaries); Homebrew's on the Mac with `RA2_MAC_SDL=system` | zlib | window, input, audio, texture upload |
 | zlib | the system's (`-lz`, Mac and iOS) | zlib | `.zip` unpacking for mod import (platform/sdl/mod_import.cpp) |
+| libc++ and libc++abi (Linux release only) | the distribution's (`libc++-dev`, `libc++abi-dev`) | Apache-2.0 with LLVM exception | the C++ standard library, linked statically into `ra2yr-native`, `ra2-engine.so` and `yr-engine.so` of the release tarball (`RA2_LINUX_STATIC_LIBCXX=ON`) |
 | llvm-mingw's runtime (Windows only) | 20261020 | libc++, libc++abi, libunwind and compiler-rt: Apache-2.0 with LLVM exception; mingw-w64 CRT start-up and winpthreads: ZPL, MIT and public domain | the C++ standard library, unwinder and C runtime start-up, linked statically into `RA2.exe` and the engine DLLs (`-static`) |
 
 The Mac app bundles the SDL3 library with its licence (`packaging/make_app.sh`); the iOS app links SDL3
 statically and carries its licence (`ra2/ra2.cmake`, `yr/combined.cmake`; `packaging/audit_ios_bundle.py` requires
-it); the Windows folder carries `SDL3.dll` and its licence. The LLVM exception asks no notice for the runtime in
-binary form; the release's Windows zip carries llvm-mingw's `LICENSE.TXT` anyway. Neither library is copied into Git.
+it); the Windows folder carries `SDL3.dll` and its licence; the Linux release tarball carries `libSDL3.so.0` and its
+licence (`packaging/make_release_linux.sh`). The LLVM exception asks no notice for the runtime in
+binary form (the Linux release also links libc++ and libc++abi statically, from the distribution's packages); the
+release's Windows zip carries llvm-mingw's `LICENSE.TXT` anyway. Neither library is copied into Git.
 
 ## Vendored launcher assets: `vendor/launcher-assets` (lane P106)
 
@@ -143,6 +159,8 @@ licenses`; iOS: `RA2YR.app/licenses`; Windows: `RA2/licenses`), written by `pack
 `LICENSE` (GPL-3.0), `vendor/ra2-rebuild/LICENSE.md`, `vendor/ra2-decomp/COPYING.md` and `LICENSE`,
 `vendor/tibsun/LICENSE.md`, the launcher fonts' OFL texts, SDL3's licence, this file, a `SOURCE.txt` naming the exact commits (this repository's,
 and the vendored trees' from their `PIN` files) and the release `README.txt` (packaging/release/README.txt).
+`packaging/make_release_linux.sh` runs on Linux and writes `dist/RA2-linux-x64.tar.gz` with the same notices, plus
+`libSDL3.so.0` beside the three binaries.
 
 ## Build-time only
 
