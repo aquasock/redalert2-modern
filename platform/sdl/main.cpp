@@ -604,6 +604,9 @@ void mods_add(int which)
 {
     if (hostos::imports_game_files()) {
         void *native = app_window ? SDL_GetPointerProperty(SDL_GetWindowProperties(app_window), SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER, nullptr) : nullptr;
+#ifdef __ANDROID__
+        native = app_window;     // host_android.cpp pick_mod_source: the activity's archive picker (lane A1)
+#endif
         if (!native || !hostos::pick_mod_source(native, add_picked_cb, nullptr)) fprintf(stderr, "mods: no picker\n");
         return;
     }
@@ -970,7 +973,12 @@ int main(int argc, char **argv)
             host.add_path = add_path;
             if (hostos::imports_game_files()) {
                 host.add_label[0] = "Add...";          // the Files picker: a folder, a .zip or a .rar
+#ifdef __ANDROID__
+                host.add_label[0] = "Add .zip/.rar...";  // the activity's archive picker (lane A1): no folders
+                host.where = "Mods and MapPacks in the app's folder (Android/data/<app>/files over USB)";
+#else
                 host.where = "the Files app's Mods and MapPacks";
+#endif
             } else {
                 host.add_label[0] = "Add folder...";
 #ifdef __APPLE__

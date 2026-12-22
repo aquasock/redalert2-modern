@@ -26,6 +26,7 @@
 #include <jni.h>
 #include <pthread.h>
 
+#include <dirent.h>
 #include <dlfcn.h>
 #include <errno.h>
 #include <limits.h>
@@ -36,7 +37,10 @@
 #include <sys/ucontext.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <atomic>
+#include <string>
+#include <vector>
 
 namespace {
 
@@ -163,6 +167,45 @@ bool start_pick(const char *method, std::string const &destination_path, void (*
     return started;
 }
 
+// The Mod settings page's Add (hostos::pick_mod_source): the archive picker copies the chosen .zip and .rar files into
+// a staging folder of the app's own (not under Mods, so the game never reads it as a mod); each is then handed to the
+// page's callback in turn, as iOS's Files picker hands it one path, and the folder is emptied.
+struct ModSourcePick {
+    void (*done)(void *, const char *) = nullptr;
+    void *user = nullptr;
+};
+std::string mod_source_dir() { return internal_root() + "/ModSource"; }
+void clear_mod_source(std::string const &dir)
+{
+    if (DIR *d = opendir(dir.c_str())) {
+        while (dirent *e = readdir(d)) {
+            if (e->d_name[0] == '.' && (!e->d_name[1] || (e->d_name[1] == '.' && !e->d_name[2]))) continue;
+            unlink((dir + "/" + e->d_name).c_str());
+        }
+        closedir(d);
+    }
+    rmdir(dir.c_str());
+}
+void mod_source_picked(void *data, const char *path)
+{
+    ModSourcePick *m = (ModSourcePick *)data;
+    std::vector<std::string> archives;
+    if (path && *path) {
+        if (DIR *d = opendir(path)) {
+            while (dirent *e = readdir(d)) {
+                std::string name = e->d_name;
+                if (name.size() > 4 && name[0] != '.' && name.compare(name.size() - 5, 5, ".part") != 0) archives.push_back(name);
+            }
+            closedir(d);
+        }
+        std::sort(archives.begin(), archives.end());
+    }
+    if (archives.empty()) m->done(m->user, "");     // cancelled, or nothing could be copied
+    for (std::string const &name : archives) m->done(m->user, (std::string(path) + "/" + name).c_str());
+    clear_mod_source(mod_source_dir());
+    delete m;
+}
+
 }  // namespace
 
 namespace android_host {
@@ -231,6 +274,23 @@ bool post_system_click(void *, double, double) { return false; }
 bool post_system_keys(void *, const char *) { return false; }
 
 bool imports_game_files() { return true; }
+
+// The Mod settings page's Add (lane A1, as iOS's Files picker): .zip and .rar archives, several at once.
+bool pick_mod_source(void *, void (*done)(void *, const char *), void *user)
+{
+    clear_mod_source(mod_source_dir());     // what an earlier pick left (the app stopped during the copy)
+    ModSourcePick *m = new ModSourcePick;
+    m->done = done;
+    m->user = user;
+    if (!start_pick("pickModArchives", mod_source_dir(), mod_source_picked, m)) {
+        delete m;
+        return false;
+    }
+    return true;
+}
+
+// No Apple Pencil on Android.
+void pencil_squeeze_watch(void *, void (*)(int, bool, double, double)) {}
 
 bool pick_import_folder(void *, void (*done)(void *, const char *), void *user)
 {
