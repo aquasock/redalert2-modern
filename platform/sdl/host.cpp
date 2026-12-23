@@ -183,15 +183,27 @@ bool picture_vsync = false;
 bool want_fullscreen = false;
 bool app_mode = false;
 // The host pause (ra2port::request_pause, Scout1247) when the window loses the focus:
-// on in the app, off in test runs; RA2_NATIVE_FOCUS_PAUSE=1 or 0 overrides either.
+// on in the app while Pause when unfocused is on, off in test runs; RA2_NATIVE_FOCUS_PAUSE=1
+// or 0 overrides either.
 bool pause_on_focus_loss = false;
-// RA2_NATIVE_IGNORE_FOCUS=1 (test runs, C5): the system's focus reports are not passed on, so
-// the game stays active whatever window is in front. Another game window starting on a busy
-// machine (a second test, another lane's run) took the focus: the menu then redrew without its
-// buttons and slid them in again, presents were held while it was inactive (no window dumps),
-// and an inactive game stops (MSEngine::Check_Focus 0x005B3670), so a skirmish run waited for
-// the focus until its time limit. The scripted blur/focus lines still apply.
+// Whether the system's focus reports are passed on to the game (WM_ACTIVATEAPP). The original
+// pauses when its window loses the focus: told of a loss, the game stops where it is --
+// `Sync_Delay` -> `Wait_Delay` calls `Wait_For_Focus` (MSEngine 0x005B3670's neighbour,
+// msengine.cpp:418), which pauses every animation and sleeps until the focus is back, and the
+// startup movie pauses with it (BinkHandle::Draw_Frame). That is the default and the Original
+// preset's behaviour. Enhancements > Pause when unfocused off tells the game nothing
+// (`GameInFocus` stays true), so it keeps playing unfocused -- the owner's report, 2026-12-12:
+// "its pausing when it looses focus. it should not".
+//
+// The host's own pause follows the same row: the packaged app pauses on a loss while Pause
+// when unfocused is on, and a launch from a terminal does not pause the host on its own.
+// Both are set by ra2_host_set_focus_pause (enhancements.cpp apply); RA2_NATIVE_IGNORE_FOCUS=1
+// or 0 overrides the game side and RA2_NATIVE_FOCUS_PAUSE=1 or 0 the host's (test runs, C5: a
+// second test window on a busy machine takes the focus, and the run then waited for it until
+// its time limit). The scripted blur/focus lines still apply.
 bool ignore_system_focus = false;
+bool ignore_focus_forced = false;   // RA2_NATIVE_IGNORE_FOCUS named the answer
+bool pause_focus_forced = false;    // RA2_NATIVE_FOCUS_PAUSE named the answer
 constexpr Sint32 kScriptedFocus = 0x52413246;   // window.data1 of a scripted blur/focus ('RA2F')
 // iOS: the app is in the background (nothing may be drawn there).
 bool in_background = false;
@@ -3918,6 +3930,18 @@ void ra2_host_set_movie_scale(bool on)
     if (const char *env = getenv("RA2_NATIVE_MOVIE_SCALE")) on = *env && *env != '0';
     ra2port::set_movie_scale(on);
 }
+// Enhancements > Pause when unfocused (enhancements.cpp apply): on, the game is told of a focus
+// loss and stops where it is, as the original does; off, it is told nothing and keeps playing,
+// and the host does not pause on the loss either. See ignore_system_focus. The environment
+// variables keep the last word when named (RA2_NATIVE_IGNORE_FOCUS, RA2_NATIVE_FOCUS_PAUSE).
+void ra2_host_set_focus_pause(bool on)
+{
+    if (!ignore_focus_forced) ignore_system_focus = !on;
+    if (!pause_focus_forced) pause_on_focus_loss = app_mode && on;
+    fprintf(stderr, "host: focus pause %s: focus reports %s%s, host pause %s\n",
+            on ? "on" : "off", ignore_system_focus ? "ignored" : "passed on",
+            ignore_focus_forced ? " (RA2_NATIVE_IGNORE_FOCUS)" : "", pause_on_focus_loss ? "on" : "off");
+}
 // Menu fill: 0 off (the original look), 1 blurred backdrop, 2 scale to fit (lane Y11b); RA2_NATIVE_MENU_FILL=backdrop|fit|off
 // overrides it (tests, the C11 prototype's variable).
 void ra2_host_set_menu_fill(int mode)
@@ -3957,8 +3981,8 @@ void ra2_host_set_touch_oneshot(bool on)
 void ra2_install_sdl_host()
 {
     ra2port::set_host(&sdl_host);
-    if (const char *v = getenv("RA2_NATIVE_FOCUS_PAUSE")) pause_on_focus_loss = *v == '1';
-    if (const char *v = getenv("RA2_NATIVE_IGNORE_FOCUS")) ignore_system_focus = *v == '1';
+    if (const char *v = getenv("RA2_NATIVE_FOCUS_PAUSE")) { pause_on_focus_loss = *v == '1'; pause_focus_forced = true; }
+    if (const char *v = getenv("RA2_NATIVE_IGNORE_FOCUS")) { ignore_system_focus = *v == '1'; ignore_focus_forced = true; }
     // Touches make their own gestures (touch.cpp), never SDL's mouse.
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
     // An Apple Pencil is a mouse (its hover moves the cursor, its tip is the left button), never a
