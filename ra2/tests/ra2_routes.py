@@ -47,7 +47,11 @@ Modelled on yr/tests/yr_skirmish_smoke.py and tests/exit_route.py.
             objects (original_save.cpp). Then a skirmish saved with one id given to two objects
             (RA2_NATIVE_TEST_DUPLICATE_ID=1, what the old ids left in the owner's saves) as RBOLD.SAV, and a process
             loading it must refuse it ("load: refused", Load_Game failing as for an unreadable file; before, the
-            pointers went to objects of other classes and the game crashed) with no fault until its time limit.
+            pointers went to objects of other classes and the game crashed) with no fault until its time limit. The
+            refused load clears its half-loaded scenario (Load_Game's refusal path); after backing out to the main
+            menu the scripted clicks start a skirmish, which must run with the player's starting units (the refused
+            load's heap could leave the skirmish player's NodeNameType.SpectatorFlag at -1, making the player an
+            observer with no units and an instant loss).
 
   combat    (lane P5) the skirmish start with harness orders (COMBAT_ORDERS, glue/harness_native.inc): power
             plants, Prism towers and a selected Gap Generator for the player, a Prism tank sent at an enemy
@@ -115,6 +119,15 @@ START = """\
 s1+1000 click 834 304
 s2+1000 click 834 388
 s3+1500 click 834 346
+"""
+# Lane P103: after the refused RBOLD.SAV (dialogs: 1 main menu, 2 Single Player, 3 loading box, 4 the load
+# dialog), back out of the load dialog and the Single Player menu, then Single Player, Skirmish, Start Game.
+REFUSED_START = """\
+s4+1500 click 834 640
+s5+1500 click 834 640
+s6+1500 click 834 304
+s7+1500 click 834 388
+s8+1500 click 834 346
 """
 # Single Player, Skirmish, Choose Map, Create Random Map, Preview, OK and Start Game.
 # Use the control IDs so the route also works with a different resolution in RA2.INI.
@@ -340,7 +353,11 @@ def main():
             if not os.path.isfile(os.path.join(write, 'RBOLD.SAV')) or 'frame 300: saved RBOLD.SAV' not in out:
                 print('reload: FAIL: the save with a shared id was not made (%s)' % os.path.join(work, 'old.log'))
                 return 1
-            out, code = run(common + ['--run-to=never', '--run-seconds=30', '--load-save=RBOLD.SAV'], dict(env), 30,
+            ref_script = os.path.join(work, 'refused.script')
+            with open(ref_script, 'w') as f:
+                f.write(REFUSED_START)
+            out, code = run(common + ['--run-to=never', '--run-seconds=45', '--load-save=RBOLD.SAV',
+                                      '--input-script=' + ref_script], dict(env), 45,
                             os.path.join(work, 'refused.log'))
             # The load dialog's failure is the expected outcome here (resume: could not load RBOLD.SAV).
             hits = [l for l in out.splitlines() if BAD.search(l) and not l.startswith(('input-script', 'resume: could not load'))]
@@ -352,6 +369,16 @@ def main():
                 bad.append('RBOLD.SAV (an id given to two objects) was not refused (refused.log)')
             if 'time limit' not in out:
                 bad.append('the run that refused RBOLD.SAV stopped early (refused.log)')
+            # The skirmish started after the refusal (REFUSED_START): the half-loaded objects were cleared
+            # (Load_Game's refusal path) and the player has its starting units and plays on.
+            if not re.search(r'^harness-state 1 selected 0; [A-Z0-9]+', out, re.M):
+                bad.append('the skirmish started after the refusal had none of the player\'s starting units (refused.log)')
+            if re.search(r'^game-over: player loses', out, re.M):
+                bad.append('the player lost at once in the skirmish started after the refusal (refused.log)')
+            ref_frames = re.findall(r'frames run (\d+)', out)
+            if not ref_frames or int(ref_frames[-1]) < 300:
+                bad.append('the skirmish started after the refusal ran %s frames (refused.log)'
+                           % (ref_frames[-1] if ref_frames else 'no'))
             load_file = 'RBAFTER.SAV'
         cmd = common + ['--run-to=' + run_to, '--run-seconds=%d' % seconds, '--load-save=' + load_file]
         env.update(RA2_NATIVE_STG_LOG='1')

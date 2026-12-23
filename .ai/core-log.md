@@ -940,3 +940,35 @@ None.
 - User Test: N/A
 
 ---
+
+## 31 COMMIT Unreleased 2026-12-22T23:40:49-07:00
+
+#### Coming From:
+
+Unreleased 292b31b
+
+#### Purpose:
+
+Fix the P103 refused-load cleanup so a refused save is cleared immediately and a new game can be started afterwards, and extend `ra2-native-reload` to start a skirmish after the refusal.
+
+#### Outcome:
+
+The P103 refusal path in `Load_Game` (both `ra2/fixups.json` and `yr/fixups.json`) now repairs the whole-map state the refused read left behind and clears the scenario before returning false: `Map.Post_Load_Radar_Fixup()` fixes the raw saved pointer id left in `Map.RadarTrackingTable` (a refused load had already run `Get_All`; starting a new game without this crashed with SIGSEGV in `RadarClass::Radar_Untrack` during `Clear_Scenario`, fault address `0x10002888`), then `Clear_Scenario()` deletes the half-loaded objects. The sight removals that the clear reaches now null-guard `House` and `House->Class` (`TechnoClass::RemoveSight` in the RA2 rebuild, `TechnoClass::vt_entry_48C` in YR), because a pointer whose id was announced by two objects is NULLed by `ra2port_original_swizzle_pointer` (the owner's earlier crash in `RemoveSight` on `House->Class == NULL`). A second bug found while testing a skirmish started after the refusal is fixed in both trees' `src/skirmish.cpp`: the Start Game node (`new NodeNameType`) set only Name, Country, ColorIdx and Time, leaving `Slot.SpectatorFlag`, `InitialCountry` and `InitialColor` as uninitialised heap memory; after the refused load reused that memory `SpectatorFlag` read -1, `Is_Observer` treated the player as an observer, and the new skirmish started with no starting units and a loss at frame 91. The node is now zeroed first, as the network lobby does. `ra2/tests/ra2_routes.py` route `reload` (`ra2-native-reload`) now gives the `RBOLD.SAV` refusal run an input script (`REFUSED_START`, 45 s) that backs out of the load dialog and Single Player menu, then starts a skirmish and checks the player's starting units at frame 1 (`harness-state 1 selected 0; AMCV...`), no immediate loss and at least 300 frames run, with the refusal still logged and no fault. Verified on Linux with `build/conv` (clang 21): the repro (RBOLD.SAV refused, scripted skirmish) crashed in `RadarClass::Radar_Untrack` before the fix and after it runs a normal skirmish with the player's starting units (`/tmp/pr103/good1.log`); `ra2-native-reload` passed in 236.81 s; targeted ctests `ra2-native-save` (110.77 s), `yr-native-save` (71.75 s), `yr-native-skirmish-smoke` (75.36 s), `yr-native-keys-load` (90.44 s), `yr-native-save-dialog` (70.41 s), `ra2-native-skirmish` (75.38 s), `yr-native-window-resize` (75.43 s) and `ra2-native-window-resize` (72.29 s) passed (`/tmp/pr103/ctest-targets.log`). YR's refused-load path was checked manually with a YR duplicate-id save (refused with no fault, then a scripted skirmish reached its start waypoints and ran 816 frames; `/tmp/pr103/yr-rs.log`). Core-syntax audit passed: `.ai/core.md` is unchanged (SHA-256 fa51201808ab3fafbc49f70878aa3e46a49eeff377e8c50cd6ef4baa62515b36), entry 31 has the six canonical sections in order, and the log holds 31 of 100 entries.
+
+#### Next Steps:
+
+Decide on the remaining fork-only backlog (software-render diagnostic option, `RA2_NATIVE_PRESENT_TRACE`, the small test fixes, fork-local docs/tooling); monitor PRs #45, #47 and #48 for Mike's review and handle any review or merge; if the Allied 3 win crash recurs, reproduce it under an AddressSanitizer build from `SAVE3E8D.SAV`.
+
+#### Files Modified:
+
+- ra2/fixups.json
+- ra2/tests/ra2_routes.py
+- yr/fixups.json
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---
