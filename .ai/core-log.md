@@ -910,3 +910,33 @@ Await Mike's re-review of PRs #47 and #48 (and PR #45's merge); then merge curre
 - User Test: N/A
 
 ---
+
+## 30 COMMIT Unreleased 2026-12-22T20:28:32-07:00
+
+#### Coming From:
+
+Unreleased dee411e
+
+#### Purpose:
+
+Merge current upstream main into the fork's main and verify the fork features still build and pass after the Android PR and the merged PR #42.
+
+#### Outcome:
+
+Upstream `origin/main` at `f16c347` (8 commits since the merge base: `c9ec43d` Version 0.1.10, PR #35 Android arm64 phones and tablets from the Linux build including its platform/android host, launcher and CMake changes, and PR #42 member-clicks outside dialogs as merged upstream `45e2902`/`e1b4391`) was merged into `main` with no conflicts. `port/src/user32.cpp` is identical to upstream after the merge (the fork's gated outside-click drop matches the merged PR #42); the fork features remain in the merged tree (focus reports passed on by default with `focuspause` row, `moviescale` in both presets, vsync-gated present cap with the per-game-frame rule, fork fixups and docs). `build/conv` rebuilt cleanly with clang 21 (RA2 443 and YR 467 generated units, link closure 63 RA2 / 55 YR undefined). Twelve targeted ctests passed (`/tmp/ctest-merge-f16c347.log`): `mod-import-build`, `mod-import`, `yr-native-mod-keys`, `yr-native-movie-list`, `yr-native-hd-vehicles`, `yr-native-window-resize`, `ra2-native-window-resize`, `ra2-main-hd-vehicles`, `ra2-main-controls-modern`, `ra2-main-menu-movie`, `one-game-launcher` and `one-game-toggle`. A post-merge YR startup probe logged `enhancements: vsync off, ... hd vehicles off, movies off`, `enhancements: bug fixes off` and `host: focus pause on: focus reports passed on, host pause off` (`/tmp/mergecheck/run.log`). The full suite was not rerun, by the owner's standing decision that a rebase or merge does not require it. Core-syntax audit passed: `.ai/core.md` is unchanged (SHA-256 fa51201808ab3fafbc49f70878aa3e46a49eeff377e8c50cd6ef4baa62515b36), entry 30 has the six canonical sections in order, and the log holds 30 of 100 entries.
+
+#### Next Steps:
+
+Fix the P103 refused-load cleanup (clear the scenario before `Load_Game` returns false, or null-guard `TechnoClass::RemoveSight`'s `House->Class`, and extend `ra2-native-reload` to start a game after the refusal); decide on the remaining fork-only backlog (software-render diagnostic option, `RA2_NATIVE_PRESENT_TRACE`, the small test fixes, fork-local docs/tooling); monitor PRs #45, #47 and #48 for Mike's review and handle any review or merge.
+
+#### Files Modified:
+
+None.
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---
