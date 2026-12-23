@@ -143,6 +143,12 @@ bool upload_picture(const void *pixels, int width, int height, int pitch)
         const uint16_t *row = (const uint16_t *)((const unsigned char *)pixels + (size_t)y * pitch);
         uint16_t *kept = &last_picture[(size_t)y * width];
         if (!memcmp(row, kept, (size_t)width * 2)) continue;
+        // The game's mouse thread may draw in this row meanwhile (the cursor erased): the row is copied, then
+        // compared again, since the loops below stop only at a pixel that differs.
+        static std::vector<uint16_t> line;
+        line.assign(row, row + width);
+        row = line.data();
+        if (!memcmp(row, kept, (size_t)width * 2)) continue;
         int a = 0, b = width - 1;
         while (row[a] == kept[a]) ++a;
         while (row[b] == kept[b]) --b;
