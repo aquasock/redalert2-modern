@@ -28,6 +28,7 @@
 void ra2_host_set_picture_scaling(int mode);
 void ra2_host_set_vsync(bool on);
 void ra2_host_set_menu_fill(int mode);
+void ra2_host_set_focus_pause(bool on);
 void ra2_host_set_movie_scale(bool on);
 void ra2_host_set_fullscreen(bool on);
 bool ra2_host_is_fullscreen();
@@ -123,6 +124,14 @@ const std::vector<Row> &rows()
         // list is open (ra2/fixups.json, yr/fixups.json: src/ownrdraw.cpp, ra2_enh_bug_fixes).
         {"bugfixes", "Bug fixes", "Fixes of the original's own bugs, such as the skirmish status line that stops typing.",
          {"off", "on"}, {"Off", "On"}, true},
+        // Focus (the owner's report, 2026-12-12: the game paused when its window lost focus). The
+        // original stops while another window is in front: the game is told of the loss and waits
+        // for the focus to return (platform/sdl/host.cpp ignore_system_focus). Off: it is told
+        // nothing and keeps playing unfocused, and the packaged app does not pause either. On by
+        // default (the original behaviour) and in the Original preset. A change of habit, not a
+        // look: the Enhanced preset leaves it alone.
+        {"focuspause", "Pause when unfocused", "Stop the game while another window is in front, as the original does. Off: it keeps playing.",
+         {"on", "off"}, {"On", "Off"}, true},
     };
     return r;
 }
@@ -134,9 +143,10 @@ const std::map<std::string, std::string> &preset_values(bool enhanced)
                                                                          {"controls", "classic"}, {"hdvehicles", "off"},
                                                                          {"zoomgestures", "off"},
                                                                          {"tapclear", "off"}, {"holdtime", "400"}, {"oneshot", "off"},
-                                                                         {"bugfixes", "off"}};
+                                                                         {"bugfixes", "off"}, {"moviescale", "off"}, {"focuspause", "on"}};
     static const std::map<std::string, std::string> better = {{"vsync", "on"}, {"scaling", "smooth"}, {"menufill", "backdrop"},
-                                                                       {"queuefive", "on"}, {"hdvehicles", "2"}, {"bugfixes", "on"}};
+                                                                       {"queuefive", "on"}, {"hdvehicles", "2"}, {"bugfixes", "on"},
+                                                                       {"moviescale", "on"}};
     return enhanced ? better : original;
 }
 
@@ -212,6 +222,7 @@ void apply()
     ra2_host_set_picture_scaling(scaling == "nearest" ? 1 : scaling == "smooth" ? 2 : 0);
     ra2_host_set_vsync(current["vsync"] == "on");
     ra2_host_set_menu_fill(current["menufill"] == "backdrop" ? 1 : current["menufill"] == "fit" ? 2 : 0);
+    ra2_host_set_focus_pause(current["focuspause"] == "on");
     ra2_host_set_movie_scale(current["moviescale"] == "on");
     ra2_host_set_touch_hold(atoi(current["holdtime"].c_str()));
     ra2_host_set_touch_oneshot(current["oneshot"] == "on");

@@ -279,10 +279,10 @@ under Wine on Linux, and Steam's Proton, have not been checked yet.
   between Linux and the Mac and Windows versions, and saves made by the original game load on Linux. Yuri's Revenge
   saves have gone both ways between Linux and the Mac, but not yet between Linux and Windows. Some Yuri's Revenge
   checks still fail on Linux (`docs/linux-port-notes.md`, Known issues). A firewall that drops incoming UDP (ufw's
-  default on some distributions) hides LAN games from each other. The game keeps playing when its window loses
-  input focus — the port does not pass focus changes on, so clicking another window no longer pauses it, and a run
-  started from a script or over a remote session needs nothing for it (`RA2_NATIVE_IGNORE_FOCUS=0` restores the
-  old pause, and the packaged app still pauses while another app is in front).
+  default on some distributions) hides LAN games from each other. The game pauses when its window loses input
+  focus, as the original does; Options › Enhancements › Pause when unfocused turned off keeps it playing while
+  another window is in front. A run started from a script or over a remote session should set
+  `RA2_NATIVE_IGNORE_FOCUS=1`.
 - **iPhone/iPad:** the first start needs about 2 GB of game files copied onto the device. The import shows no
   progress while it copies: wait for the launcher to come back.
 - **Mac:** on very long loads the pointer may show the spinning wheel for a moment. A game folder on a slow network

@@ -876,3 +876,37 @@ Await Mike's merge of PR #45; the next item is the rest of the approved plan: re
 - User Test: N/A
 
 ---
+
+## 29 COMMIT Unreleased 2026-12-22T20:03:11-07:00
+
+#### Coming From:
+
+Unreleased c8f4bf3
+
+#### Purpose:
+
+Address Mike's 2026-12-21 review items on PR #47 (keep the focus-loss pause as the default from a terminal and drop the fork tracking ids) and PR #48 (add `moviescale` to both presets and refresh the stale comments), rebasing both branches onto current upstream `f16c347`.
+
+#### Outcome:
+
+PR #47 (`pr/focus-default-p110`) was rebased from `8152786` onto upstream `f16c347` (conflict in `yr/fixups.json` resolved as upstream's rows plus lane P110 `Restore_Surface` re-appended), its commit rewritten as `d1667d2` and force-pushed to `fork`: focus reports are passed on by default again so the game pauses on focus loss as before (`ignore_system_focus = false`, the Original preset's behaviour), and the change is opt-in through a new Enhancements row `focuspause` ("Pause when unfocused", `on`/`off`, default `on`, in the Original preset; the Enhanced preset leaves it alone) applied by `ra2_host_set_focus_pause`, which sets `ignore_system_focus = !on` and, in app mode, `pause_on_focus_loss = on` with `RA2_NATIVE_IGNORE_FOCUS`/`RA2_NATIVE_FOCUS_PAUSE` still overriding; the fork tracking ids (GAME-010, GAME-014, HOST-013) were removed from the comments, the commit message, the PR title and body and the reply (`issuecomment-7976936728`), and the P110 fixup wording no longer says the host pause is off by default; `docs/PLAYING.md` now says the game pauses on focus loss, names the row and keeps `RA2_NATIVE_IGNORE_FOCUS=1` for scripted or remote runs. PR #48 (`pr/scale-movies`) was rebased from `5f1f131` onto `f16c347` without conflicts, rewritten as `eeedae7` and force-pushed: `moviescale` is in both presets (`('moviescale', 'off')` in Original, `('moviescale', 'on')` in Enhanced), and the comments in `port/src/bink.cpp` and `platform/sdl/host.cpp` now describe the composite-time drawing (the host reads `movie_scale` and `movie_rect` in `draw_picture`; the Bink copy itself is unchanged), with the reply posted on PR #48 (`issuecomment-7977047217`); both PRs now show `MERGEABLE`/`CLEAN`. Verified on Linux with `build/conv` (clang 21): on the PR #47 branch, YR to its main menu logged default `host: focus pause on: focus reports passed on, host pause off`, `RA2_NATIVE_ENHANCEMENTS=focuspause=off` `host: focus pause off: focus reports ignored, host pause off`, `RA2_NATIVE_IGNORE_FOCUS=1` `host: focus pause on: focus reports ignored (RA2_NATIVE_IGNORE_FOCUS), host pause off` and `RA2_NATIVE_FOCUS_PAUSE=1` `host: focus pause on: focus reports passed on, host pause on`; `gen-yr/units/dsurface.cpp` carries the P110 fixup at line 310; ctests `ra2-main-menu-movie` (44.13 s), `yr-native-controls` (241.18 s) and `yr-native-movie-list` (63.61 s) passed. On the PR #48 branch, `RA2_NATIVE_ENHANCEMENTS=preset=original` logged `... hd vehicles off, movies off` and `preset=enhanced` logged `... hd vehicles 2, movies on`; `ra2-main-menu-movie` (44.15 s) and `yr-native-movie-list` (63.60 s) passed. `main` carries the same changes (focus defaults and row, presets, comments, P110 wording and the `PLAYING.md` note), rebuilt cleanly; its probe read `host: focus pause on: focus reports passed on, host pause off` by default and `host: focus pause off: focus reports ignored, host pause off` with `focuspause=off`, the preset probes read `movies off` and `movies on`, and `ra2-main-menu-movie` (45.73 s), `yr-native-controls` (241.18 s) and `yr-native-movie-list` (63.62 s) passed; `.ai/core-reference.md` HOST-013, HOST-001's index line and GAME-010's revision note were updated for the opt-in row. Core-syntax audit passed: `.ai/core.md` is unchanged (SHA-256 fa51201808ab3fafbc49f70878aa3e46a49eeff377e8c50cd6ef4baa62515b36), entry 29 has the six canonical sections in order, and the log holds 29 of 100 entries.
+
+#### Next Steps:
+
+Await Mike's re-review of PRs #47 and #48 (and PR #45's merge); then merge current upstream into `main` (`origin/main` `f16c347`: 0.1.10, the merged PR #42 and PR #35 Android), and continue with the P103 refused-load cleanup and the remaining fork-only backlog (software-render diagnostic option, `RA2_NATIVE_PRESENT_TRACE`, the small test fixes, fork-local docs/tooling).
+
+#### Files Modified:
+
+- docs/PLAYING.md
+- platform/sdl/enhancements.cpp
+- platform/sdl/host.cpp
+- port/src/bink.cpp
+- yr/fixups.json
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---

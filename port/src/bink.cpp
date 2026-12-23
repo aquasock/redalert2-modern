@@ -508,8 +508,10 @@ bool movie_rect(int *x, int *y, int *w, int *h)
     if (h) *h = last_movie_rect[3];
     return true;
 }
-// Scale movies (enhancement): read by bink_video_copy_565 for every frame it draws. A plain flag, so
-// the copy needs no lock and no host call per frame.
+// Scale movies (enhancement): the host reads this flag when it composites a frame (movie_scale)
+// and enlarges the rectangle BinkCopyToBuffer recorded (movie_rect) from there. The Bink copy
+// itself draws every frame at its own 640x480, unchanged. A plain flag, so reading it needs no
+// lock and no host call per frame.
 static bool scale_movies = false;
 void set_movie_scale(bool on) { scale_movies = on; }
 bool movie_scale() { return scale_movies; }
