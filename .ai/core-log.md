@@ -972,3 +972,35 @@ Decide on the remaining fork-only backlog (software-render diagnostic option, `R
 - User Test: N/A
 
 ---
+
+## 32 COMMIT Unreleased 2026-12-23T18:16:39-07:00
+
+#### Coming From:
+
+Unreleased d8407db
+
+#### Purpose:
+
+Sync the fork's `main` with upstream 0.1.11 (`f67b14c`), reconcile the conflicts with the fork's P103 and diagnostic changes, and verify the merged tree builds and passes the affected Linux checks.
+
+#### Outcome:
+
+Upstream `origin/main` at `f67b14c` (Version 0.1.11; 14 commits since `f16c347`: PR #54 the mouse-thread upload crash fix, PR #45 the fork's present throttle, PR #47 Pause when unfocused with lane P110, PR #48 Scale movies, the Android release commits with the signed APK script, notices and save-layout fix, `6d32e5e` the version line, and `f67b14c` room for a seventeenth Enhancements row that raises `kEnhRows` to 17, moves `kEnhLabel` to `0x7F28` and moves `yr/tests/yr_interface_size.py`'s clicks) was merged into `main` as `6eedc5f` with the fork's commits as the first parent. Three conflicts were resolved. `platform/sdl/enhancements.cpp` takes upstream's declaration and apply order for `ra2_host_set_movie_scale` and `ra2_host_set_focus_pause` and its preset-map line wrapping, with both the `moviescale` and `focuspause` rows and presets present. `platform/sdl/host.cpp` takes upstream's PR #54 `upload_picture` row snapshot and the `read_usable()` refactor and drops the fork's duplicate `ra2_host_set_movie_scale` definition, which PR #48 now supplies, while the fork-only `RA2_NATIVE_SOFTWARE_RENDER` build block, the `host: renderer` log line and the `RA2_NATIVE_PRESENT_TRACE` diagnostic remain. `yr/fixups.json` takes upstream's rows including the `src/dsurface.cpp` P110 row and re-appends the fork's P103 `src/techno.cpp` and `src/skirmish.cpp` rows at the tail (344 rows). `yr/tests/yr_interface_size.py` auto-merged with upstream's 17-row click positions and the fork's write-folder 800x600 `RA2MD.INI` pin. `build/conv` rebuilt cleanly with clang 21 (link closure 63 RA2 and 55 YR undefined; 270 and 282 initialiser sections deferred) and the twelve targeted ctests passed 4 in parallel (`/tmp/ctest-merge-f67b14c.log`, 901.52 s): `yr-native-save` (70.66 s), `yr-native-skirmish-smoke` (75.41 s), `yr-native-movie-list` (63.61 s), `yr-native-interface-size` (151.01 s), `yr-native-controls` (241.11 s), `ra2-native-save` (110.77 s), `ra2-native-skirmish` (75.38 s), `ra2-native-reload` (236.81 s), `yr-native-window-resize` (75.45 s), `ra2-native-window-resize` (72.75 s), `ra2-main-controls-modern` (43.34 s) and `ra2-main-menu-movie` (45.84 s). Core-syntax audit passed: `.ai/core.md` is unchanged (SHA-256 fa51201808ab3fafbc49f70878aa3e46a49eeff377e8c50cd6ef4baa62515b36), entry 32 has the six canonical sections in order, and the log holds 32 of 100 entries.
+
+#### Next Steps:
+
+Step 3 is held off pending the owner's decision: whether to offer the P103 refused-load cleanup (`ra2/fixups.json` and `yr/fixups.json` rows plus the `ra2-native-reload` script extension) upstream as a PR off current `origin/main`, and whether any of the remaining fork-only backlog (the software-render diagnostic option, `RA2_NATIVE_PRESENT_TRACE`, the small test fixes and the fork-local docs/tooling) goes upstream; PRs #45, #47 and #48 merged upstream in 0.1.11 and no open aquasock PRs remain. If the Allied 3 win crash recurs, reproduce it under an AddressSanitizer build from `SAVE3E8D.SAV`.
+
+#### Files Modified:
+
+- platform/sdl/enhancements.cpp
+- platform/sdl/host.cpp
+- yr/fixups.json
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---

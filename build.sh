@@ -338,9 +338,13 @@ build_android() {
     mkdir -p "$res/mipmap-${d%%:*}"
     sips -z "${d##*:}" "${d##*:}" packaging/icon/ra2-ios.png --out "$res/mipmap-${d%%:*}/ic_launcher.png" >/dev/null
   done
+  # The licence and source notices, in the app's assets, with the NDK's own (its libc++ ships in the app).
+  rm -rf "$b/apk-assets"
+  sh packaging/notices.sh "$b/apk-assets/licenses" "$sdl/LICENSE.txt"
+  cat "$ndk/NOTICE.toolchain" "$ndk/NOTICE" > "$b/apk-assets/licenses/android-ndk-NOTICE.txt"
   local version; version=$(sed -n 's/^project(redalert2_modern VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
   (cd android && JAVA_HOME="$java" ANDROID_HOME="$sdk" "$gradle" --quiet assembleRelease \
-      "-Pra2.nativeLibs=$root/$b/apk-libs" "-Pra2.res=$root/$b/apk-res" "-Pra2.sdlSource=$sdl" "-Pra2.versionName=$version")
+      "-Pra2.nativeLibs=$root/$b/apk-libs" "-Pra2.res=$root/$b/apk-res" "-Pra2.assets=$root/$b/apk-assets" "-Pra2.sdlSource=$sdl" "-Pra2.versionName=$version")
   cp android/app/build/outputs/apk/release/app-release.apk "$b/$name.apk"
   echo "Built: $b/$name.apk"
 }

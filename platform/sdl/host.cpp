@@ -144,6 +144,12 @@ bool upload_picture(const void *pixels, int width, int height, int pitch)
         const uint16_t *row = (const uint16_t *)((const unsigned char *)pixels + (size_t)y * pitch);
         uint16_t *kept = &last_picture[(size_t)y * width];
         if (!memcmp(row, kept, (size_t)width * 2)) continue;
+        // The game's mouse thread may draw in this row meanwhile (the cursor erased): the row is copied, then
+        // compared again, since the loops below stop only at a pixel that differs.
+        static std::vector<uint16_t> line;
+        line.assign(row, row + width);
+        row = line.data();
+        if (!memcmp(row, kept, (size_t)width * 2)) continue;
         int a = 0, b = width - 1;
         while (row[a] == kept[a]) ++a;
         while (row[b] == kept[b]) --b;
@@ -692,20 +698,29 @@ bool update_layout_scaled()
     return true;
 }
 
+// The window's usable part now: the device's own (hostos::usable_rect), else the whole window. The layout and its
+// twice-a-second check (present) both read it here, so they cannot disagree. *native: what hostos takes for the window.
+bool read_usable(hostos::Rect *out, void **native)
+{
+    int ww = 0, wh = 0;
+    SDL_GetWindowSize(window, &ww, &wh);
+    *out = hostos::Rect{0, 0, (double)ww, (double)wh};
+    *native = SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER, nullptr);
+#ifdef __ANDROID__
+    *native = window;     // hostos::usable_rect: the window less the cut-out and rounded corners (lane A3)
+#endif
+    hostos::Rect r;
+    bool device = *native && hostos::usable_rect(*native, &r);
+    if (device && r.w > 0 && r.h > 0) *out = r;
+    return device;
+}
+
 void update_layout()
 {
     layout_dirty = false;
     if (!window) return;
-    int ww = 0, wh = 0;
-    SDL_GetWindowSize(window, &ww, &wh);
-    usable = hostos::Rect{0, 0, (double)ww, (double)wh};
-    void *native = SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER, nullptr);
-#ifdef __ANDROID__
-    native = window;     // hostos::usable_rect: the window less the cut-out and rounded corners (lane A3)
-#endif
-    hostos::Rect r;
-    bool device = native && hostos::usable_rect(native, &r);
-    if (device && r.w > 0 && r.h > 0) usable = r;
+    void *native = nullptr;
+    bool device = read_usable(&usable, &native);
     // Folded (the iPhone Duo's outer display) or upright: too small for the game. (The
     // Duo's inner display in landscape leaves about 594x432 points clear in the Simulator.)
     bool was = folded;
@@ -3012,12 +3027,9 @@ void present_now(const void *pixels, int width, int height, int pitch)
         Uint64 now_ms = SDL_GetTicks();
         if (!layout_dirty && window && now_ms - size_checked_ms >= 500) {
             size_checked_ms = now_ms;
-            int ww = 0, wh = 0;
-            SDL_GetWindowSize(window, &ww, &wh);
-            hostos::Rect now = hostos::Rect{0, 0, (double)ww, (double)wh};
-            void *native = SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER, nullptr);
-            hostos::Rect r;
-            if (native && hostos::usable_rect(native, &r) && r.w > 0 && r.h > 0) now = r;
+            hostos::Rect now;
+            void *native = nullptr;
+            read_usable(&now, &native);
             if (fabs(now.x - usable.x) > 0.5 || fabs(now.y - usable.y) > 0.5 || fabs(now.w - usable.w) > 0.5 || fabs(now.h - usable.h) > 0.5) {
                 fprintf(stderr, "host: window now %.0fx%.0f points (the layout had %.0fx%.0f): laid out again\n", now.w, now.h, usable.w, usable.h);
                 layout_dirty = true;
@@ -3965,6 +3977,16 @@ void ra2_host_set_vsync(bool on)
     picture_vsync = on;
     if (renderer) SDL_SetRenderVSync(renderer, on ? 1 : 0);
 }
+// Scale movies (enhancement): the host enlarges a playing movie at composite time (draw_picture),
+// from the rectangle BinkCopyToBuffer recorded (ra2port::movie_rect), instead of drawing it at
+// its own 640x480. The flag lives in the port (ra2port::set_movie_scale, read by the host each
+// frame), so setting it here costs nothing per frame. RA2_NATIVE_MOVIE_SCALE=1|0 overrides it for
+// a test run.
+void ra2_host_set_movie_scale(bool on)
+{
+    if (const char *env = getenv("RA2_NATIVE_MOVIE_SCALE")) on = *env && *env != '0';
+    ra2port::set_movie_scale(on);
+}
 // Enhancements > Pause when unfocused (enhancements.cpp apply): on, the game is told of a focus
 // loss and stops where it is, as the original does; off, it is told nothing and keeps playing,
 // and the host does not pause on the loss either. See ignore_system_focus. The environment
@@ -3976,16 +3998,6 @@ void ra2_host_set_focus_pause(bool on)
     fprintf(stderr, "host: focus pause %s: focus reports %s%s, host pause %s\n",
             on ? "on" : "off", ignore_system_focus ? "ignored" : "passed on",
             ignore_focus_forced ? " (RA2_NATIVE_IGNORE_FOCUS)" : "", pause_on_focus_loss ? "on" : "off");
-}
-// Scale movies (enhancement): the host enlarges a playing movie at composite time (draw_picture),
-// from the rectangle BinkCopyToBuffer recorded (ra2port::movie_rect), instead of drawing it at
-// its own 640x480. The flag lives in the port (ra2port::set_movie_scale, read by the host each
-// frame), so setting it here costs nothing per frame. RA2_NATIVE_MOVIE_SCALE=1|0 overrides it for
-// a test run.
-void ra2_host_set_movie_scale(bool on)
-{
-    if (const char *env = getenv("RA2_NATIVE_MOVIE_SCALE")) on = *env && *env != '0';
-    ra2port::set_movie_scale(on);
 }
 // Menu fill: 0 off (the original look), 1 blurred backdrop, 2 scale to fit (lane Y11b); RA2_NATIVE_MENU_FILL=backdrop|fit|off
 // overrides it (tests, the C11 prototype's variable).

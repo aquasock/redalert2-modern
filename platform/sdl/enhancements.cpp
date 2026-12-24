@@ -28,8 +28,8 @@
 void ra2_host_set_picture_scaling(int mode);
 void ra2_host_set_vsync(bool on);
 void ra2_host_set_menu_fill(int mode);
-void ra2_host_set_focus_pause(bool on);
 void ra2_host_set_movie_scale(bool on);
+void ra2_host_set_focus_pause(bool on);
 void ra2_host_set_fullscreen(bool on);
 bool ra2_host_is_fullscreen();
 bool ra2_host_touch();
@@ -143,7 +143,8 @@ const std::map<std::string, std::string> &preset_values(bool enhanced)
                                                                          {"controls", "classic"}, {"hdvehicles", "off"},
                                                                          {"zoomgestures", "off"},
                                                                          {"tapclear", "off"}, {"holdtime", "400"}, {"oneshot", "off"},
-                                                                         {"bugfixes", "off"}, {"moviescale", "off"}, {"focuspause", "on"}};
+                                                                         {"bugfixes", "off"}, {"moviescale", "off"},
+                                                                         {"focuspause", "on"}};
     static const std::map<std::string, std::string> better = {{"vsync", "on"}, {"scaling", "smooth"}, {"menufill", "backdrop"},
                                                                        {"queuefive", "on"}, {"hdvehicles", "2"}, {"bugfixes", "on"},
                                                                        {"moviescale", "on"}};
@@ -222,8 +223,8 @@ void apply()
     ra2_host_set_picture_scaling(scaling == "nearest" ? 1 : scaling == "smooth" ? 2 : 0);
     ra2_host_set_vsync(current["vsync"] == "on");
     ra2_host_set_menu_fill(current["menufill"] == "backdrop" ? 1 : current["menufill"] == "fit" ? 2 : 0);
-    ra2_host_set_focus_pause(current["focuspause"] == "on");
     ra2_host_set_movie_scale(current["moviescale"] == "on");
+    ra2_host_set_focus_pause(current["focuspause"] == "on");
     ra2_host_set_touch_hold(atoi(current["holdtime"].c_str()));
     ra2_host_set_touch_oneshot(current["oneshot"] == "on");
 }

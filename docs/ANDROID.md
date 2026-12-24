@@ -13,9 +13,20 @@ On a Mac with Android Studio installed (its SDK, an NDK and its JDK), CMake, Nin
 
 `ANDROID_HOME`, `ANDROID_NDK_HOME`, `JAVA_HOME` and `RA2_GRADLE` override where the build looks for them (build.sh's
 header). Gradle downloads the Android Gradle Plugin from Google's Maven repository the first time. A local build is
-signed with the debug key. Builds for players are signed outside the repository.
+signed with the debug key.
+
+The release is `packaging/make_release_android.sh`: `dist/RA2-android-arm64.apk`, both games signed with the release
+key, which is kept outside the repository. The script checks the key's certificate, because Android installs an update
+only over an app signed with the same key. For the same reason an app you built yourself has to be uninstalled before
+the release installs, and the other way round. Uninstalling deletes the imported files and the saves.
 
 Install with `adb install build/android-one/RA2YR.apk`.
+
+## Trying it in the emulator
+
+The `emulator` and `system-images/android-37.0/default/arm64-v8a` SDK packages are enough on an Apple silicon Mac. Push
+the game's folder to `/sdcard/Download/<name>` with adb, then import it in the app. Before a release, start a skirmish in
+each game, save, restart the app and load the save.
 
 ## How it fits together
 
