@@ -24,6 +24,7 @@ void ra2_enhancements_start();   // platform/sdl/enhancements.cpp
 bool ra2_enh_sidebar_split(int picture_height, double *ratio);   // platform/sdl/enhancements.cpp
 bool ra2_enh_map_shown(int picture_width, int picture_height, double show[4], int full[4]);   // platform/sdl/enhancements.cpp
 int ra2_enh_map_generation();
+int ra2_enh_map_rendered_generation();
 bool ra2_enh_tactical_rect(int full[4]);
 extern "C" int ra2_enh_zoom_gestures(void);
 bool ra2_enh_game_in_play();   // platform/sdl/enhancements.cpp: a game frame ran since the scenario started
@@ -85,6 +86,7 @@ constexpr Uint64 kFocusSettleMs = 150;
 SDL_Renderer *renderer = nullptr;
 SDL_Texture *texture = nullptr;
 int tex_w = 0, tex_h = 0;
+int texture_rendered_generation = -1;   // show_generation the picture texture holds (lane P124)
 // The picture and overlay textures dropped so the next present makes them again (SDL's render
 // device reset, below). Defined after hd_texture.
 void drop_picture_textures();
@@ -2851,6 +2853,7 @@ void drop_picture_textures()
     if (texture) SDL_DestroyTexture(texture);
     texture = nullptr;
     tex_w = tex_h = 0;
+    texture_rendered_generation = -1;
     if (hd_texture) SDL_DestroyTexture(hd_texture);
     hd_texture = nullptr;
     hd_w = hd_h = 0;
@@ -3168,7 +3171,20 @@ void present_now(const void *pixels, int width, int height, int pitch)
         }
     }
     if (layout_dirty) update_layout();
-    if (pixels && texture) upload_picture(pixels, width, height, pitch);
+    // The map zoom changes its geometry at a frame's end (apply_zoom, after that frame's render):
+    // the layout follows at once (the pointer's game pixel is re-posted by update_layout), but the
+    // picture in hand was drawn for the old geometry. Leave the last presented frame on screen
+    // until a frame rendered for the new geometry arrives, rather than showing the old map and
+    // cursor through the new layout for a frame (lane P124, user report 2026-12-28: the map and
+    // cursor flashed to the old pushed position when wheel zooming).
+    if (ra2_enh_game_in_play()) {
+        int picture_generation = pixels ? ra2_enh_map_rendered_generation() : texture_rendered_generation;
+        if (picture_generation >= 0 && picture_generation != ra2_enh_map_generation()) return;
+    }
+    if (pixels && texture) {
+        upload_picture(pixels, width, height, pitch);
+        texture_rendered_generation = ra2_enh_map_rendered_generation();
+    }
     hd_update(pixels, width, height, pitch);
     // No drawing while the window's drawable has no size (lane P32: a renderer made on the window
     // the combined app keeps, after a swap, before the window has its size back, or with no screen

@@ -2348,6 +2348,18 @@
    "old": "inline void _voxel_draw_shadow(VoxelFuncArgumentStruct * state, Surface * surface, int left, int top) // RA2: samples the surface\n",
    "new": "// NATIVE: a pixel of a locked surface, where Lock(Point2D(x, y)) points (_voxel_draw_shadow).\nstatic inline int shadow_pixel(unsigned char const * base, int stride, int bpp, int x, int y)\n{\n\tunsigned char const * pointer = base + y * stride + x * bpp;\n\treturn(bpp == 2 ? *(unsigned short const *)pointer : *pointer);\n}\n\ninline void _voxel_draw_shadow(VoxelFuncArgumentStruct * state, Surface * surface, int left, int top) // RA2: samples the surface\n",
    "why": "Native change (performance; same pixels): _voxel_draw_shadow's read of the shadow surface locked once."
+  },
+  {
+   "file": "src/gscreen.cpp",
+   "old": "void GScreenClass::Render(void)\n{\n",
+   "new": "extern \"C\" void ra2_enh_map_frame_rendered(void);   /* NATIVE (lane P124): platform/sdl/enhancements.cpp */\nvoid GScreenClass::Render(void)\n{\n",
+   "why": "Lane P124: declaration for the render-completion call below (platform/sdl/enhancements.cpp ra2_enh_map_frame_rendered)."
+  },
+  {
+   "file": "src/gscreen.cpp",
+   "old": "\tMouseCursor->Draw_Mouse(CompositeSurface);\n\tBlit_Display();",
+   "new": "\tMouseCursor->Draw_Mouse(CompositeSurface);\n\tra2_enh_map_frame_rendered();   /* NATIVE (lane P124): the frame drawn for this zoom geometry */\n\tBlit_Display();",
+   "why": "Native addition (lane P124, Map zoom and Zoom gestures; not original behaviour): GScreenClass::Render 0x004F4480 / RA2's render marks the map geometry generation a completed frame was drawn for, right after the cursor is drawn and before the blit, so the host knows the picture in the primary is for the current zoom and view. apply_zoom changes the zoom and view geometry at the frame's end, after that frame's render: without this the host laid out the old picture at the new zoom for a frame (the map and cursor flashed to the old pushed position; user report 2026-12-28)."
   }
  ]
 }

@@ -1034,3 +1034,36 @@ The fix is complete on the local clean 0.1.14 `main` branch; no further work is 
 - User Test: PASS
 
 ---
+
+## 34 COMMIT Unreleased 2026-12-28T15:08:46-07:00
+
+#### Coming From:
+
+Unreleased d838593
+
+#### Purpose:
+
+Eliminate the one-to-few-frame flash of the map and cursor to the old zoomed position when wheel or trackpad pinch zoom changes the map geometry in Yuri's Revenge.
+
+#### Outcome:
+
+In the clean 0.1.14 tree with the cursor-drift fix from entry 33, a zoom step at the end of a frame changed the map geometry (`ra2_enh_map_show` / `ra2_enh_map_view` bumped `show_generation`) after that frame had already rendered, so the host adopted the new zoom layout while its texture still held the previous frame and presented the old map and cursor through the new layout for a frame or two. `platform/sdl/enhancements.cpp` now records the geometry generation that the last completed `GScreenClass::Render` drew through `ra2_enh_map_frame_rendered()` and exposes it via `ra2_enh_map_rendered_generation()`; `platform/sdl/host.cpp` skips presenting a picture whose rendered generation does not match the current geometry generation (tracking the texture's generation across deferred presents and dropping it on texture reset), so the previous valid frame stays on screen until the frame drawn for the new geometry arrives. `yr/fixups.json` and `ra2/fixups.json` add `src/gscreen.cpp` rows that declare and call `ra2_enh_map_frame_rendered()` immediately after `MouseCursor->Draw_Mouse(CompositeSurface)` and before `Blit_Display()`. `build/upstream-0.1.14` rebuilt cleanly for `yr-native`, `ra2-native`, and `ra2yr-native`; the rebuilt combined app was launched windowed, and the user reported the flash fixed. Core-syntax audit passed: `.ai/core.md` is unchanged (SHA-256 fa51201808ab3fafbc49f70878aa3e46a49eeff377e8c50cd6ef4baa62515b36), entry 34 has the six canonical sections in order, and the log holds 34 of 100 entries.
+
+#### Next Steps:
+
+No further work remains for this zoom flash bug. Unrelated: the settings file has `mod_yr=mental-omega`, but the launch log reports the mod was not found in the app's or game's Mods folder; verify the Mental Omega install path when mod play is next tested.
+
+#### Files Modified:
+
+- platform/sdl/enhancements.cpp
+- platform/sdl/host.cpp
+- ra2/fixups.json
+- yr/fixups.json
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: PASS
+
+---

@@ -1159,6 +1159,7 @@ namespace {
 int view_rect[4] = {0, 0, 0, 0}, full_rect[4] = {0, 0, 0, 0};   // the view and the tactical rectangle it stands for
 double show_rect[4] = {0, 0, 0, 0};    // the part of the view shown (continuous zoom: fractional; lane C16)
 int show_generation = 0;               // counts the changes of view and shown part (the host's layout follows)
+int rendered_generation = 0;           // the generation the last completed GScreenClass::Render drew (lane P124)
 bool in_play = false;          // a game frame ran since the last scenario start or load, and the game goes on
 bool loading = false;          // a scenario started or a game was loaded, and no game frame has run since (lane P100)
 }
@@ -1190,6 +1191,13 @@ extern "C" void ra2_enh_map_show(double x, double y, double w, double h)
     memcpy(show_rect, s, sizeof s);
 }
 int ra2_enh_map_generation() { return show_generation; }
+// The frame render (GScreenClass::Render, after Draw_Mouse before Blit_Display) records that the
+// primary picture now holds a frame drawn for this geometry. A zoom step changes the geometry at
+// the frame's end, after the old frame's render: the host updates its layout for the pointer at
+// once but keeps the old frame until a frame is rendered for the new geometry, so the map and
+// cursor do not flash through the old picture at the new zoom (lane P124, user report 2026-12-28).
+extern "C" void ra2_enh_map_frame_rendered(void) { rendered_generation = show_generation; }
+int ra2_enh_map_rendered_generation() { return rendered_generation; }
 // The host's question with the shown part (lane C16): is the map shown zoomed, and which part of
 // the view (game pixels, fractional) stands for the tactical rectangle (full)?
 bool ra2_enh_map_shown(int picture_width, int picture_height, double show[4], int full[4])
