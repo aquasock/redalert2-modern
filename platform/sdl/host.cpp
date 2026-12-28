@@ -360,6 +360,13 @@ bool window_dump_now = false;   // the next present writes RA2_NATIVE_WINDOW_DUM
 void (*before_exit)() = nullptr;     // the app's settings (main.cpp)
 // The last pointer position in game pixels (the trackpad hook's cursor).
 float pointer_x = 0, pointer_y = 0;
+// The physical mouse's last position in window points, and whether it is known (set by real mouse
+// motion and wheel events; invalid while the pointer is outside the window). A zoom step changes
+// how the map's window rectangle maps onto game pixels; update_layout re-posts this point through
+// the new mapping so the game's cursor stays under the pointer instead of drifting diagonally
+// with the zoom (a wheel or trackpad pinch over the map; user report 2026-12-28).
+float mouse_window_x = 0, mouse_window_y = 0;
+bool mouse_window_valid = false;
 // Trackpad motion not yet handed to the game (pixels), applied at the next frame.
 float pan_dx = 0, pan_dy = 0;
 Uint64 pan_last_ms = 0;
@@ -737,7 +744,7 @@ bool read_usable(hostos::Rect *out, void **native)
     return device;
 }
 
-void update_layout()
+void update_layout_apply()
 {
     layout_dirty = false;
     if (!window) return;
@@ -884,6 +891,26 @@ void game_to_window(float gx, float gy, float *wx, float *wy)
     if (region_to_window(gx, gy, wx, wy)) return;
     *wx = (float)(picture.x + gx * picture.w / pic_w);
     *wy = (float)(picture.y + gy * picture.h / pic_h);
+}
+void mouse_move(float x, float y);
+// Lay the host out again, and when a zoom step changed how the map maps onto the window, put the
+// game's cursor back under the physical pointer: the pointer's window point is re-posted as the
+// game pixel the new layout shows there (the wheel and a trackpad pinch zoom about the pointer, so
+// the point on the map under it stays put; the game reads the cursor from the last mouse message,
+// which otherwise still held the pre-zoom pixel and was drawn further down-right with each notch).
+void update_layout()
+{
+    bool was_zoom_on = zoom_on;
+    double was_map_zoom = map_zoom;
+    update_layout_apply();
+    bool zoom_changed = zoom_on != was_zoom_on || fabs(map_zoom - was_map_zoom) > 1e-9;
+    if (!zoom_changed || !mouse_window_valid || (touch_ui && !touch_auto)) return;
+    if (ra2port_menu_shown() || ra2port::movie_playing() || !ra2_enh_game_in_play()) return;
+    float gx = 0, gy = 0;
+    window_to_game(mouse_window_x, mouse_window_y, &gx, &gy);
+    clamp_to_picture(gx, gy);
+    if (fabsf(gx - pointer_x) < 0.01f && fabsf(gy - pointer_y) < 0.01f) return;
+    mouse_move(gx, gy);
 }
 
 // Zoom gestures (lane C16; Enhancements "Zoom gestures"): the wheel and a trackpad pinch over the map
@@ -1981,6 +2008,7 @@ void use_mouse(bool mouse)
 {
     if (mouse == mouse_in_use) return;
     mouse_in_use = mouse;
+    if (!mouse) mouse_window_valid = false;
     if (!touch_ui || touch_auto) return;
     fprintf(stderr, "host: %s\n", mouse ? "a mouse is the pointer: the game's cursor shown" : "a touch: the game's cursor hidden");
     if (mouse) ra2_native_show_game_cursor();
@@ -2206,6 +2234,18 @@ void pump_events()
             if (input && !ours) continue;
         }
         const float raw_x = e.button.x, raw_y = e.button.y;     // a mouse button's place in the window
+        if (!scripted) {
+            // The physical pointer's window point (before the game-pixel conversion), for keeping
+            // the game's cursor under it when a zoom step re-lays the map out.
+            if (e.type == SDL_EVENT_MOUSE_MOTION && e.motion.which != SDL_TOUCH_MOUSEID) {
+                mouse_window_x = e.motion.x; mouse_window_y = e.motion.y; mouse_window_valid = true;
+            } else if ((e.type == SDL_EVENT_MOUSE_BUTTON_DOWN || e.type == SDL_EVENT_MOUSE_BUTTON_UP) &&
+                       e.button.which != SDL_TOUCH_MOUSEID) {
+                mouse_window_x = e.button.x; mouse_window_y = e.button.y; mouse_window_valid = true;
+            } else if (e.type == SDL_EVENT_MOUSE_WHEEL && e.wheel.which != SDL_TOUCH_MOUSEID) {
+                mouse_window_x = e.wheel.mouse_x; mouse_window_y = e.wheel.mouse_y; mouse_window_valid = true;
+            }
+        }
         if (renderer && !scripted) convert_event(e);
         switch (e.type) {
         case SDL_EVENT_QUIT:
@@ -2317,9 +2357,11 @@ void pump_events()
             finger_event(e.tfinger, e.type);
             break;
         case SDL_EVENT_WINDOW_MOUSE_LEAVE:
+            mouse_window_valid = false;
             hold_cursor_off_edges("the pointer left the window");
             break;
         case SDL_EVENT_WINDOW_MINIMIZED:
+            mouse_window_valid = false;
             hold_cursor_off_edges("the window was minimised");
             break;
         case SDL_EVENT_WINDOW_RESIZED: case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED: case SDL_EVENT_WINDOW_SAFE_AREA_CHANGED:
@@ -2333,6 +2375,7 @@ void pump_events()
             // A trackpad pinch zooms the map about the pointer (Zoom gestures, lane C16).
             float mx = 0, my = 0;
             SDL_GetMouseState(&mx, &my);
+            mouse_window_x = mx; mouse_window_y = my; mouse_window_valid = true;
             zoom_at(e.pinch.scale, mx, my);
             break;
         }
